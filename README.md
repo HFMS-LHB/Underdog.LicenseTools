@@ -1,3 +1,10 @@
+
+项目来源 `gitee` 上的项目[license-tools](https://gitee.com/ShxLi/license-tools)
+
+由于`license-tools` 没有在`github`上开源，所以我将其迁移到了`github`上
+
+---
+
 # 离线授权机制
 
 ![离线授权机制](readme.assets/离线授权机制.png)

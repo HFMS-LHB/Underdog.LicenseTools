@@ -162,6 +162,46 @@ namespace Underdog.LicenseClient.Tests
         }
 
         [Fact]
+        public void LicenseCore_ChecksSignatureAndTimeWithoutHardware()
+        {
+            var keys = CreateKeys();
+            var provider = CreateDefaultProvider();
+            var serialNo = GenerateSerialNo(HardwareOptions.Default, provider);
+            var license = CreateLicense(serialNo, keys.PrivateKey);
+
+            var detail = LicenseCore.GetSerialNoDetail(serialNo);
+            Assert.NotNull(detail);
+            Assert.Equal(5, detail!.Components.Count);
+
+            var result = LicenseCore.VerifySignatureAndTime(license, keys.PublicKey);
+
+            Assert.True(result.IsValid, result.ToDisplayString());
+            Assert.True(result.SignatureValid);
+            Assert.True(result.TimeValid);
+            Assert.NotNull(result.SerialNoDetail);
+
+            var wrongKey = LicenseCore.VerifySignatureAndTime(license, CreateKeys().PublicKey);
+            Assert.False(wrongKey.SignatureValid);
+            Assert.False(wrongKey.IsValid);
+        }
+
+        [Fact]
+        public void LicenseCore_ExpiredLicenseFailsTimeCheck()
+        {
+            var keys = CreateKeys();
+            var provider = CreateDefaultProvider();
+            var serialNo = GenerateSerialNo(HardwareOptions.Default, provider);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var license = CreateLicense(serialNo, keys.PrivateKey, now - 7200, now - 3600);
+
+            var result = LicenseCore.VerifySignatureAndTime(license, keys.PublicKey);
+
+            Assert.True(result.SignatureValid);
+            Assert.False(result.TimeValid);
+            Assert.Contains("授权已过期", result.Error ?? string.Empty);
+        }
+
+        [Fact]
         public void License_FailsWhenOneComponentChanges()
         {
             var keys = CreateKeys();

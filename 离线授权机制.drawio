@@ -12,10 +12,10 @@
             <mxPoint x="1" y="6" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="Kd7dY2W6KqiMjUctVx_h-1" value="硬件信息" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+        <mxCell id="Kd7dY2W6KqiMjUctVx_h-1" value="硬件信息（UUID/CPU 等）" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
           <mxGeometry x="110.5" y="110" width="110" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="Kd7dY2W6KqiMjUctVx_h-3" value="机器序列号" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+        <mxCell id="Kd7dY2W6KqiMjUctVx_h-3" value="机器码" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
           <mxGeometry x="110.5" y="230" width="110" height="50" as="geometry" />
         </mxCell>
         <mxCell id="Kd7dY2W6KqiMjUctVx_h-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" parent="1" source="Kd7dY2W6KqiMjUctVx_h-8" target="Kd7dY2W6KqiMjUctVx_h-9" edge="1">
@@ -34,27 +34,25 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="Kd7dY2W6KqiMjUctVx_h-8" value="机器序列号" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+        <mxCell id="Kd7dY2W6KqiMjUctVx_h-8" value="机器码" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
           <mxGeometry x="540" y="110" width="110" height="50" as="geometry" />
         </mxCell>
         <mxCell id="cXYT2ObBJwaGZ1wnmqFk-35" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="Kd7dY2W6KqiMjUctVx_h-9" target="dxsp6RuN1xhpWDgcM63x-28">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="Kd7dY2W6KqiMjUctVx_h-9" value="数字签名" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+        <mxCell id="Kd7dY2W6KqiMjUctVx_h-9" value="数字签名（RSA/私钥）" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
           <mxGeometry x="540" y="230" width="111" height="50" as="geometry" />
         </mxCell>
         <mxCell id="dxsp6RuN1xhpWDgcM63x-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" parent="1" source="cXYT2ObBJwaGZ1wnmqFk-8" target="dxsp6RuN1xhpWDgcM63x-9" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="96.5" y="600" as="sourcePoint" />
-          </mxGeometry>
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="Kd7dY2W6KqiMjUctVx_h-32" value="客户端生成机器序列号" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1" parent="1" vertex="1">
+        <mxCell id="Kd7dY2W6KqiMjUctVx_h-32" value="客户端生成机器码" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1" parent="1" vertex="1">
           <mxGeometry x="55.5" y="40" width="220" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="Kd7dY2W6KqiMjUctVx_h-33" value="客户端验证授权是否有效" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1" parent="1" vertex="1">
+        <mxCell id="Kd7dY2W6KqiMjUctVx_h-33" value="客户端验证授权" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1" parent="1" vertex="1">
           <mxGeometry x="45.5" y="350" width="240" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="Kd7dY2W6KqiMjUctVx_h-36" value="服务端根据序列号生成授权文件" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1" parent="1" vertex="1">
+        <mxCell id="Kd7dY2W6KqiMjUctVx_h-36" value="厂商签发授权（WPF / MAUI）" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1" parent="1" vertex="1">
           <mxGeometry x="530" y="40" width="300" height="40" as="geometry" />
         </mxCell>
         <mxCell id="dxsp6RuN1xhpWDgcM63x-5" value="授权有效" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
@@ -112,7 +110,7 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="dxsp6RuN1xhpWDgcM63x-29" value="授权时间" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+        <mxCell id="dxsp6RuN1xhpWDgcM63x-29" value="授权时间（AES）" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
           <mxGeometry x="737" y="110" width="111" height="50" as="geometry" />
         </mxCell>
         <mxCell id="cXYT2ObBJwaGZ1wnmqFk-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="cXYT2ObBJwaGZ1wnmqFk-3" target="cXYT2ObBJwaGZ1wnmqFk-9">
@@ -129,7 +127,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="cXYT2ObBJwaGZ1wnmqFk-4" value="机器序列号" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+        <mxCell id="cXYT2ObBJwaGZ1wnmqFk-4" value="机器码" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
           <mxGeometry x="180" y="580" width="110" height="50" as="geometry" />
         </mxCell>
         <mxCell id="cXYT2ObBJwaGZ1wnmqFk-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="cXYT2ObBJwaGZ1wnmqFk-7" target="cXYT2ObBJwaGZ1wnmqFk-8">
@@ -140,10 +138,10 @@
             <mxPoint x="1" y="11" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="cXYT2ObBJwaGZ1wnmqFk-7" value="硬件信息" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+        <mxCell id="cXYT2ObBJwaGZ1wnmqFk-7" value="硬件信息（UUID/CPU 等）" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
           <mxGeometry x="40.5" y="430" width="110" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="cXYT2ObBJwaGZ1wnmqFk-8" value="机器序列号" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+        <mxCell id="cXYT2ObBJwaGZ1wnmqFk-8" value="机器码" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
           <mxGeometry x="40.5" y="580" width="110" height="50" as="geometry" />
         </mxCell>
         <mxCell id="cXYT2ObBJwaGZ1wnmqFk-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="cXYT2ObBJwaGZ1wnmqFk-9" target="cXYT2ObBJwaGZ1wnmqFk-4">
@@ -166,7 +164,7 @@
             <mxPoint x="-1" y="-103" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="cXYT2ObBJwaGZ1wnmqFk-9" value="RSA验签" style="strokeWidth=1;html=1;shape=mxgraph.flowchart.decision;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="cXYT2ObBJwaGZ1wnmqFk-9" value="RSA 验签（公钥）" style="strokeWidth=1;html=1;shape=mxgraph.flowchart.decision;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="185" y="500" width="100" height="45" as="geometry" />
         </mxCell>
         <mxCell id="cXYT2ObBJwaGZ1wnmqFk-40" value="" style="shape=flexArrow;endArrow=classic;html=1;rounded=0;width=23.529411764705884;endSize=10.529411764705882;" edge="1" parent="1">
@@ -180,6 +178,40 @@
             <mxPoint x="570" y="400" as="sourcePoint" />
             <mxPoint x="350" y="460" as="targetPoint" />
           </mxGeometry>
+        </mxCell>
+        <mxCell id="n1" value="私钥（厂商保管）" style="fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="395" y="225" width="125" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="公钥（客户端分发）" style="fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="335" y="495" width="125" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="Android MAUI 签发工具" style="fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="520" y="450" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="打开客户机器码 + 私钥 + 时间
+生成/分享 license.lic
+（不采集 Windows 硬件）" style="whiteSpace=wrap;html=1;fontSize=12;fillColor=none;strokeColor=none;text=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="475" y="520" width="310" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="机器码 UGL2 自描述
+记录参与硬件项
+签名覆盖整段机器码" style="whiteSpace=wrap;html=1;fontSize=12;fillColor=none;strokeColor=none;text=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="330" y="700" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="签名" style="html=1;strokeColor=#C2410C;edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=classic;" edge="1" parent="1" source="n1" target="Kd7dY2W6KqiMjUctVx_h-9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="验签" style="html=1;strokeColor=#15803D;edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;exitX=0;exitY=0.5;entryX=1;entryY=0.5;endArrow=classic;" edge="1" parent="1" source="n2" target="cXYT2ObBJwaGZ1wnmqFk-9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="生成/分享" style="html=1;strokeColor=#7C3AED;edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;exitX=0.5;exitY=0;entryX=0.5;entryY=1;endArrow=classic;" edge="1" parent="1" source="n3" target="dxsp6RuN1xhpWDgcM63x-28">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="同一私钥" style="html=1;strokeColor=#C2410C;edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=classic;" edge="1" parent="1" source="n1" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="打开客户机器码" style="html=1;strokeColor=#7C3AED;edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;exitX=1;exitY=0.5;entryX=1;entryY=0.5;endArrow=classic;" edge="1" parent="1" source="Kd7dY2W6KqiMjUctVx_h-8" target="n3">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

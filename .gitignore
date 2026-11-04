@@ -361,3 +361,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# DSH workspace metadata
+.dsh/
+
+# DSH agent instructions (local-only)
+AGENTS.md

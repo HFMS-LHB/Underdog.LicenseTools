@@ -3,17 +3,22 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.11.35327.3
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseGenerator", "Underdog.LicenseGenerator\Underdog.LicenseGenerator.csproj", "{F1994717-9B63-4AF1-B881-E02A4D6943FC}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseCore", "Underdog.LicenseCore\Underdog.LicenseCore.csproj", "{0C1749EF-7B6E-49E0-898C-B0CE3DC1DF58}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseClient", "Underdog.LicenseClient\Underdog.LicenseClient.csproj", "{B3DF388E-0EFE-46D5-8BFF-E6A61E9245F3}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseServer", "Underdog.LicenseServer\Underdog.LicenseServer.csproj", "{496BAEC8-484D-4125-BF96-A5F5475E7482}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseGenerator", "Underdog.LicenseGenerator\Underdog.LicenseGenerator.csproj", "{F1994717-9B63-4AF1-B881-E02A4D6943FC}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseGenerator.Maui", "Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj", "{A8C8A5C3-9B22-46B0-9424-D98D44D83FEC}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseClient.Tests", "Underdog.LicenseClient.Tests\Underdog.LicenseClient.Tests.csproj", "{8CCA4FAD-C63D-45BC-8F17-6B393B062D93}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SolutionItems", "SolutionItems", "{79E5A7B2-59D1-4C1B-AB27-8CB8927496AF}"
 	ProjectSection(SolutionItems) = preProject
 		..\README.md = ..\README.md
+		..\离线授权机制.drawio = ..\离线授权机制.drawio
 	EndProjectSection
 EndProject
 Global
@@ -22,10 +27,10 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{F1994717-9B63-4AF1-B881-E02A4D6943FC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{F1994717-9B63-4AF1-B881-E02A4D6943FC}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{F1994717-9B63-4AF1-B881-E02A4D6943FC}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{F1994717-9B63-4AF1-B881-E02A4D6943FC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0C1749EF-7B6E-49E0-898C-B0CE3DC1DF58}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0C1749EF-7B6E-49E0-898C-B0CE3DC1DF58}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0C1749EF-7B6E-49E0-898C-B0CE3DC1DF58}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0C1749EF-7B6E-49E0-898C-B0CE3DC1DF58}.Release|Any CPU.Build.0 = Release|Any CPU
 		{B3DF388E-0EFE-46D5-8BFF-E6A61E9245F3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B3DF388E-0EFE-46D5-8BFF-E6A61E9245F3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B3DF388E-0EFE-46D5-8BFF-E6A61E9245F3}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -34,6 +39,14 @@ Global
 		{496BAEC8-484D-4125-BF96-A5F5475E7482}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{496BAEC8-484D-4125-BF96-A5F5475E7482}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{496BAEC8-484D-4125-BF96-A5F5475E7482}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F1994717-9B63-4AF1-B881-E02A4D6943FC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F1994717-9B63-4AF1-B881-E02A4D6943FC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F1994717-9B63-4AF1-B881-E02A4D6943FC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F1994717-9B63-4AF1-B881-E02A4D6943FC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A8C8A5C3-9B22-46B0-9424-D98D44D83FEC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A8C8A5C3-9B22-46B0-9424-D98D44D83FEC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A8C8A5C3-9B22-46B0-9424-D98D44D83FEC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A8C8A5C3-9B22-46B0-9424-D98D44D83FEC}.Release|Any CPU.Build.0 = Release|Any CPU
 		{8CCA4FAD-C63D-45BC-8F17-6B393B062D93}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{8CCA4FAD-C63D-45BC-8F17-6B393B062D93}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8CCA4FAD-C63D-45BC-8F17-6B393B062D93}.Release|Any CPU.ActiveCfg = Release|Any CPU

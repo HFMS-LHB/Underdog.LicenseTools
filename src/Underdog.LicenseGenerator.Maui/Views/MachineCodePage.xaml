@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Underdog.LicenseGenerator.Maui.Views.MachineCodePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
+    x:DataType="vm:MachineCodeViewModel"
+    Title="机器码"
+    BackgroundColor="{AppThemeBinding Light=#F3F4F6, Dark=#111827}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
+
+            <Label
+                Text="Windows 端可读取本机硬件并生成机器码；Android 端请使用客户 Windows 机器码。"
+                Style="{StaticResource Hint}" />
+
+            <Label
+                Text="{Binding StatusMessage}"
+                TextColor="{Binding StatusColor}"
+                FontSize="13" />
+
+            <!-- 硬件组合 -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="硬件组合" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding HardwareItems}" Spacing="2">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HardwareOptionItem">
+                                <HorizontalStackLayout Spacing="8">
+                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                                    <Label Text="{Binding Label}" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="匹配要求" Style="{StaticResource Hint}" />
+                    <Picker
+                        ItemsSource="{Binding MatchRequirements}"
+                        ItemDisplayBinding="{Binding Text}"
+                        SelectedItem="{Binding SelectedMatchRequirement, Mode=TwoWay}" />
+                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
+                        <Button Text="推荐组合" Command="{Binding SelectRecommendedCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                        <Button Text="全选" Command="{Binding SelectAllCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                        <Button Text="读取本机硬件" Command="{Binding RefreshHardwareCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" IsEnabled="{Binding IsSupported}" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 机器码 -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="机器码" Style="{StaticResource SectionTitle}" />
+                    <Editor
+                        Text="{Binding Workspace.SerialNo, Mode=TwoWay}"
+                        Placeholder="生成或打开机器码后显示..."
+                        HeightRequest="96"
+                        Style="{StaticResource CodeEditor}"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False" />
+                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
+                        <Button Text="生成机器码" Command="{Binding GenerateSerialNoCommand}" IsEnabled="{Binding IsSupported}" Margin="0,4,8,4" />
+                        <Button Text="打开机器码文件" Command="{Binding OpenSerialNoCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                        <Button Text="复制机器码" Command="{Binding CopySerialNoCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 硬件详情 -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="本机硬件详情" Style="{StaticResource SectionTitle}" />
+                    <Editor
+                        Text="{Binding HardwareInfoText}"
+                        IsReadOnly="True"
+                        HeightRequest="160"
+                        Style="{StaticResource CodeEditor}" />
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -1,0 +1,38 @@
+using Microsoft.Extensions.Logging;
+using Underdog.LicenseGenerator.Maui.Services;
+using Underdog.LicenseGenerator.Maui.ViewModels;
+using Underdog.LicenseGenerator.Maui.Views;
+
+namespace Underdog.LicenseGenerator.Maui;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+            });
+
+        builder.Services.AddSingleton<IFileService, MauiFileService>();
+        builder.Services.AddSingleton<LicenseWorkspace>();
+        builder.Services.AddSingleton<LicenseViewModel>();
+        builder.Services.AddSingleton<MachineCodeViewModel>();
+        builder.Services.AddSingleton<AboutViewModel>();
+
+        builder.Services.AddSingleton<LicensePage>();
+        builder.Services.AddSingleton<MachineCodePage>();
+        builder.Services.AddSingleton<AboutPage>();
+        builder.Services.AddSingleton<AppShell>();
+
+#if DEBUG
+        builder.Logging.AddDebug();
+#endif
+
+        return builder.Build();
+    }
+}

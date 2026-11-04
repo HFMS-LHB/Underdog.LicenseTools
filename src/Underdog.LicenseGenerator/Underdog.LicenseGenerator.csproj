@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Underdog.LicenseClient\Underdog.LicenseClient.csproj" />
+    <ProjectReference Include="..\Underdog.LicenseCore\Underdog.LicenseCore.csproj" />
     <ProjectReference Include="..\Underdog.LicenseServer\Underdog.LicenseServer.csproj" />
   </ItemGroup>
 

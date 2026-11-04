@@ -9,6 +9,8 @@
 
 ![离线授权机制](readme.assets/离线授权机制.png)
 
+> 结构示意图；最新可编辑版本见 [`离线授权机制.drawio`](离线授权机制.drawio)。
+
 ## 客户端生成机器码
 
 1. 客户端按选定的硬件项采集硬件信息，并做规范化（去空白、统一大写、过滤 `Default string` 等占位值）。
@@ -44,16 +46,16 @@ MachineCode     = Base64( AES Key(32) + AES IV(16) + Length(int16) + AES(Hardwar
 
 > AES Key 本来就随机器码一起下发，因此确定性推导不会降低原有安全强度。
 
-## 服务端生成授权文件
+## 厂商签发授权文件
 
-1. 服务端使用 RSA 私钥对机器码进行签名，利用机器码中携带的 AES Key 对授权时间进行加密。
-2. 服务端将机器码、签名、AES 加密后的授权时间拼接成授权文件。
+1. 签发工具（Windows WPF / Android MAUI）使用 RSA 私钥对机器码进行签名，利用机器码中携带的 AES Key 对授权时间进行加密。
+2. 签发工具将机器码、签名、AES 加密后的授权时间拼接成授权文件。
 
 ```
 License = MachineCode + Length(Sign) + Sign(MachineCode) + AES(time)
 ```
 
-服务端不解析机器码内容，只负责签名和加密时间。
+签发工具不需要重新采集硬件，签的是客户发来的机器码。界面可以解析机器码展示参与的硬件项，但签名逻辑本身不依赖硬件环境。
 
 ## 客户端验证授权文件
 
@@ -81,9 +83,9 @@ License = MachineCode + Length(Sign) + Sign(MachineCode) + AES(time)
 
 # 使用说明
 
-## 新版界面
+## Windows WPF 界面
 
-LicenseGenerator 已改为 **WPF UI 4.3（Fluent Design）+ CommunityToolkit.Mvvm 8.4**，使用左侧导航、Fluent Card、InfoBar 和浅色/深色主题切换。
+`Underdog.LicenseGenerator` 保持 WPF UI 4.3（Fluent Design）+ CommunityToolkit.Mvvm 8.4，使用左侧导航、Fluent Card、InfoBar 和浅色/深色主题切换。
 
 机器码页：
 
@@ -97,13 +99,33 @@ LicenseGenerator 已改为 **WPF UI 4.3（Fluent Design）+ CommunityToolkit.Mvv
 
 ![深色主题](readme.assets/ui-dark.png)
 
+## MAUI 跨平台签发工具
+
+新增 `Underdog.LicenseGenerator.Maui`，目标框架为 `net10.0-android` 和 `net10.0-windows10.0.19041.0`。Android 端用于在手机上签发授权文件：
+
+- 打开客户发来的机器码文件，或直接粘贴机器码；
+- 首次打开 `private_key_pkcs8.pem` 后，私钥保存在应用私有数据目录，下次启动自动加载；
+- 选择授权起始/终止时间，生成 `license.lic`；
+- 通过系统分享面板保存到文件、发送到微信/邮件；
+- “测试授权”只校验签名和时间，并显示机器码中记录的硬件项；不校验手机与客户 Windows 硬件的匹配（手机不是目标机器）。
+
+![MAUI Android 授权页](readme.assets/ui-maui-android.png)
+
+![MAUI Android 授权码区域](readme.assets/ui-maui-android-bottom.png)
+
+Windows 端仍保留 WPF 工具；MAUI 的 Windows 目标也实现了相同的签发页，并可以选择读取本机硬件生成机器码。当前私钥直接放在手机应用数据目录或随 APK 打包，属于临时方案；正式使用前应改为加密私钥 + Android Keystore/生物识别。AndroidManifest 已设置 `allowBackup=false`。
+
+> 注意：Android 的 **Debug APK 使用 Fast Deployment**，单独 `adb install` 会报 `No assemblies found ... Fast Deployment`。需要独立安装/分发时，请使用 `Release` 或显式嵌入程序集构建。
+
 ## 解决方案项目
 
-解决方案共有三个运行项目和一个测试项目：
+解决方案共有五个运行项目和一个测试项目：
 
-- `Underdog.LicenseClient`：客户端库；
-- `Underdog.LicenseServer`：服务端库；
-- `Underdog.LicenseGenerator`：WPF 桌面工具；
+- `Underdog.LicenseCore`：跨平台核心（机器码格式、AES、RSA、授权文件解析），不依赖 Windows；
+- `Underdog.LicenseClient`：Windows 客户端库，负责硬件采集和授权验证；
+- `Underdog.LicenseServer`：签发库，负责 RSA 签名和授权时间加密；
+- `Underdog.LicenseGenerator`：WPF 桌面工具（Windows）；
+- `Underdog.LicenseGenerator.Maui`：MAUI 跨平台签发工具（Android + Windows）；
 - `Underdog.LicenseClient.Tests`：xUnit 测试。
 
 ## LicenseClient
@@ -213,9 +235,17 @@ bool UpdateVerifyTime(string license, string path)
 - “测试授权”会显示逐项硬件比对结果，方便定位“机器码不一致”的具体原因；
 - 支持浅色/深色主题切换。
 
+## LicenseGenerator.Maui
+
+- `net10.0-android`：手机端授权签发；不采集 Windows 硬件；
+- `net10.0-windows10.0.19041.0`：Windows 端签发页 + 机器码页（读取本机硬件）；
+- 共享 `Underdog.LicenseCore` / `Underdog.LicenseServer` 的签名和解析逻辑，不修改现有 WPF 工具；
+- 私钥首次加载后保存在应用私有数据目录，后续启动自动加载。
+
 # 版本与兼容性
 
 - 当前版本为 **2.0.0**，移除了 v1 兼容路径和旧的 `ComputerHelper`。
+- 整体目标框架升级到 **.NET 10**；新增 MAUI Android/Windows 签发工具，WPF 工具保留。
 - 机器码格式为 `UGL2`，本文档描述的即当前格式。
 - **旧版 v1 机器码不再支持校验**。旧版授权需要重新生成机器码并重新签发；LicenseClient 不再包含 v1 兼容路径。
 - 当前格式的授权文件使用 RSA `SHA-256 + PKCS#1 v1.5` 签名，与 `NETCore.Encrypt.RSASign` 的签名结果一致；已经保存的 PEM 密钥文件和已经签发的当前格式授权文件不需要更换。
@@ -227,13 +257,30 @@ bool UpdateVerifyTime(string license, string path)
 # 构建
 dotnet build src\Underdog.LicenseTools.sln
 
-# 测试
+# 测试（当前 21 个）
 dotnet test src\Underdog.LicenseTools.sln
+
+# Android Release APK（独立安装/分发）
+dotnet publish src\Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj -f net10.0-android -c Release
+
+# 安装到模拟器/手机（不要用 Debug fast-deploy APK）
+adb install --no-incremental -r src\Underdog.LicenseGenerator.Maui\bin\Release\net10.0-android\publish\com.underdog.licensetools-Signed.apk
 ```
 
-测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、真实硬件生成与校验等。
+Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、真实硬件生成与校验等。
 
 # 存在问题
+
+## 手机端私钥
+
+当前 Android 端按临时方案把私钥保存在应用私有数据目录，允许用户直接打开 PEM 文件，或把私钥放到 `Resources/Raw` 随 APK 打包。这样手机丢失、APK 泄露或被备份都可能泄露私钥。
+
+正式使用前建议：
+
+- 使用密码加密的 PKCS#8 私钥；
+- 私钥放入 Android Keystore / `SecureStorage`，并加指纹或设备锁；
+- 禁止云备份（已设置 `allowBackup=false`）；
+- 专机专用，并准备密钥轮换/重新签发方案。
 
 ## 离线时间验证
 

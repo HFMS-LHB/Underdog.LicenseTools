@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <VersionPrefix>2.0.0</VersionPrefix>
+    <Title>Underdog.LicenseCore</Title>
+    <Authors>Underdog</Authors>
+    <Description>跨平台授权核心：机器码格式、RSA 签名、AES 授权时间、机器码解析。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NETCore.Encrypt" Version="2.1.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Underdog.LicenseClient" />
+    <InternalsVisibleTo Include="Underdog.LicenseClient.Tests" />
+  </ItemGroup>
+
+</Project>

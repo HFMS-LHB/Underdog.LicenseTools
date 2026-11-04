@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Underdog.LicenseGenerator.Maui.Views.AboutPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
+    x:DataType="vm:AboutViewModel"
+    Title="关于"
+    BackgroundColor="{AppThemeBinding Light=#F3F4F6, Dark=#111827}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
+
+            <Label Text="Underdog 授权工具" FontSize="26" FontAttributes="Bold" />
+            <Label Text="{Binding VersionText}" Style="{StaticResource Hint}" />
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="跨平台授权签发" Style="{StaticResource SectionTitle}" />
+                    <Label
+                        Text="Windows 端保留完整 WPF 工具；Android 端使用 .NET MAUI 实现授权文件签发，可在手机上加载客户机器码、私钥和授权时间，生成并分享 license.lic。"
+                        FontSize="14" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="技术栈" Style="{StaticResource SectionTitle}" />
+                    <Label Text=".NET 10 / .NET MAUI / CommunityToolkit.Mvvm" FontSize="14" />
+                    <Label Text="RSA SHA-256 + PKCS#1 v1.5 签名" FontSize="14" />
+                    <Label Text="AES 加密授权时间" FontSize="14" />
+                    <Label Text="{Binding BuildText}" Style="{StaticResource Hint}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="私钥安全提示" Style="{StaticResource SectionTitle}" />
+                    <Label
+                        Text="当前版本按临时方案将私钥保存在手机应用数据目录，未做加密/Keystore 保护。请勿在不受控设备上长期保存生产私钥；后续应升级为加密私钥 + 生物识别/设备锁。"
+                        FontSize="14" />
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

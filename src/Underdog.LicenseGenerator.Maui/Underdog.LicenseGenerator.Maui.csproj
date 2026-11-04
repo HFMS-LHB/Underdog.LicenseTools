@@ -11,7 +11,9 @@
     <LangVersion>preview</LangVersion>
     <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
-    <ApplicationTitle>Underdog 授权工具</ApplicationTitle>
+    <ApplicationTitle>udlg</ApplicationTitle>
+    <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">@string/app_name</ApplicationTitle>
+    <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">授权工具</ApplicationTitle>
     <ApplicationId>com.underdog.licensetools</ApplicationId>
     <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
@@ -38,7 +40,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Underdog.LicenseCore\Underdog.LicenseCore.csproj" />
-    <ProjectReference Include="..\Underdog.LicenseServer\Underdog.LicenseServer.csproj" />
+    <ProjectReference Include="..\Underdog.LicenseSigning\Underdog.LicenseSigning.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">

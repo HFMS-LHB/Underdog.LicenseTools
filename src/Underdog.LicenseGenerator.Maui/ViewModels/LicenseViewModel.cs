@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Underdog.LicenseGenerator.Maui.Services;
 using Underdog.LicenseClient;
 
-using Server = Underdog.LicenseServer.LicenseServer;
+using Signer = Underdog.LicenseSigning.LicenseSigner;
 
 namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
@@ -165,7 +165,7 @@ public partial class LicenseViewModel : ViewModelBase
             var end = new DateTimeOffset(Workspace.EndDate).ToUnixTimeSeconds();
 
             var license = await Task.Run(
-                () => Server.GenLicense(Workspace.SerialNo.Trim(), Workspace.PrivateKey, start, end));
+                () => Signer.GenLicense(Workspace.SerialNo.Trim(), Workspace.PrivateKey, start, end));
 
             if (string.IsNullOrEmpty(license))
             {
@@ -221,7 +221,7 @@ public partial class LicenseViewModel : ViewModelBase
         try
         {
             var license = text.Trim();
-            var details = Server.GetLicenseDetail(license);
+            var details = Signer.GetLicenseDetail(license);
             if (details == null || details.Length < 4)
             {
                 SetStatus("授权文件无效。", StatusKind.Error);

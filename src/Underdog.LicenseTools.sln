@@ -7,7 +7,7 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseCore", "Und
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseClient", "Underdog.LicenseClient\Underdog.LicenseClient.csproj", "{B3DF388E-0EFE-46D5-8BFF-E6A61E9245F3}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseServer", "Underdog.LicenseServer\Underdog.LicenseServer.csproj", "{496BAEC8-484D-4125-BF96-A5F5475E7482}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseSigning", "Underdog.LicenseSigning\Underdog.LicenseSigning.csproj", "{496BAEC8-484D-4125-BF96-A5F5475E7482}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Underdog.LicenseGenerator", "Underdog.LicenseGenerator\Underdog.LicenseGenerator.csproj", "{F1994717-9B63-4AF1-B881-E02A4D6943FC}"
 EndProject

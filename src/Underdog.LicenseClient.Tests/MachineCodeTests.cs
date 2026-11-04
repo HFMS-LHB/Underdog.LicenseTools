@@ -9,7 +9,7 @@ using Underdog.LicenseClient;
 using Xunit;
 
 using Client = Underdog.LicenseClient.LicenseClient;
-using Server = Underdog.LicenseServer.LicenseServer;
+using Signer = Underdog.LicenseSigning.LicenseSigner;
 
 namespace Underdog.LicenseClient.Tests
 {
@@ -347,7 +347,7 @@ namespace Underdog.LicenseClient.Tests
             for (var i = 0; i < 50; i++)
             {
                 var keys = CreateKeys();
-                var license = Server.GenLicenseCore(serialNo, keys.PrivateKey, now - 3600, now + 3600);
+                var license = Signer.GenLicenseCore(serialNo, keys.PrivateKey, now - 3600, now + 3600);
                 Assert.False(string.IsNullOrEmpty(license));
 
                 var result = Client.VerifyLicenseDetailCore(license, keys.PublicKey, provider);
@@ -393,7 +393,7 @@ namespace Underdog.LicenseClient.Tests
             long? end = null)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            var license = Server.GenLicense(
+            var license = Signer.GenLicense(
                 serialNo,
                 privateKey,
                 start ?? now - 3600,
@@ -410,7 +410,7 @@ namespace Underdog.LicenseClient.Tests
 
         private static (string PublicKey, string PrivateKey) CreateKeys()
         {
-            var key = Server.GenerateKeyPair();
+            var key = Signer.GenerateKeyPair();
             Assert.False(string.IsNullOrEmpty(key.publicPem));
             Assert.False(string.IsNullOrEmpty(key.privatePem));
             return (key.publicPem, key.privatePem);

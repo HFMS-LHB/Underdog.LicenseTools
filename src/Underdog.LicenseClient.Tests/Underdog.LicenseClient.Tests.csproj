@@ -22,7 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Underdog.LicenseClient\Underdog.LicenseClient.csproj" />
     <ProjectReference Include="..\Underdog.LicenseCore\Underdog.LicenseCore.csproj" />
-    <ProjectReference Include="..\Underdog.LicenseServer\Underdog.LicenseServer.csproj" />
+    <ProjectReference Include="..\Underdog.LicenseSigning\Underdog.LicenseSigning.csproj" />
   </ItemGroup>
 
 </Project>

@@ -3,13 +3,13 @@
     x:Class="Underdog.LicenseGenerator.Maui.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    Title="Underdog 授权工具"
+    Title="udlg"
     FlyoutBehavior="Flyout">
 
     <Shell.FlyoutHeader>
         <Grid Padding="16,28,16,12" RowDefinitions="Auto,Auto">
-            <Label Text="Underdog" FontSize="24" FontAttributes="Bold" />
-            <Label Grid.Row="1" Text="离线授权工具" FontSize="12"
+            <Label Text="udlg" FontSize="24" FontAttributes="Bold" />
+            <Label Grid.Row="1" Text="授权工具" FontSize="12"
                    TextColor="{AppThemeBinding Light=#6B7280, Dark=#9CA3AF}" />
         </Grid>
     </Shell.FlyoutHeader>

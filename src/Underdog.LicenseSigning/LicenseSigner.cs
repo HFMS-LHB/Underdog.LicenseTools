@@ -4,9 +4,13 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Underdog.LicenseServer
+namespace Underdog.LicenseSigning
 {
-    public class LicenseServer
+    /// <summary>
+    /// 厂商侧签名能力：生成 RSA 密钥对、签发授权文件、解析授权文件。
+    /// 不要分发给客户；客户侧只应引用 Underdog.LicenseClient / Underdog.LicenseCore。
+    /// </summary>
+    public static class LicenseSigner
     {
         /// <summary>
         /// 生成 RSA 密钥对（SubjectPublicKeyInfo 公钥 PEM + PKCS#8 私钥 PEM）。
@@ -24,7 +28,7 @@ namespace Underdog.LicenseServer
         }
 
         /// <summary>
-        /// 根据机器序列号生成授权License 
+        /// 根据机器码生成授权文件。
         /// </summary>
         /// <param name="serialNo"></param>
         /// <param name="privateKey"></param>

@@ -103,6 +103,7 @@ License = MachineCode + Length(Sign) + Sign(MachineCode) + AES(time)
 
 新增 `Underdog.LicenseGenerator.Maui`，目标框架为 `net10.0-android` 和 `net10.0-windows10.0.19041.0`。Android 端用于在手机上签发授权文件：
 
+- 应用显示名：默认 `udlg`，中文 `授权工具`（Android `values` / `values-zh`）；
 - 打开客户发来的机器码文件，或直接粘贴机器码；
 - 首次打开 `private_key_pkcs8.pem` 后，私钥保存在应用私有数据目录，下次启动自动加载；
 - 选择授权起始/终止时间，生成 `license.lic`；
@@ -123,7 +124,7 @@ Windows 端仍保留 WPF 工具；MAUI 的 Windows 目标也实现了相同的�
 
 - `Underdog.LicenseCore`：跨平台核心（机器码格式、AES、RSA、授权文件解析），不依赖 Windows；
 - `Underdog.LicenseClient`：Windows 客户端库，负责硬件采集和授权验证；
-- `Underdog.LicenseServer`：签发库，负责 RSA 签名和授权时间加密；
+- `Underdog.LicenseSigning`：签名库，负责 RSA 签名和授权时间加密；
 - `Underdog.LicenseGenerator`：WPF 桌面工具（Windows）；
 - `Underdog.LicenseGenerator.Maui`：MAUI 跨平台签发工具（Android + Windows）；
 - `Underdog.LicenseClient.Tests`：xUnit 测试。
@@ -219,9 +220,9 @@ bool UpdateVerifyTime(string license, string path)
 
 该值会写入机器码并受 RSA 签名保护，校验时按机器码记录的值执行，不需要客户端再配置。
 
-## LicenseServer
+## LicenseSigning
 
-生成动态链接库，自己使用，用于生成授权文件，不能提供给客户。
+签名库，厂商自己使用，用于生成授权文件，不能提供给客户。它不是网络服务，原名为 `Underdog.LicenseServer`。
 
 建议直接使用下面的桌面应用程序，不用浪费时间再去开发。
 
@@ -239,7 +240,7 @@ bool UpdateVerifyTime(string license, string path)
 
 - `net10.0-android`：手机端授权签发；不采集 Windows 硬件；
 - `net10.0-windows10.0.19041.0`：Windows 端签发页 + 机器码页（读取本机硬件）；
-- 共享 `Underdog.LicenseCore` / `Underdog.LicenseServer` 的签名和解析逻辑，不修改现有 WPF 工具；
+- 共享 `Underdog.LicenseCore` / `Underdog.LicenseSigning` 的签名和解析逻辑，不修改现有 WPF 工具；
 - 私钥首次加载后保存在应用私有数据目录，后续启动自动加载。
 
 # 版本与兼容性
@@ -263,11 +264,14 @@ dotnet test src\Underdog.LicenseTools.sln
 # Android Release APK（独立安装/分发）
 dotnet publish src\Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj -f net10.0-android -c Release
 
+# 复制为交付文件名（artifacts/ 已在 .gitignore 中忽略）
+Copy-Item src\Underdog.LicenseGenerator.Maui\bin\Release\net10.0-android\publish\com.underdog.licensetools-Signed.apk artifacts\udlg-2.0.0.apk
+
 # 安装到模拟器/手机（不要用 Debug fast-deploy APK）
-adb install --no-incremental -r src\Underdog.LicenseGenerator.Maui\bin\Release\net10.0-android\publish\com.underdog.licensetools-Signed.apk
+adb install --no-incremental -r artifacts\udlg-2.0.0.apk
 ```
 
-Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、真实硬件生成与校验等。
+Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、真实硬件生成与校验等。
 
 # 存在问题
 

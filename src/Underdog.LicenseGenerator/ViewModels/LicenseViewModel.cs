@@ -12,7 +12,7 @@ using Underdog.LicenseGenerator.Services;
 using Wpf.Ui.Controls;
 
 using Client = Underdog.LicenseClient.LicenseClient;
-using Server = Underdog.LicenseServer.LicenseServer;
+using Signer = Underdog.LicenseSigning.LicenseSigner;
 
 namespace Underdog.LicenseGenerator.ViewModels
 {
@@ -83,7 +83,7 @@ namespace Underdog.LicenseGenerator.ViewModels
         {
             try
             {
-                var keys = Server.GenerateKeyPair();
+                var keys = Signer.GenerateKeyPair();
                 Workspace.PublicKey = keys.publicPem;
                 Workspace.PrivateKey = keys.privatePem;
 
@@ -179,7 +179,7 @@ namespace Underdog.LicenseGenerator.ViewModels
                 return;
             }
 
-            var license = Server.GenLicense(
+            var license = Signer.GenLicense(
                 Workspace.SerialNo.Trim(),
                 Workspace.PrivateKey,
                 start,
@@ -226,7 +226,7 @@ namespace Underdog.LicenseGenerator.ViewModels
             try
             {
                 var license = File.ReadAllText(path).Trim();
-                var details = Server.GetLicenseDetail(license);
+                var details = Signer.GetLicenseDetail(license);
                 if (details == null || details.Length < 4)
                 {
                     SetStatus("授权文件无效。", InfoBarSeverity.Error);

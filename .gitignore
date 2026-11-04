@@ -367,3 +367,6 @@ FodyWeavers.xsd
 
 # DSH agent instructions (local-only)
 AGENTS.md
+
+# Published APK / local build artifacts
+artifacts/

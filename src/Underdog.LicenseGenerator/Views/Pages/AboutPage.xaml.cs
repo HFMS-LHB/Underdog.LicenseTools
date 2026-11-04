@@ -1,5 +1,7 @@
 using System.Windows.Controls;
 
+using Underdog.LicenseGenerator.Helpers;
+
 namespace Underdog.LicenseGenerator.Views.Pages
 {
     /// <summary>
@@ -10,6 +12,7 @@ namespace Underdog.LicenseGenerator.Views.Pages
         public AboutPage()
         {
             InitializeComponent();
+            PageScrollHelper.ConstrainToAncestorFrame(this, ContentScrollViewer);
         }
     }
 }

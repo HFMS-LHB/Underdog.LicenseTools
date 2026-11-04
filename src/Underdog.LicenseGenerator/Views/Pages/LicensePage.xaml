@@ -12,6 +12,7 @@
     d:DesignWidth="900"
     mc:Ignorable="d">
     <ScrollViewer
+        x:Name="ContentScrollViewer"
         Padding="32,24,32,32"
         VerticalScrollBarVisibility="Auto">
         <StackPanel Orientation="Vertical">

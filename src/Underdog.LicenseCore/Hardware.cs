@@ -15,25 +15,25 @@ namespace Underdog.LicenseClient
         /// <summary>不选择任何硬件项。</summary>
         None = 0,
 
-        /// <summary>主板 UUID（SMBIOS Type 1，Win32_ComputerSystemProduct.UUID）。</summary>
+        /// <summary>主板 UUID（SMBIOS，Windows WMI / Linux DMI）。</summary>
         SystemUuid = 1 << 0,
 
-        /// <summary>整机序列号（Win32_ComputerSystemProduct.IdentifyingNumber）。</summary>
+        /// <summary>整机序列号（Windows WMI / Linux DMI）。</summary>
         SystemSerial = 1 << 1,
 
-        /// <summary>主板序列号（Win32_BaseBoard.SerialNumber）。</summary>
+        /// <summary>主板序列号（Windows WMI / Linux DMI）。</summary>
         BaseBoard = 1 << 2,
 
-        /// <summary>BIOS 序列号（Win32_BIOS.SerialNumber）。</summary>
+        /// <summary>BIOS 序列号或版本（Windows WMI / Linux DMI）。</summary>
         Bios = 1 << 3,
 
-        /// <summary>CPU 序列号（Win32_Processor.ProcessorId）。</summary>
+        /// <summary>CPU 序列号或稳定签名（Windows ProcessorId / Linux /proc/cpuinfo）。</summary>
         Cpu = 1 << 4,
 
-        /// <summary>Windows 安装标识 MachineGuid，重装系统后会变化。</summary>
+        /// <summary>系统安装标识（Windows MachineGuid / Linux machine-id），重装系统后会变化。</summary>
         MachineGuid = 1 << 5,
 
-        /// <summary>系统盘卷序列号，格式化/重装系统后会变化。</summary>
+        /// <summary>系统盘卷标识（Windows 卷序列号 / Linux 根文件系统 UUID），格式化/重装系统后会变化。</summary>
         SystemVolume = 1 << 6,
 
         /// <summary>系统盘物理硬盘序列号，更换硬盘后会变化。</summary>
@@ -42,10 +42,10 @@ namespace Underdog.LicenseClient
         /// <summary>物理网卡 MAC 地址，容易受坞站、虚拟网卡和随机 MAC 影响。</summary>
         Mac = 1 << 8,
 
-        /// <summary>显卡 PNP 设备 ID，容易受驱动/显卡变化影响。</summary>
+        /// <summary>显卡设备 ID，容易受驱动/显卡变化影响。</summary>
         Gpu = 1 << 9,
 
-        /// <summary>Windows 产品 ID，重装系统后会变化。</summary>
+        /// <summary>操作系统产品标识（Windows ProductId / Linux os-release），重装/升级后会变化。</summary>
         WindowsProductId = 1 << 10,
 
         /// <summary>默认组合：只使用重启后稳定的硬件项。</summary>
@@ -132,37 +132,37 @@ namespace Underdog.LicenseClient
         private static readonly HardwareComponentDescriptor[] Descriptors =
         [
             new(HardwareComponent.SystemUuid, "UUID", "主板 UUID",
-                "SMBIOS 整机 UUID（Win32_ComputerSystemProduct.UUID），同一台机器重启不变，同型号不同机器唯一。",
+                "SMBIOS 整机 UUID（Windows WMI / Linux DMI），同一台机器重启不变，同型号不同机器唯一。",
                 HardwareStability.Stable, true),
             new(HardwareComponent.SystemSerial, "SYS", "整机序列号",
-                "整机序列号（Win32_ComputerSystemProduct.IdentifyingNumber），品牌机通常是服务编号。",
+                "整机序列号（Windows WMI / Linux DMI），品牌机通常是服务编号。",
                 HardwareStability.Stable, true),
             new(HardwareComponent.BaseBoard, "BB", "主板序列号",
-                "主板序列号（Win32_BaseBoard.SerialNumber）；序列号为占位值时改用主板厂商+型号。",
+                "主板序列号（Windows WMI / Linux DMI）；序列号为占位值时改用主板厂商+型号。",
                 HardwareStability.Stable, true),
             new(HardwareComponent.Bios, "BIOS", "BIOS 序列号",
-                "BIOS 序列号（Win32_BIOS.SerialNumber）；序列号为占位值时改用 BIOS 厂商+版本。",
+                "BIOS 序列号或版本（Windows WMI / Linux DMI）；序列号为占位值时改用厂商+版本。",
                 HardwareStability.Stable, true),
             new(HardwareComponent.Cpu, "CPU", "CPU 序列号",
-                "CPU ProcessorId（Win32_Processor.ProcessorId），多路 CPU 会合并排序；取不到时退回 CPU 型号。",
+                "Windows ProcessorId / Linux /proc/cpuinfo 稳定签名；多路/多核会合并排序。",
                 HardwareStability.Stable, true),
-            new(HardwareComponent.MachineGuid, "MG", "Windows MachineGuid",
-                "Windows 安装标识（HKLM\\SOFTWARE\\Microsoft\\Cryptography\\MachineGuid），唯一性好，但重装系统会变。",
+            new(HardwareComponent.MachineGuid, "MG", "系统安装标识",
+                "Windows MachineGuid / Linux machine-id；唯一性好，但重装系统会变。",
                 HardwareStability.ReinstallSensitive, false),
-            new(HardwareComponent.SystemVolume, "VOL", "系统盘卷序列号",
-                "Windows 所在分区的卷序列号，格式化或重装系统会变。",
+            new(HardwareComponent.SystemVolume, "VOL", "系统盘卷标识",
+                "Windows 卷序列号 / Linux 根文件系统 UUID；格式化或重装系统会变。",
                 HardwareStability.ReinstallSensitive, false),
             new(HardwareComponent.Disk, "DISK", "系统盘硬盘序列号",
-                "Windows 所在物理硬盘的序列号，更换硬盘会变。",
+                "Windows 所在物理硬盘 / Linux 根磁盘的序列号，更换硬盘会变。",
                 HardwareStability.HardwareSensitive, false),
             new(HardwareComponent.Mac, "MAC", "物理网卡 MAC",
                 "只取物理网卡并按 MAC 排序；坞站、USB 网卡、虚拟网卡和随机 MAC 都会影响结果，默认不启用。",
                 HardwareStability.Volatile, false),
-            new(HardwareComponent.Gpu, "GPU", "显卡 PNP ID",
-                "物理显卡的 PNPDeviceID 排序合并；驱动重装、外接显卡、远程桌面都可能影响结果，默认不启用。",
+            new(HardwareComponent.Gpu, "GPU", "显卡设备 ID",
+                "物理显卡的 PNP/PCI ID 排序合并；驱动重装、外接显卡、远程桌面都可能影响结果，默认不启用。",
                 HardwareStability.Volatile, false),
-            new(HardwareComponent.WindowsProductId, "OS", "Windows 产品 ID",
-                "Windows 产品 ID（Win32_OperatingSystem），重装系统后会变。",
+            new(HardwareComponent.WindowsProductId, "OS", "操作系统产品 ID",
+                "Windows ProductId / Linux os-release；重装或升级系统后会变。",
                 HardwareStability.ReinstallSensitive, false),
         ];
 
@@ -256,6 +256,12 @@ namespace Underdog.LicenseClient
     {
         /// <summary>默认选项：使用 <see cref="HardwareComponent.Default"/>，要求全部硬件一致。</summary>
         public static HardwareOptions Default => new();
+
+        /// <summary>Linux 默认选项：machine-id、CPU 标识、系统盘序列号，要求全部一致。</summary>
+        public static HardwareOptions LinuxDefault => new()
+        {
+            Components = HardwareComponent.MachineGuid | HardwareComponent.Cpu | HardwareComponent.Disk,
+        };
 
         /// <summary>
         /// 参与机器码的硬件项。未采集到值的项会自动从机器码中省略，

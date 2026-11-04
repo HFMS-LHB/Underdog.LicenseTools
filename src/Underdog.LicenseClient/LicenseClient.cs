@@ -17,7 +17,7 @@ namespace Underdog.LicenseClient
         /// </summary>
         /// <returns>机器码；生成失败时返回空字符串。</returns>
         public static string GenSerialNo()
-            => GenSerialNo(HardwareOptions.Default);
+            => GenSerialNo(OperatingSystem.IsLinux() ? HardwareOptions.LinuxDefault : HardwareOptions.Default);
 
         /// <summary>
         /// 根据本机硬件和指定选项生成机器码。机器码内部会记录本次实际参与生成的硬件项，
@@ -91,7 +91,8 @@ namespace Underdog.LicenseClient
         {
             try
             {
-                return new HardwareCollector().Collect(options ?? HardwareOptions.Default);
+                return new HardwareCollector().Collect(
+                    options ?? (OperatingSystem.IsLinux() ? HardwareOptions.LinuxDefault : HardwareOptions.Default));
             }
             catch (Exception)
             {
@@ -116,17 +117,26 @@ namespace Underdog.LicenseClient
         /// <param name="publicKey">RSA 公钥（PEM）。</param>
         public static LicenseVerificationResult VerifyLicenseDetail(string license, string publicKey)
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                return LicenseVerificationResult.Invalid("当前平台不支持授权校验（仅支持 Windows）。");
-            }
-
             try
             {
+                IHardwareValueProvider provider;
+                if (OperatingSystem.IsWindows())
+                {
+                    provider = WmiHardwareProvider.Instance;
+                }
+                else if (OperatingSystem.IsLinux())
+                {
+                    provider = LinuxHardwareProvider.Instance;
+                }
+                else
+                {
+                    return LicenseVerificationResult.Invalid("当前平台不支持授权校验（仅支持 Windows / Linux）。");
+                }
+
                 return VerifyLicenseDetailCore(
                     license,
                     publicKey,
-                    WmiHardwareProvider.Instance);
+                    provider);
             }
             catch (Exception)
             {

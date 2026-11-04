@@ -52,6 +52,11 @@ namespace Underdog.LicenseClient
                     return WmiHardwareProvider.Instance;
                 }
 
+                if (OperatingSystem.IsLinux())
+                {
+                    return LinuxHardwareProvider.Instance;
+                }
+
                 return UnsupportedHardwareProvider.Instance;
             }
         }

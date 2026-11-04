@@ -67,19 +67,19 @@ License = MachineCode + Length(Sign) + Sign(MachineCode) + AES(time)
 
 | 编码 | 硬件项 | 默认 | 稳定性 | 说明 |
 | --- | --- | --- | --- | --- |
-| `UUID` | 主板 UUID | ✓ | 稳定 | SMBIOS 整机 UUID，推荐 |
-| `SYS` | 整机序列号 | ✓ | 稳定 | `Win32_ComputerSystemProduct.IdentifyingNumber` |
-| `BB` | 主板序列号 | ✓ | 稳定 | 占位值时改用厂商+型号 |
-| `BIOS` | BIOS 序列号 | ✓ | 稳定 | 占位值时改用厂商+版本 |
-| `CPU` | CPU 序列号 | ✓ | 稳定 | `ProcessorId`，多路 CPU 排序合并 |
-| `MG` | Windows MachineGuid |  | 重装系统会变 | 唯一性好，适合 UUID/序列号缺失的机器 |
-| `VOL` | 系统盘卷序列号 |  | 格式化/重装会变 | 使用 `GetVolumeInformation` 读取 |
-| `DISK` | 系统盘硬盘序列号 |  | 换硬盘会变 | 自动定位 Windows 所在物理硬盘 |
+| `UUID` | 主板 UUID | ✓ | 稳定 | SMBIOS 整机 UUID（Windows WMI / Linux DMI），推荐 |
+| `SYS` | 整机序列号 | ✓ | 稳定 | Windows WMI / Linux DMI |
+| `BB` | 主板序列号 | ✓ | 稳定 | Windows WMI / Linux DMI；占位值时改用厂商+型号 |
+| `BIOS` | BIOS 序列号 | ✓ | 稳定 | Windows WMI / Linux DMI；占位值时改用厂商+版本 |
+| `CPU` | CPU 序列号/签名 | ✓ | 稳定 | Windows ProcessorId / Linux `/proc/cpuinfo` 稳定签名 |
+| `MG` | 系统安装标识 |  | 重装系统会变 | Windows MachineGuid / Linux machine-id |
+| `VOL` | 系统盘卷标识 |  | 格式化/重装会变 | Windows 卷序列号 / Linux 根文件系统 UUID |
+| `DISK` | 系统盘硬盘序列号 |  | 换硬盘会变 | Windows 物理硬盘 / Linux 根磁盘 |
 | `MAC` | 物理网卡 MAC |  | 易变，不推荐 | 已过滤虚拟网卡，但坞站/USB 网卡仍会影响 |
-| `GPU` | 显卡 PNP ID |  | 易变，不推荐 | 驱动重装、外接显卡、远程桌面都会影响 |
-| `OS` | Windows 产品 ID |  | 重装系统会变 | `Win32_OperatingSystem` |
+| `GPU` | 显卡设备 ID |  | 易变，不推荐 | 驱动重装、外接显卡、远程桌面都会影响 |
+| `OS` | 操作系统产品 ID |  | 重装系统会变 | Windows ProductId / Linux os-release |
 
-默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳定的硬件。某台机器取不到其中某项时，该项会自动从机器码中省略，不会导致生成失败（至少需要采集到一项硬件）。
+Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳定的硬件。Linux 默认组合是 **`MG + CPU + DISK`**，因为多数发行版的 DMI 字段（UUID/SYS/BB/BIOS）只有 root 可读。某台机器取不到其中某项时，该项会自动从机器码中省略，不会导致生成失败（至少需要采集到一项硬件）。
 
 # 使用说明
 
@@ -120,18 +120,19 @@ Windows 端仍保留 WPF 工具；MAUI 的 Windows 目标也实现了相同的�
 
 ## 解决方案项目
 
-解决方案共有五个运行项目和一个测试项目：
+解决方案共有五个核心运行项目、一个 Avalonia 示例和一个测试项目：
 
 - `Underdog.LicenseCore`：跨平台核心（机器码格式、AES、RSA、授权文件解析），不依赖 Windows；
 - `Underdog.LicenseClient`：Windows 客户端库，负责硬件采集和授权验证；
 - `Underdog.LicenseSigning`：签名库，负责 RSA 签名和授权时间加密；
 - `Underdog.LicenseGenerator`：WPF 桌面工具（Windows）；
 - `Underdog.LicenseGenerator.Maui`：MAUI 跨平台签发工具（Android + Windows）；
+- `samples/Underdog.LicenseClient.Avalonia`：Avalonia linux-x64 示例（生成 machine-code.txt）；
 - `Underdog.LicenseClient.Tests`：xUnit 测试。
 
 ## LicenseClient
 
-生成动态链接库，供客户机器使用，用于生成机器码和验证授权文件，在上位机软件中引用该库文件即可。
+生成动态链接库，供客户机器使用（Windows / Linux），用于生成机器码和验证授权文件，在上位机软件中引用该库文件即可。
 
 > 旧的 `ComputerHelper` 已移除。需要读取硬件信息时，请使用 `LicenseClient.GetMachineInfo(...)` 或 `HardwareCollector`。
 
@@ -243,10 +244,59 @@ bool UpdateVerifyTime(string license, string path)
 - 共享 `Underdog.LicenseCore` / `Underdog.LicenseSigning` 的签名和解析逻辑，不修改现有 WPF 工具；
 - 私钥首次加载后保存在应用私有数据目录，后续启动自动加载。
 
+## Linux / Avalonia（linux-x64）
+
+`Underdog.LicenseClient` 现在同时支持 Windows 和 Linux。Linux 默认使用：
+
+- `/etc/machine-id`（MG）
+- `/proc/cpuinfo` 的 CPU 稳定签名（CPU）
+- 根磁盘序列号（DISK）
+
+`GenSerialNo()` 在 Linux 上自动使用 `HardwareOptions.LinuxDefault`；`VerifyLicenseDetail()` 也会使用 Linux 硬件 provider，不再返回“仅支持 Windows”。
+
+Linux 上可选的硬件来源：
+
+| 编码 | Linux 来源 | 说明 |
+| --- | --- | --- |
+| `UUID` | `/sys/class/dmi/id/product_uuid` | 部分发行版仅 root 可读 |
+| `SYS` | `/sys/class/dmi/id/product_serial` | 部分发行版仅 root 可读 |
+| `BB` | `/sys/class/dmi/id/board_serial` | 部分发行版仅 root 可读 |
+| `BIOS` | `/sys/class/dmi/id/bios_version` + `bios_vendor` | Linux 无独立 BIOS Serial |
+| `MG` | `/etc/machine-id` | 重装系统会变；克隆 VM 可能重复 |
+| `VOL` | 根文件系统 UUID | 通过 `/dev/disk/by-uuid` 解析 |
+| `DISK` | `/sys/block/<根磁盘>/serial` | 自动解析 NVMe/SATA/mmcblk/LVM |
+| `MAC` | `/sys/class/net/*/address` | 会过滤虚拟网卡；Wi-Fi MAC 可能随机化 |
+| `OS` | `/etc/os-release` | 重装/升级会变 |
+
+> 容器/云主机/VirtualBox 等虚拟化环境里的 machine-id、磁盘序列号可能是克隆的，机器码不一定能区分实例；这类环境建议使用额外的业务 ID 或云端激活。
+
+Avalonia 示例在 `samples/Underdog.LicenseClient.Avalonia`：
+
+```powershell
+# Windows / Linux 桌面运行
+dotnet run --project samples\Underdog.LicenseClient.Avalonia
+
+# Linux x64 自包含发布
+dotnet publish samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
+
+# 无桌面 Linux / CI：直接生成 machine-code.txt
+./Underdog.LicenseClient.Avalonia --generate machine-code.txt
+```
+
+真实 Linux 项目可以安装 NuGet 包：
+
+```powershell
+dotnet pack src\Underdog.LicenseClient -c Release -o artifacts\packages
+dotnet add package Underdog.LicenseClient -v 2.0.0 -s artifacts\packages
+```
+
+> Linux 机器码和 Windows 机器码绑定的是不同平台的硬件值，双系统需要分别生成、分别签发；签发端（WPF/MAUI）不需要修改。
+
 # 版本与兼容性
 
 - 当前版本为 **2.0.0**，移除了 v1 兼容路径和旧的 `ComputerHelper`。
 - 整体目标框架升级到 **.NET 10**；新增 MAUI Android/Windows 签发工具，WPF 工具保留。
+- 新增 Linux x64 硬件采集和授权校验；`Underdog.LicenseClient` 可在 Avalonia Linux 应用中直接生成机器码。
 - 机器码格式为 `UGL2`，本文档描述的即当前格式。
 - **旧版 v1 机器码不再支持校验**。旧版授权需要重新生成机器码并重新签发；LicenseClient 不再包含 v1 兼容路径。
 - 当前格式的授权文件使用 RSA `SHA-256 + PKCS#1 v1.5` 签名，与 `NETCore.Encrypt.RSASign` 的签名结果一致；已经保存的 PEM 密钥文件和已经签发的当前格式授权文件不需要更换。
@@ -258,8 +308,17 @@ bool UpdateVerifyTime(string license, string path)
 # 构建
 dotnet build src\Underdog.LicenseTools.sln
 
-# 测试（当前 21 个）
+# 测试（当前 25 个）
 dotnet test src\Underdog.LicenseTools.sln
+
+# Avalonia 示例（Windows/Linux 桌面）
+dotnet run --project samples\Underdog.LicenseClient.Avalonia
+
+# Linux x64 自包含发布
+dotnet publish samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
+
+# 无桌面 Linux / CI：直接生成 machine-code.txt
+./Underdog.LicenseClient.Avalonia --generate machine-code.txt
 
 # Android Release APK（独立安装/分发）
 dotnet publish src\Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj -f net10.0-android -c Release
@@ -271,7 +330,7 @@ Copy-Item src\Underdog.LicenseGenerator.Maui\bin\Release\net10.0-android\publish
 adb install --no-incremental -r artifacts\udlg-2.0.0.apk
 ```
 
-Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、真实硬件生成与校验等。
+Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、Linux 硬件 provider、真实 Windows/Linux 硬件生成与校验等。
 
 # 存在问题
 

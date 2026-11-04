@@ -299,7 +299,7 @@ namespace Underdog.LicenseClient.Tests
         [Fact]
         public void RealHardware_SerialNoIsStableAcrossCalls()
         {
-            if (!OperatingSystem.IsWindows())
+            if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
             {
                 return;
             }
@@ -321,7 +321,7 @@ namespace Underdog.LicenseClient.Tests
         [Fact]
         public void RealHardware_LicenseRoundTrip()
         {
-            if (!OperatingSystem.IsWindows())
+            if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
             {
                 return;
             }

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="Underdog.LicenseClient.AvaloniaSample.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="udlg 机器码生成器"
+    Width="920"
+    Height="640"
+    MinWidth="720"
+    MinHeight="520">
+    <DockPanel Margin="18">
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+            <TextBlock Text="udlg 机器码生成器" FontSize="24" FontWeight="Bold" />
+            <TextBlock
+                Text="读取本机硬件生成机器码。Windows 使用 WMI/注册表，Linux 使用 /proc、/sys、/etc。"
+                Opacity="0.7"
+                TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="生成机器码" Click="OnGenerateClicked" />
+                <Button Content="保存 machine-code.txt" Click="OnSaveClicked" />
+            </StackPanel>
+            <TextBlock x:Name="StatusText" Opacity="0.75" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="2*,*" ColumnSpacing="16" Margin="0,16,0,0">
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top" Text="机器码" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <TextBox
+                    x:Name="SerialNoBox"
+                    IsReadOnly="True"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap" />
+            </DockPanel>
+
+            <DockPanel Grid.Column="1">
+                <TextBlock DockPanel.Dock="Top" Text="硬件信息" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <ListBox x:Name="HardwareList" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

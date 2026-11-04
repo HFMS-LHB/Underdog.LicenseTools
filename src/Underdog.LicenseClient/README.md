@@ -1,6 +1,6 @@
 # Underdog.LicenseClient
 
-离线授权客户端库，用于生成机器码和校验授权文件。仅支持 Windows。
+离线授权客户端库，用于生成机器码和校验授权文件。支持 Windows 和 Linux（x64）。
 
 ## 特性
 
@@ -10,6 +10,8 @@
 - 提供逐项硬件比对详情，便于定位授权失败原因。
 - 当前机器码格式为 `UGL2`；旧版 v1 机器码不再支持，需要使用当前版本重新生成。
 - 旧的 `ComputerHelper` 已移除，请使用 `LicenseClient.GetMachineInfo` 或 `HardwareCollector`。
+- Windows 使用 WMI/注册表/Win32；Linux 使用 `/proc`、`/sys`、`/etc`，不依赖 Windows API。
+- Linux 默认硬件组合为 `MG + CPU + DISK`（machine-id、`/proc/cpuinfo` 稳定签名、根磁盘序列号）。
 
 ## 主要 API
 
@@ -47,3 +49,11 @@ if (!result.IsValid)
 ```
 
 更多说明见仓库根目录的 README。
+
+## Linux
+
+- `GenSerialNo()` 在 Linux 上自动使用 `HardwareOptions.LinuxDefault`；
+- `VerifyLicenseDetail()` 在 Linux 上使用 Linux 硬件 provider；
+- Linux 可读取 DMI（`/sys/class/dmi/id/*`）、machine-id、`/proc/cpuinfo`、根磁盘序列号和网卡 MAC；
+- 部分发行版的 DMI 字段只有 root 可读，所以默认不使用 `UUID/SYS/BB/BIOS`；
+- Linux 与 Windows 的机器码绑定不同平台的硬件值，双系统需要分别生成、分别签发。

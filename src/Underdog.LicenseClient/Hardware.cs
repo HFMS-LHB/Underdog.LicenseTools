@@ -48,12 +48,6 @@ namespace Underdog.LicenseClient
         /// <summary>Windows 产品 ID，重装系统后会变化。</summary>
         WindowsProductId = 1 << 10,
 
-        /// <summary>
-        /// v1 旧格式使用的固定硬件组合；用该组合生成机器码时仍然是 v2 自描述格式，
-        /// 仅用于想复刻旧版硬件集合的场景。
-        /// </summary>
-        Legacy = Cpu | Gpu | BaseBoard | Bios | Mac,
-
         /// <summary>默认组合：只使用重启后稳定的硬件项。</summary>
         Default = SystemUuid | SystemSerial | BaseBoard | Bios | Cpu,
 
@@ -216,28 +210,6 @@ namespace Underdog.LicenseClient
             descriptor = null;
             return false;
         }
-
-        /// <summary>把编码集合转换为硬件项标志（遇到未知编码返回 false）。</summary>
-        public static bool TryParseCodes(IEnumerable<string> codes, out HardwareComponent components)
-        {
-            components = HardwareComponent.None;
-            foreach (var code in codes)
-            {
-                if (!TryGetByCode(code, out var descriptor))
-                {
-                    components = HardwareComponent.None;
-                    return false;
-                }
-
-                components |= descriptor!.Component;
-            }
-
-            return true;
-        }
-
-        /// <summary>取得选中硬件项的编码，顺序固定，便于生成稳定机器码。</summary>
-        public static IReadOnlyList<string> GetCodes(HardwareComponent components)
-            => Enumerate(components).Select(d => d.Code).ToList();
     }
 
     /// <summary>
@@ -275,40 +247,6 @@ namespace Underdog.LicenseClient
 
         internal static HardwareComponentValue Unavailable(HardwareComponent component, string? error = null)
             => new(component, null, error);
-    }
-
-    /// <summary>
-    /// 一次硬件采集的结果。
-    /// </summary>
-    public sealed class HardwareSnapshot
-    {
-        internal HardwareSnapshot(IReadOnlyList<HardwareComponentValue> components)
-        {
-            Components = components;
-        }
-
-        /// <summary>按固定顺序排列的硬件项。</summary>
-        public IReadOnlyList<HardwareComponentValue> Components { get; }
-
-        /// <summary>是否至少采集到一项有效硬件。</summary>
-        public bool HasAny => Components.Any(c => c.IsAvailable);
-
-        /// <summary>只包含有效项的规范化字符串，例如 <c>UUID=...;BB=...</c>。</summary>
-        public string ToCanonicalString()
-            => string.Join(";", Components.Where(c => c.IsAvailable).Select(c => $"{c.Code}={c.Value}"));
-
-        /// <summary>面向用户的完整信息，未采集到的项也会列出来。</summary>
-        public string ToDisplayString()
-        {
-            var lines = new List<string>();
-            foreach (var item in Components)
-            {
-                var status = item.IsAvailable ? item.Value : $"[未获取] {item.Error}".TrimEnd();
-                lines.Add($"[{item.Code,-4}] {item.DisplayName,-16} = {status}");
-            }
-
-            return string.Join(Environment.NewLine, lines);
-        }
     }
 
     /// <summary>

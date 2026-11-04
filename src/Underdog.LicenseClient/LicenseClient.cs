@@ -43,8 +43,8 @@ namespace Underdog.LicenseClient
             ArgumentNullException.ThrowIfNull(options);
             ArgumentNullException.ThrowIfNull(collector);
 
-            var snapshot = collector.Collect(options);
-            var available = snapshot.Components.Where(c => c.IsAvailable).ToList();
+            var collected = collector.Collect(options);
+            var available = collected.Where(c => c.IsAvailable).ToList();
             if (available.Count == 0)
             {
                 throw new InvalidOperationException("没有采集到任何有效硬件。");
@@ -56,42 +56,26 @@ namespace Underdog.LicenseClient
         }
 
         /// <summary>
-        /// 读取机器码中记录的硬件组成。v2 机器码会列出参与生成的硬件项和值；
-        /// v1 旧机器码只能给出解密后的硬件信息串。
+        /// 读取机器码中记录的硬件组成和值。
         /// </summary>
         /// <param name="serialNo">机器码。</param>
-        /// <returns>机器码详情；格式错误时返回 null。</returns>
+        /// <returns>机器码详情；格式错误或不是当前格式时返回 null。</returns>
         public static SerialNoDetail? GetSerialNoDetail(string serialNo)
         {
             try
             {
                 var parts = SerialNoFormat.TryParseSerialNo(serialNo);
-                if (parts == null)
+                if (parts == null
+                    || !SerialNoFormat.TryParsePayload(parts.Payload, out var payload)
+                    || payload == null)
                 {
                     return null;
                 }
 
-                if (SerialNoFormat.IsV2Payload(parts.Payload))
-                {
-                    if (!SerialNoFormat.TryParsePayload(parts.Payload, out var payload) || payload == null)
-                    {
-                        return null;
-                    }
-
-                    return new SerialNoDetail(
-                        serialNo,
-                        formatVersion: 2,
-                        payload.Components,
-                        payload.RequiredMatchCount,
-                        legacyPayload: null);
-                }
-
                 return new SerialNoDetail(
                     serialNo,
-                    formatVersion: 1,
-                    Array.Empty<HardwareComponentValue>(),
-                    requiredMatchCount: 0,
-                    legacyPayload: parts.Payload);
+                    payload.Components,
+                    payload.RequiredMatchCount);
             }
             catch (Exception)
             {
@@ -107,7 +91,7 @@ namespace Underdog.LicenseClient
         {
             try
             {
-                return new HardwareCollector().Collect(options ?? HardwareOptions.Default).Components;
+                return new HardwareCollector().Collect(options ?? HardwareOptions.Default);
             }
             catch (Exception)
             {
@@ -142,8 +126,7 @@ namespace Underdog.LicenseClient
                 return VerifyLicenseDetailCore(
                     license,
                     publicKey,
-                    WmiHardwareProvider.Instance,
-                    LegacyComputerHelper.GetComputeInfo);
+                    WmiHardwareProvider.Instance);
             }
             catch (Exception)
             {
@@ -154,11 +137,9 @@ namespace Underdog.LicenseClient
         internal static LicenseVerificationResult VerifyLicenseDetailCore(
             string license,
             string publicKey,
-            IHardwareValueProvider provider,
-            Func<string> legacyInfoProvider)
+            IHardwareValueProvider provider)
         {
             ArgumentNullException.ThrowIfNull(provider);
-            ArgumentNullException.ThrowIfNull(legacyInfoProvider);
 
             if (!TryParseLicense(license, out var licenseParts, out var parseError) || licenseParts == null)
             {
@@ -177,36 +158,22 @@ namespace Underdog.LicenseClient
                 return LicenseVerificationResult.Invalid("机器码格式错误。");
             }
 
-            var isV2 = SerialNoFormat.IsV2Payload(serialNoParts.Payload);
-            SerialNoPayload? payload = null;
-            if (isV2 && (!SerialNoFormat.TryParsePayload(serialNoParts.Payload, out payload) || payload == null))
+            if (!SerialNoFormat.TryParsePayload(serialNoParts.Payload, out var payload) || payload == null)
             {
                 return LicenseVerificationResult.Invalid("机器码格式不受支持。");
             }
 
-            IReadOnlyList<HardwareMatchResult> hardwareMatches = Array.Empty<HardwareMatchResult>();
-            bool hardwareValid;
-            if (payload != null)
+            var matches = new List<HardwareMatchResult>(payload.Components.Count);
+            foreach (var expected in payload.Components)
             {
-                var matches = new List<HardwareMatchResult>(payload.Components.Count);
-                foreach (var expected in payload.Components)
-                {
-                    var actual = provider.Read(expected.Component);
-                    matches.Add(new HardwareMatchResult(expected, actual));
-                }
+                var actual = provider.Read(expected.Component);
+                matches.Add(new HardwareMatchResult(expected, actual));
+            }
 
-                var matched = matches.Count(m => m.Matched);
-                hardwareValid = payload.Components.Count > 0
-                    && matched >= payload.EffectiveRequiredMatchCount;
-                hardwareMatches = matches;
-            }
-            else
-            {
-                // v1 兼容路径：完全按旧算法重建机器码再比较。
-                var current = legacyInfoProvider() ?? string.Empty;
-                var rebuilt = SerialNoFormat.BuildSerialNo(current, serialNoParts.Key, serialNoParts.Iv);
-                hardwareValid = string.Equals(rebuilt, licenseParts.SnBase64, StringComparison.Ordinal);
-            }
+            var matched = matches.Count(m => m.Matched);
+            var hardwareValid = payload.Components.Count > 0
+                && matched >= payload.EffectiveRequiredMatchCount;
+            IReadOnlyList<HardwareMatchResult> hardwareMatches = matches;
 
             if (!TryDecryptTimes(
                     serialNoParts,
@@ -222,7 +189,6 @@ namespace Underdog.LicenseClient
                     signatureValid: true,
                     hardwareValid: hardwareValid,
                     timeValid: false,
-                    isV2: isV2,
                     serialNo: licenseParts.SnBase64,
                     hardwareMatches: hardwareMatches,
                     payload: payload,
@@ -248,7 +214,6 @@ namespace Underdog.LicenseClient
                     signatureValid: true,
                     hardwareValid: hardwareValid,
                     timeValid: false,
-                    isV2: isV2,
                     serialNo: licenseParts.SnBase64,
                     hardwareMatches: hardwareMatches,
                     payload: payload,
@@ -279,7 +244,6 @@ namespace Underdog.LicenseClient
                 signatureValid: true,
                 hardwareValid: hardwareValid,
                 timeValid: timeValid,
-                isV2: isV2,
                 serialNo: licenseParts.SnBase64,
                 hardwareMatches: hardwareMatches,
                 payload: payload,
@@ -347,7 +311,6 @@ namespace Underdog.LicenseClient
             bool signatureValid,
             bool hardwareValid,
             bool timeValid,
-            bool isV2,
             string serialNo,
             IReadOnlyList<HardwareMatchResult> hardwareMatches,
             SerialNoPayload? payload,
@@ -360,7 +323,6 @@ namespace Underdog.LicenseClient
                 signatureValid,
                 hardwareValid,
                 timeValid,
-                isV2 ? 2 : 1,
                 serialNo,
                 hardwareMatches,
                 payload?.RequiredMatchCount ?? 0,

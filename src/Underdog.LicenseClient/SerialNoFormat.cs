@@ -12,18 +12,18 @@ namespace Underdog.LicenseClient
     /// <summary>
     /// 机器码中加密载荷的格式。
     ///
-    /// v2 格式：
+    /// 格式：
     /// <code>UGL2|RequiredMatchCount|CODE1,CODE2,...|Base64Url(Value1),Base64Url(Value2),...</code>
     ///
-    /// 因为机器码记录了本次实际参与生成的硬件项及其值，校验时不再依赖
-    /// <see cref="HardwareOptions.Default"/>，修改默认组合也不会让旧授权失效。
+    /// 机器码记录了本次实际参与生成的硬件项及其值，校验时不再依赖
+    /// <see cref="HardwareOptions.Default"/>，修改默认组合也不会影响旧授权。
     /// </summary>
     internal static class SerialNoFormat
     {
-        /// <summary>v2 载荷前缀。旧版 v1 载荷是纯硬件信息串，不会以该前缀开头。</summary>
-        public const string V2Prefix = "UGL2|";
+        /// <summary>载荷前缀，同时作为格式版本标识。</summary>
+        public const string PayloadPrefix = "UGL2|";
 
-        /// <summary>用固定顺序和 Base64Url 编码生成 v2 载荷。</summary>
+        /// <summary>用固定顺序和 Base64Url 编码生成机器码载荷。</summary>
         public static string BuildPayload(
             IReadOnlyList<HardwareComponentValue> components,
             int requiredMatchCount)
@@ -44,7 +44,7 @@ namespace Underdog.LicenseClient
             var codes = available.Select(c => c.Code);
             var values = available.Select(c => Base64UrlEncode(c.Value!));
             return string.Concat(
-                V2Prefix,
+                PayloadPrefix,
                 required.ToString(CultureInfo.InvariantCulture),
                 "|",
                 string.Join(",", codes),
@@ -52,11 +52,11 @@ namespace Underdog.LicenseClient
                 string.Join(",", values));
         }
 
-        /// <summary>解析 v2 载荷。未知编码、重复编码、长度不一致都视为无效。</summary>
+        /// <summary>解析机器码载荷。未知编码、重复编码、长度不一致都视为无效。</summary>
         public static bool TryParsePayload(string payload, out SerialNoPayload? result)
         {
             result = null;
-            if (string.IsNullOrEmpty(payload) || !payload.StartsWith(V2Prefix, StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(payload) || !payload.StartsWith(PayloadPrefix, StringComparison.Ordinal))
             {
                 return false;
             }
@@ -180,18 +180,13 @@ namespace Underdog.LicenseClient
                 var encrypted = new byte[dataLength];
                 Buffer.BlockCopy(raw, 50, encrypted, 0, dataLength);
                 var payload = EncryptProvider.AESDecrypt(Convert.ToBase64String(encrypted), key, iv);
-                var snBase64 = Convert.ToBase64String(raw, 0, 50 + dataLength);
-                return new SerialNoParts(key, iv, payload, snBase64, dataLength);
+                return new SerialNoParts(key, iv, payload);
             }
             catch (Exception)
             {
                 return null;
             }
         }
-
-        /// <summary>判断解密后的载荷是否为 v2 自描述格式。</summary>
-        public static bool IsV2Payload(string payload)
-            => payload.StartsWith(V2Prefix, StringComparison.Ordinal);
 
         private static string Base64UrlEncode(string value)
             => Convert.ToBase64String(Encoding.UTF8.GetBytes(value))
@@ -225,26 +220,19 @@ namespace Underdog.LicenseClient
 
     internal sealed class SerialNoParts
     {
-        public SerialNoParts(string key, string iv, string payload, string snBase64, int dataLength)
+        public SerialNoParts(string key, string iv, string payload)
         {
             Key = key;
             Iv = iv;
             Payload = payload;
-            SnBase64 = snBase64;
-            DataLength = dataLength;
         }
 
         public string Key { get; }
 
         public string Iv { get; }
 
-        /// <summary>解密后的明文载荷（v1 为原始硬件信息串，v2 为 UGL2 格式）。</summary>
+        /// <summary>解密后的明文载荷（UGL2 格式）。</summary>
         public string Payload { get; }
-
-        /// <summary>机器码本身的 Base64 内容（AES Key + IV + 长度 + 密文）。</summary>
-        public string SnBase64 { get; }
-
-        public int DataLength { get; }
     }
 
     internal sealed class SerialNoPayload

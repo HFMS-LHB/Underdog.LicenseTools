@@ -6,42 +6,28 @@ using System.Text;
 namespace Underdog.LicenseClient
 {
     /// <summary>
-    /// 机器码的解码结果。v2 机器码会列出参与生成的硬件项及其值；
-    /// v1 旧机器码没有记录硬件组成，只能给出解密后的原始硬件信息串。
+    /// 机器码的解码结果。机器码会列出参与生成的硬件项及其值。
     /// </summary>
     public sealed class SerialNoDetail
     {
         internal SerialNoDetail(
             string serialNo,
-            int formatVersion,
             IReadOnlyList<HardwareComponentValue> components,
-            int requiredMatchCount,
-            string? legacyPayload)
+            int requiredMatchCount)
         {
             SerialNo = serialNo;
-            FormatVersion = formatVersion;
             Components = components;
             RequiredMatchCount = requiredMatchCount;
-            LegacyPayload = legacyPayload;
         }
 
         /// <summary>机器码原文。</summary>
         public string SerialNo { get; }
 
-        /// <summary>格式版本：1 = 旧格式，2 = 自描述格式。</summary>
-        public int FormatVersion { get; }
-
-        /// <summary>是否记录了参与生成的硬件项。</summary>
-        public bool IsSelfDescribing => FormatVersion >= 2;
-
         /// <summary>0 表示要求全部一致。</summary>
         public int RequiredMatchCount { get; }
 
-        /// <summary>参与生成的硬件项（v1 为空）。</summary>
+        /// <summary>参与生成的硬件项。</summary>
         public IReadOnlyList<HardwareComponentValue> Components { get; }
-
-        /// <summary>v1 机器码解密后的硬件信息串。</summary>
-        public string? LegacyPayload { get; }
 
         /// <summary>匹配要求说明。</summary>
         public string MatchRequirementText
@@ -51,14 +37,6 @@ namespace Underdog.LicenseClient
         public string ToDisplayString()
         {
             var builder = new StringBuilder();
-            builder.AppendLine($"格式版本: v{FormatVersion}（{(IsSelfDescribing ? "自描述，记录参与硬件" : "旧格式，未记录参与硬件")}）");
-
-            if (!IsSelfDescribing)
-            {
-                builder.AppendLine("硬件信息串: " + LegacyPayload);
-                return builder.ToString().TrimEnd();
-            }
-
             builder.AppendLine($"参与硬件: {Components.Count} 项，匹配要求: {MatchRequirementText}");
             foreach (var item in Components)
             {
@@ -131,7 +109,6 @@ namespace Underdog.LicenseClient
             bool signatureValid,
             bool hardwareValid,
             bool timeValid,
-            int formatVersion,
             string? serialNo,
             IReadOnlyList<HardwareMatchResult> hardwareMatches,
             int requiredMatchCount,
@@ -144,7 +121,6 @@ namespace Underdog.LicenseClient
             SignatureValid = signatureValid;
             HardwareValid = hardwareValid;
             TimeValid = timeValid;
-            FormatVersion = formatVersion;
             SerialNo = serialNo;
             HardwareMatches = hardwareMatches;
             RequiredMatchCount = requiredMatchCount;
@@ -167,9 +143,6 @@ namespace Underdog.LicenseClient
 
         /// <summary>授权时间是否有效。</summary>
         public bool TimeValid { get; }
-
-        /// <summary>机器码格式版本。</summary>
-        public int FormatVersion { get; }
 
         /// <summary>机器码原文。</summary>
         public string? SerialNo { get; }
@@ -203,10 +176,6 @@ namespace Underdog.LicenseClient
             }
 
             builder.AppendLine($"签名: {(SignatureValid ? "通过" : "未通过")}");
-            if (FormatVersion > 0)
-            {
-                builder.AppendLine($"机器码格式: v{FormatVersion}");
-            }
 
             if (HardwareMatches.Count > 0)
             {
@@ -252,7 +221,6 @@ namespace Underdog.LicenseClient
                 signatureValid: false,
                 hardwareValid: false,
                 timeValid: false,
-                formatVersion: 0,
                 serialNo: null,
                 hardwareMatches: Array.Empty<HardwareMatchResult>(),
                 requiredMatchCount: 0,

@@ -31,10 +31,11 @@ namespace Underdog.LicenseClient.Tests
                 Assert.Equal(descriptor.Component, found!.Component);
             }
 
-            var codes = HardwareComponentCatalog.GetCodes(HardwareComponent.Default);
+            var codes = HardwareComponentCatalog
+                .Enumerate(HardwareComponent.Default)
+                .Select(d => d.Code)
+                .ToArray();
             Assert.Equal(new[] { "UUID", "SYS", "BB", "BIOS", "CPU" }, codes);
-            Assert.True(HardwareComponentCatalog.TryParseCodes(codes, out var components));
-            Assert.Equal(HardwareComponent.Default, components);
         }
 
         [Fact]
@@ -78,8 +79,7 @@ namespace Underdog.LicenseClient.Tests
             var detail = Client.GetSerialNoDetail(serialNo);
 
             Assert.NotNull(detail);
-            Assert.Equal(2, detail!.FormatVersion);
-            Assert.Equal(5, detail.Components.Count);
+            Assert.Equal(5, detail!.Components.Count);
             Assert.Equal(
                 new[] { "UUID", "SYS", "BB", "BIOS", "CPU" },
                 detail.Components.Select(c => c.Code));
@@ -130,7 +130,17 @@ namespace Underdog.LicenseClient.Tests
             Assert.False(SerialNoFormat.TryParsePayload("UGL2|0|XX|QQ==", out _));
             Assert.False(SerialNoFormat.TryParsePayload("UGL2|0|UUID,UUID|QQ==,QQ==", out _));
             Assert.False(SerialNoFormat.TryParsePayload("UGL2|0|UUID,BB|QQ==", out _));
-            Assert.False(SerialNoFormat.TryParsePayload("v1-legacy-payload", out _));
+            Assert.False(SerialNoFormat.TryParsePayload("not-a-ugl2-payload", out _));
+        }
+
+        [Fact]
+        public void GetSerialNoDetail_RejectsNonCurrentPayload()
+        {
+            const string key = "0123456789ABCDEF0123456789ABCDEF";
+            const string iv = "0123456789ABCDEF";
+            var serialNo = SerialNoFormat.BuildSerialNo("legacy-info", key, iv);
+
+            Assert.Null(Client.GetSerialNoDetail(serialNo));
         }
 
         [Fact]
@@ -147,7 +157,6 @@ namespace Underdog.LicenseClient.Tests
             Assert.True(result.SignatureValid);
             Assert.True(result.HardwareValid);
             Assert.True(result.TimeValid);
-            Assert.Equal(2, result.FormatVersion);
             Assert.Equal(5, result.HardwareMatches.Count);
             Assert.All(result.HardwareMatches, match => Assert.True(match.Matched));
         }
@@ -248,45 +257,6 @@ namespace Underdog.LicenseClient.Tests
         }
 
         [Fact]
-        public void LegacyV1MachineCode_StillVerifies()
-        {
-            var keys = CreateKeys();
-            const string legacyInfo = "CPU123GPUIDBB123BIOS123MAC123";
-            const string legacyKey = "0123456789ABCDEF0123456789ABCDEF";
-            const string legacyIv = "0123456789ABCDEF";
-
-            var serialNo = SerialNoFormat.BuildSerialNo(legacyInfo, legacyKey, legacyIv);
-            var license = CreateLicense(serialNo, keys.PrivateKey);
-            var emptyProvider = new FakeHardwareProvider(new Dictionary<HardwareComponent, string?>());
-
-            var result = Verify(license, keys.PublicKey, emptyProvider, () => legacyInfo);
-
-            Assert.True(result.IsValid, result.ToDisplayString());
-            Assert.Equal(1, result.FormatVersion);
-            Assert.Empty(result.HardwareMatches);
-
-            var changed = Verify(license, keys.PublicKey, emptyProvider, () => legacyInfo + "CHANGED");
-            Assert.False(changed.HardwareValid);
-            Assert.False(changed.IsValid);
-        }
-
-        [Fact]
-        public void GetSerialNoDetail_ReadsLegacyPayload()
-        {
-            const string legacyInfo = "CPU123GPUIDBB123BIOS123MAC123";
-            const string legacyKey = "0123456789ABCDEF0123456789ABCDEF";
-            const string legacyIv = "0123456789ABCDEF";
-            var serialNo = SerialNoFormat.BuildSerialNo(legacyInfo, legacyKey, legacyIv);
-
-            var detail = Client.GetSerialNoDetail(serialNo);
-
-            Assert.NotNull(detail);
-            Assert.Equal(1, detail!.FormatVersion);
-            Assert.Equal(legacyInfo, detail.LegacyPayload);
-            Assert.Empty(detail.Components);
-        }
-
-        [Fact]
         public void RealHardware_SerialNoIsStableAcrossCalls()
         {
             if (!OperatingSystem.IsWindows())
@@ -302,8 +272,7 @@ namespace Underdog.LicenseClient.Tests
 
             var detail = Client.GetSerialNoDetail(first);
             Assert.NotNull(detail);
-            Assert.Equal(2, detail!.FormatVersion);
-            Assert.NotEmpty(detail.Components);
+            Assert.NotEmpty(detail!.Components);
 
             var all = Client.GetMachineInfo(new HardwareOptions { Components = HardwareComponent.All });
             Assert.Equal(HardwareComponentCatalog.All.Count, all.Count);
@@ -325,32 +294,7 @@ namespace Underdog.LicenseClient.Tests
             var result = Client.VerifyLicenseDetail(license, keys.PublicKey);
 
             Assert.True(result.IsValid, result.ToDisplayString());
-            Assert.Equal(2, result.FormatVersion);
             Assert.NotEmpty(result.HardwareMatches);
-        }
-
-        [Fact]
-        public void RealHardware_LegacyV1MachineCodeRoundTrip()
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                return;
-            }
-
-            var legacyInfo = LegacyComputerHelper.GetComputeInfo();
-            Assert.False(string.IsNullOrEmpty(legacyInfo));
-
-            const string legacyKey = "0123456789ABCDEF0123456789ABCDEF";
-            const string legacyIv = "0123456789ABCDEF";
-            var serialNo = SerialNoFormat.BuildSerialNo(legacyInfo, legacyKey, legacyIv);
-            var keys = CreateKeys();
-            var license = CreateLicense(serialNo, keys.PrivateKey);
-
-            var result = Client.VerifyLicenseDetail(license, keys.PublicKey);
-
-            Assert.True(result.IsValid, result.ToDisplayString());
-            Assert.Equal(1, result.FormatVersion);
-            Assert.Empty(result.HardwareMatches);
         }
 
         [Fact]
@@ -366,13 +310,13 @@ namespace Underdog.LicenseClient.Tests
                 var license = Server.GenLicenseCore(serialNo, keys.PrivateKey, now - 3600, now + 3600);
                 Assert.False(string.IsNullOrEmpty(license));
 
-                var result = Client.VerifyLicenseDetailCore(license, keys.PublicKey, provider, () => "unused");
+                var result = Client.VerifyLicenseDetailCore(license, keys.PublicKey, provider);
                 Assert.True(result.IsValid, result.ToDisplayString());
             }
         }
 
         [Fact]
-        public void LegacyRsaSignature_IsCompatibleWithStandardRsa()
+        public void RsaSignature_MatchesNetCoreEncryptOutput()
         {
             var keys = CreateKeys();
             using var rsa = RSA.Create();
@@ -421,13 +365,8 @@ namespace Underdog.LicenseClient.Tests
         private static LicenseVerificationResult Verify(
             string license,
             string publicKey,
-            FakeHardwareProvider provider,
-            Func<string>? legacyInfoProvider = null)
-            => Client.VerifyLicenseDetailCore(
-                license,
-                publicKey,
-                provider,
-                legacyInfoProvider ?? (() => "unused"));
+            FakeHardwareProvider provider)
+            => Client.VerifyLicenseDetailCore(license, publicKey, provider);
 
         private static (string PublicKey, string PrivateKey) CreateKeys()
         {

@@ -56,8 +56,8 @@ namespace Underdog.LicenseClient
             }
         }
 
-        /// <summary>按选项采集硬件信息。</summary>
-        public HardwareSnapshot Collect(HardwareOptions options)
+        /// <summary>按选项采集硬件信息，返回顺序固定。</summary>
+        public IReadOnlyList<HardwareComponentValue> Collect(HardwareOptions options)
         {
             ArgumentNullException.ThrowIfNull(options);
 
@@ -73,7 +73,7 @@ namespace Underdog.LicenseClient
                 values.Add(ReadSafe(descriptor.Component));
             }
 
-            return new HardwareSnapshot(values);
+            return values;
         }
 
         /// <summary>采集单个硬件项。</summary>

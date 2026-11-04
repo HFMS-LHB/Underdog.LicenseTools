@@ -28,13 +28,13 @@ MachineCode     = Base64( AES Key(32) + AES IV(16) + Length(int16) + AES(Hardwar
 
 ### 机器码为什么是稳定的
 
-旧版机器码有三类不稳定因素：
+常见的机器码不稳定因素：
 
-1. **取了易变硬件**：`Win32_VideoController` 取最后一张显卡、`Win32_NetworkAdapterConfiguration` 取第一个 `IPEnabled` 网卡。显卡驱动加载顺序、坞站、VPN、Hyper-V、随机 MAC 都会让结果变化。
+1. **取了易变硬件**：例如取最后一张显卡、取第一个 `IPEnabled` 网卡。显卡驱动加载顺序、坞站、VPN、Hyper-V、随机 MAC 都会让结果变化。
 2. **依赖 WMI 枚举顺序**：多显卡、多网卡、多 CPU 时没有排序，WMI 返回顺序变化就会得到不同结果。
-3. **随机 AES Key**：旧版每次调用都生成新 Key/IV，即使硬件完全一样，机器码字符串也每次不同。
+3. **随机 AES Key**：每次调用都生成新 Key/IV，即使硬件完全一样，机器码字符串也每次不同。
 
-新版的处理：
+当前实现的处理：
 
 - 默认只使用**重启后稳定**的硬件：主板 UUID、整机序列号、主板序列号、BIOS 序列号、CPU 序列号；
 - 所有多实例值去重后**排序合并**；
@@ -53,14 +53,12 @@ MachineCode     = Base64( AES Key(32) + AES IV(16) + Length(int16) + AES(Hardwar
 License = MachineCode + Length(Sign) + Sign(MachineCode) + AES(time)
 ```
 
-服务端不需要关心机器码是 v1 还是 v2，它只负责签名和加密时间。
+服务端不解析机器码内容，只负责签名和加密时间。
 
 ## 客户端验证授权文件
 
 1. 客户端读取授权文件，使用 RSA 公钥验证签名。
-2. 签名通过后，客户端解密机器码载荷：
-   - **v2 机器码**：读出机器码中记录的硬件编码和值，只重新采集这些硬件项并逐项比对；
-   - **v1 旧机器码**：按旧算法重新拼接硬件信息并重建机器码进行比对（兼容已签发的旧授权）。
+2. 签名通过后，客户端解密机器码载荷，读出机器码中记录的硬件编码和值，只重新采集这些硬件项并逐项比对。
 3. 硬件比对通过后，解密授权时间，判断当前系统时间是否在授权范围内，并更新最后一次校验时间。
 
 # 机器码硬件项
@@ -83,13 +81,36 @@ License = MachineCode + Length(Sign) + Sign(MachineCode) + AES(time)
 
 # 使用说明
 
-![image-20230503101339459](readme.assets/image-20230503101339459.png)
+## 新版界面
 
-解决方案共有三个项目
+LicenseGenerator 已改为 **WPF UI 4.3（Fluent Design）+ CommunityToolkit.Mvvm 8.4**，使用左侧导航、Fluent Card、InfoBar 和浅色/深色主题切换。
+
+机器码页：
+
+![机器码页](readme.assets/ui-machine-code.png)
+
+授权文件页：
+
+![授权文件页](readme.assets/ui-license.png)
+
+深色主题：
+
+![深色主题](readme.assets/ui-dark.png)
+
+## 解决方案项目
+
+解决方案共有三个运行项目和一个测试项目：
+
+- `Underdog.LicenseClient`：客户端库；
+- `Underdog.LicenseServer`：服务端库；
+- `Underdog.LicenseGenerator`：WPF 桌面工具；
+- `Underdog.LicenseClient.Tests`：xUnit 测试。
 
 ## LicenseClient
 
 生成动态链接库，供客户机器使用，用于生成机器码和验证授权文件，在上位机软件中引用该库文件即可。
+
+> 旧的 `ComputerHelper` 已移除。需要读取硬件信息时，请使用 `LicenseClient.GetMachineInfo(...)` 或 `HardwareCollector`。
 
 ### 主要 API
 
@@ -156,17 +177,9 @@ if (!result.IsValid)
 
 ### 申请授权
 
-客户申请授权时，在上位机软件中调用以下函数生成机器码，可保存到 txt 文件中发送给我们：
-
-```c#
-string GenSerialNo()
-```
-
-然后我们使用 LicenseGenerator 生成授权文件，发送给客户，放在指定的路径下。
+客户申请授权时，在上位机软件中调用 `GenSerialNo()` 生成机器码，可保存到 txt 文件中发送给我们。然后使用 LicenseGenerator 生成授权文件，发送给客户，放在指定的路径下。
 
 ### 验证授权
-
-验证授权文件时，在上位机软件中调用：
 
 ```c#
 bool VerifyLicense(string license, string publicKey)
@@ -188,25 +201,37 @@ bool UpdateVerifyTime(string license, string path)
 
 生成动态链接库，自己使用，用于生成授权文件，不能提供给客户。
 
-建议直接使用下面的应用程序，不用浪费时间再去开发。
+建议直接使用下面的桌面应用程序，不用浪费时间再去开发。
 
 ## LicenseGenerator
 
-生成和验证授权文件的桌面应用程序：
+基于 WPF UI 的 Fluent 桌面应用：
 
-- 勾选参与机器码的硬件项，读取本机硬件并生成机器码；
-- 根据机器码生成授权文件，设置授权时间；
-- 打开授权文件时显示其中的机器码格式和参与硬件；
-- “测试授权文件”会显示逐项硬件比对结果，方便定位“机器码不一致”的具体原因。
+- 左侧导航分为“机器码 / 授权文件 / 关于”；
+- 机器码页：勾选参与机器码的硬件、读取本机硬件、生成/导入/复制机器码；
+- 授权文件页：加载目标机器码、生成/打开 RSA 密钥、设置授权时间、生成/打开/测试授权文件；
+- “测试授权”会显示逐项硬件比对结果，方便定位“机器码不一致”的具体原因；
+- 支持浅色/深色主题切换。
 
-# 从 v1 迁移到 v2
+# 版本与兼容性
 
-- LicenseServer 不需要修改，仍然只负责对机器码签名和加密授权时间。
-- LicenseClient 升级后会生成 v2 机器码；v1 旧授权仍然可以通过兼容路径校验。
-- **旧版客户端 DLL 不认识 v2 机器码**。如果客户还在使用旧 DLL，需要先升级上位机中的 LicenseClient，再重新生成机器码和授权文件。
-- 升级后同一台机器的机器码字符串会变化（格式变了），这是预期行为；硬件本身没有变化。
-- 旧机器码本身的不稳定问题（如果已经发生）无法追溯修复；这类客户的旧授权可能本来就已经校验失败，需要重新签发。
-- RSA 密钥生成/签名/验签已改用 .NET 内置实现（SHA-256 + PKCS#1 v1.5），与 `NETCore.Encrypt` 的签名结果完全一致。已经保存的 PEM 密钥文件和已经签发的授权文件都不需要更换，并且修复了旧实现偶发无法解析合法 PEM 私钥的问题。
+- 当前版本为 **2.0.0**，移除了 v1 兼容路径和旧的 `ComputerHelper`。
+- 机器码格式为 `UGL2`，本文档描述的即当前格式。
+- **旧版 v1 机器码不再支持校验**。旧版授权需要重新生成机器码并重新签发；LicenseClient 不再包含 v1 兼容路径。
+- 当前格式的授权文件使用 RSA `SHA-256 + PKCS#1 v1.5` 签名，与 `NETCore.Encrypt.RSASign` 的签名结果一致；已经保存的 PEM 密钥文件和已经签发的当前格式授权文件不需要更换。
+- RSA 密钥生成、签名和验签使用 .NET 内置实现，修复了旧实现偶发无法解析合法 PKCS#8 私钥的问题。
+
+# 开发与测试
+
+```powershell
+# 构建
+dotnet build src\Underdog.LicenseTools.sln
+
+# 测试
+dotnet test src\Underdog.LicenseTools.sln
+```
+
+测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、真实硬件生成与校验等。
 
 # 存在问题
 

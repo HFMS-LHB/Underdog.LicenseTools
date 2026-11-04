@@ -1,107 +1,58 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Management;
-using System.Text;
-using System.Threading.Tasks;
+using System;
 
 namespace Underdog.LicenseClient
 {
+    /// <summary>
+    /// 硬件信息读取工具。相比旧版实现，这里的每一项都做了空值处理、占位值过滤、
+    /// 多实例排序和 WMI 重试，因此结果在同一台机器上是稳定的。
+    /// 新代码建议直接使用 <see cref="LicenseClient.GetMachineInfo"/> 或
+    /// <see cref="HardwareCollector"/> 获取结构化的硬件信息。
+    /// </summary>
     public static class ComputerHelper
     {
+        /// <summary>
+        /// 获取默认硬件组合的规范化信息串，格式为 <c>UUID=...;SYS=...;BB=...</c>。
+        /// 未采集到的项会被省略。
+        /// </summary>
         public static string GetComputeInfo()
         {
-            string cpu = GetCPUInfo();
-            string gpu = GetGPUInfo();
-            string baseBoard = GetBaseBoardInfo();
-            string bios = GetBIOSInfo();
-            string mac = GetMACInfo();
-            return string.Concat(cpu, gpu, baseBoard, bios, mac);
+            try
+            {
+                return new HardwareCollector()
+                    .Collect(HardwareOptions.Default)
+                    .ToCanonicalString();
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
         }
 
-        /// <summary>
-        /// 获取CPU序列号
-        /// </summary>
-        /// <returns></returns>
-        public static string GetCPUInfo()
-        {
-            var info = string.Empty;
-            var mc = new ManagementClass("Win32_Processor");
-            var moc = mc.GetInstances();
-            foreach (var o in moc)
-            {
-                var mo = (ManagementObject)o;
-                info = mo.Properties["ProcessorId"].Value.ToString();
-            }
-            return info;
-        }
+        /// <summary>获取 CPU 序列号（多路 CPU 排序合并）。</summary>
+        public static string GetCPUInfo() => Read(HardwareComponent.Cpu);
 
-        /// <summary>
-        /// 获取显卡序列号
-        /// </summary>
-        /// <returns></returns>
-        public static string GetGPUInfo()
-        {
-            var info = "";
-            var mos = new ManagementObjectSearcher("Select * from Win32_VideoController");
-            foreach (var o in mos.Get())
-            {
-                var mo = (ManagementObject)o;
-                info = mo["PNPDeviceID"].ToString();
-            }
-            return info;
-        }
+        /// <summary>获取物理显卡 PNP 设备 ID（多显卡排序合并）。</summary>
+        public static string GetGPUInfo() => Read(HardwareComponent.Gpu);
 
-        /// <summary>
-        /// 获取主板序列号
-        /// </summary>
-        /// <returns></returns>
-        public static string GetBaseBoardInfo()
-        {
-            var info = string.Empty;
-            var mos = new ManagementObjectSearcher("Select * from Win32_BaseBoard");
-            foreach (var o in mos.Get())
-            {
-                var mo = (ManagementObject)o;
-                info = mo["SerialNumber"].ToString();
-            }
-            return info;
-        }
+        /// <summary>获取主板序列号；占位值时改用主板厂商+型号。</summary>
+        public static string GetBaseBoardInfo() => Read(HardwareComponent.BaseBoard);
 
-        /// <summary>
-        /// 获取BIOS序列号
-        /// </summary>
-        /// <returns></returns>
-        public static string GetBIOSInfo()
-        {
-            var info = string.Empty;
-            var mos = new ManagementObjectSearcher("Select * from Win32_BIOS");
-            foreach (var o in mos.Get())
-            {
-                var mo = (ManagementObject)o;
-                info = mo["SerialNumber"].ToString();
-            }
-            return info;
-        }
+        /// <summary>获取 BIOS 序列号；占位值时改用 BIOS 厂商+版本。</summary>
+        public static string GetBIOSInfo() => Read(HardwareComponent.Bios);
 
+        /// <summary>获取物理网卡 MAC（排序合并，已过滤虚拟网卡）。</summary>
+        public static string GetMACInfo() => Read(HardwareComponent.Mac);
 
-        /// <summary>
-        /// 获取MAC地址
-        /// </summary>
-        /// <returns></returns>
-        public static string GetMACInfo()
+        private static string Read(HardwareComponent component)
         {
-            var info = string.Empty;
-            var mc = new ManagementClass("Win32_NetworkAdapterConfiguration");
-            var moc = mc.GetInstances();
-            foreach (var o in moc)
+            try
             {
-                var mo = (ManagementObject)o;
-                if (!(bool)mo["IPEnabled"]) continue;
-                info = mo["MacAddress"].ToString();
-                break;
+                return new HardwareCollector().Read(component).Value ?? string.Empty;
             }
-            return info;
+            catch (Exception)
+            {
+                return string.Empty;
+            }
         }
     }
 }

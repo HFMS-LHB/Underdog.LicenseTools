@@ -24,6 +24,8 @@ SerialNoDetail? GetSerialNoDetail(string serialNo);
 
 bool VerifyLicense(string license, string publicKey);
 LicenseVerificationResult VerifyLicenseDetail(string license, string publicKey);
+LicenseVerificationResult VerifyAndUpdate(
+    string license, string publicKey, string licensePath, string? statePath = null);
 bool UpdateVerifyTime(string license, string path);
 ```
 
@@ -49,6 +51,40 @@ if (!result.IsValid)
 ```
 
 更多说明见仓库根目录的 README。
+
+## 验证并更新时间（推荐）
+
+`VerifyLicense` / `VerifyLicenseDetail` 只校验，不会自动更新时间。宿主程序应在每次验证成功后调用 `VerifyAndUpdate`：
+
+```c#
+var result = LicenseClient.VerifyAndUpdate(
+    license,
+    publicKey,
+    licensePath,
+    statePath);
+
+if (!result.IsValid)
+{
+    Console.WriteLine(result.ToDisplayString());
+    return;
+}
+
+// 继续运行
+```
+
+`VerifyAndUpdate` 会：
+
+1. 先验证签名、硬件和授权时间；
+2. 更新授权文件中的“上次验证时间”；
+3. 写一个独立的 `last` 状态文件；
+4. 任一步写入失败都返回无效结果，调用方应拒绝继续运行。
+
+说明：
+
+- `statePath` 建议放在 `ProgramData` 或应用数据目录，和授权文件分开；
+- 不传 `statePath` 时默认是 `licensePath + ".state"`；
+- Windows 状态文件使用 DPAPI（当前用户）保护；Linux 当前为普通文件；
+- 这能防普通用户直接回拨系统时间和只恢复授权文件；但不能防同时备份/恢复两个状态文件、提取 AES Key 修改时间，或 patch 验证代码。
 
 ## Linux
 

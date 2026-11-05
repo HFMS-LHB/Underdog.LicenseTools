@@ -315,6 +315,73 @@ namespace Underdog.LicenseClient
             }
         }
 
+        /// <summary>
+        /// 验证授权，并在成功后同时更新授权文件和独立状态文件中的“上次验证时间”。
+        /// 任一步失败都会返回无效结果，调用方应拒绝继续使用。
+        /// </summary>
+        /// <param name="license">授权码。</param>
+        /// <param name="publicKey">RSA 公钥（PEM）。</param>
+        /// <param name="licensePath">授权文件路径；必须有写权限。</param>
+        /// <param name="statePath">
+        /// 独立状态文件路径；为空时使用 licensePath + ".state"。
+        /// 建议放在 ProgramData/应用数据目录，与授权文件分开存放。
+        /// </param>
+        /// <returns>验证结果；状态更新失败时返回无效结果。</returns>
+        public static LicenseVerificationResult VerifyAndUpdate(
+            string license,
+            string publicKey,
+            string licensePath,
+            string? statePath = null)
+        {
+            if (string.IsNullOrWhiteSpace(licensePath))
+            {
+                return LicenseVerificationResult.Invalid("授权文件路径不能为空。");
+            }
+
+            var result = VerifyLicenseDetail(license, publicKey);
+            if (!result.IsValid)
+            {
+                return result;
+            }
+
+            var effectiveStatePath = string.IsNullOrWhiteSpace(statePath)
+                ? licensePath + ".state"
+                : statePath;
+
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+            long? stateLast;
+            try
+            {
+                stateLast = VerifyStateStore.Load(effectiveStatePath);
+            }
+            catch (Exception ex)
+            {
+                return LicenseVerificationResult.Invalid("授权状态文件损坏：" + ex.Message);
+            }
+
+            if (stateLast.HasValue && now <= stateLast.Value)
+            {
+                return LicenseVerificationResult.Invalid("系统时间早于上次验证时间。");
+            }
+
+            if (!UpdateVerifyTime(license, licensePath))
+            {
+                return LicenseVerificationResult.Invalid("无法写入授权文件，请检查文件是否可写。");
+            }
+
+            try
+            {
+                VerifyStateStore.Save(effectiveStatePath, now);
+            }
+            catch (Exception ex)
+            {
+                return LicenseVerificationResult.Invalid("无法写入授权状态文件：" + ex.Message);
+            }
+
+            return result;
+        }
+
         private static LicenseVerificationResult BuildResult(
             bool isValid,
             string? error,

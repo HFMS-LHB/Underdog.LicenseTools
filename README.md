@@ -172,7 +172,11 @@ bool VerifyLicense(string license, string publicKey)
 // 验证授权并返回详细结果（签名、逐项硬件比对、时间）
 LicenseVerificationResult VerifyLicenseDetail(string license, string publicKey)
 
-// 更新验证时间
+// 验证 + 更新授权文件和独立状态文件（推荐，失败即拒绝）
+LicenseVerificationResult VerifyAndUpdate(
+    string license, string publicKey, string licensePath, string? statePath = null)
+
+// 只更新验证时间（底层方法；VerifyAndUpdate 内部会调用）
 bool UpdateVerifyTime(string license, string path)
 ```
 
@@ -325,7 +329,7 @@ dotnet add package Underdog.LicenseClient -v 2.0.0 -s artifacts\packages
 # 构建
 dotnet build src\Underdog.LicenseTools.sln
 
-# 测试（当前 25 个）
+# 测试（当前 27 个）
 dotnet test src\Underdog.LicenseTools.sln
 
 # Avalonia 示例（Windows/Linux 桌面）
@@ -347,7 +351,7 @@ Copy-Item src\Underdog.LicenseGenerator.Maui\bin\Release\net10.0-android\publish
 adb install --no-incremental -r artifacts\udlg-2.0.0.apk
 ```
 
-Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、Linux 硬件 provider、真实 Windows/Linux 硬件生成与校验等。
+Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、VerifyAndUpdate 状态更新和回拨拒绝、Linux 硬件 provider、真实 Windows/Linux 硬件生成与校验等。
 
 # 存在问题
 
@@ -367,6 +371,8 @@ Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK 
 离线授权的时间验证取决于机器的系统时间，系统时间是可以随意修改的，暂时没有很好的解决办法。
 
 本系统将授权时间单独用 AES 加密，不作为签名内容，同时更新每次验证授权的时间（限制时间只能递增），使得客户端无法在授权过期后通过单纯更改系统时间来通过验证。
+
+推荐使用 `LicenseClient.VerifyAndUpdate(...)`：它在验证成功后更新授权文件和一个独立的 `last` 状态文件；任一步写入失败都会返回无效结果。这样能防普通用户直接回拨时间和只恢复授权文件；但仍无法防同时备份/恢复两个状态文件、提取 AES Key 修改时间，或 patch 验证代码。
 
 但 AES Key 随机器码一起下发，因此仍然可以通过 修改授权文件 + 修改系统时间 的方式通过验证。这是离线授权的固有限制，建议结合授权期限、定期换发授权等方式降低风险。
 

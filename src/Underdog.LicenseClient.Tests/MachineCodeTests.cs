@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -335,6 +336,77 @@ namespace Underdog.LicenseClient.Tests
 
             Assert.True(result.IsValid, result.ToDisplayString());
             Assert.NotEmpty(result.HardwareMatches);
+        }
+
+        [Fact]
+        public void VerifyAndUpdate_UpdatesLicenseAndState()
+        {
+            if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
+            {
+                return;
+            }
+
+            var keys = CreateKeys();
+            var serialNo = Client.GenSerialNo();
+            var license = CreateLicense(serialNo, keys.PrivateKey);
+            var directory = Path.Combine(Path.GetTempPath(), "underdog-verify-" + Guid.NewGuid().ToString("N"));
+            var licensePath = Path.Combine(directory, "license.lic");
+            var statePath = Path.Combine(directory, "lastverify.state");
+
+            try
+            {
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(licensePath, license);
+
+                var result = Client.VerifyAndUpdate(license, keys.PublicKey, licensePath, statePath);
+
+                Assert.True(result.IsValid, result.ToDisplayString());
+                Assert.True(File.Exists(statePath));
+                Assert.NotEqual(license, File.ReadAllText(licensePath));
+                Assert.NotNull(VerifyStateStore.Load(statePath));
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
+            }
+        }
+
+        [Fact]
+        public void VerifyAndUpdate_RejectsFutureState()
+        {
+            if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
+            {
+                return;
+            }
+
+            var keys = CreateKeys();
+            var serialNo = Client.GenSerialNo();
+            var license = CreateLicense(serialNo, keys.PrivateKey);
+            var directory = Path.Combine(Path.GetTempPath(), "underdog-verify-" + Guid.NewGuid().ToString("N"));
+            var licensePath = Path.Combine(directory, "license.lic");
+            var statePath = Path.Combine(directory, "lastverify.state");
+
+            try
+            {
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(licensePath, license);
+                VerifyStateStore.Save(statePath, DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600);
+
+                var result = Client.VerifyAndUpdate(license, keys.PublicKey, licensePath, statePath);
+
+                Assert.False(result.IsValid);
+                Assert.Contains("系统时间早于上次验证时间", result.Error ?? string.Empty);
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
+            }
         }
 
         [Fact]

@@ -370,3 +370,6 @@ AGENTS.md
 
 # Published APK / local build artifacts
 artifacts/
+
+# Local AI handoff (must never be committed or pushed)
+HANDOFF.md

@@ -110,7 +110,7 @@ Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳�
 - 应用显示名：默认 `udlg`，中文 `授权工具`（Android `values` / `values-zh`）；
 - 打开客户发来的机器码文件，或直接粘贴机器码；
 - 密钥管理页：保存多条 `[名称 | 私钥 | 公钥]` 记录，可新增/编辑/删除，也可直接生成 RSA 密钥对；
-- 授权文件页可以从密钥记录中“单独选择私钥”“单独选择公钥”或“全选”；
+- 授权文件页可以从密钥记录中“选择私钥”“选择公钥”或“选择密钥”；
 - 首次打开 `private_key_pkcs8.pem` 后，私钥保存在应用私有数据目录，下次启动自动加载；
 - 选择授权起始/终止时间，生成 `license.lic`；
 - 通过系统分享面板保存到文件、发送到微信/邮件；
@@ -124,9 +124,9 @@ Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳�
 
 ![MAUI Android 密钥管理](readme.assets/ui-maui-keys.png)
 
-授权文件页选择已保存密钥：
+Windows 端（MAUI）：
 
-![MAUI Android 密钥选择](readme.assets/ui-maui-key-select.png)
+![MAUI Windows 授权页](readme.assets/ui-maui-win-license.png)
 
 Windows 端统一使用 MAUI 的 Windows 目标；MAUI 也实现了签发页和机器码页（读取本机硬件）。当前私钥和密钥记录中的私钥都直接放在手机应用数据目录，属于临时方案；正式使用前应改为加密私钥 + Android Keystore/生物识别。AndroidManifest 已设置 `allowBackup=false`。
 
@@ -257,7 +257,7 @@ bool UpdateVerifyTime(string license, string path)
 - `net10.0-android`：手机端授权签发；不采集 Windows 硬件；
 - `net10.0-windows10.0.19041.0`：Windows 端签发页 + 机器码页（读取本机硬件）；
 - 密钥管理页：保存多条 `[名称 | 私钥 | 公钥]` 记录，可新增/编辑/删除，也可直接生成 RSA 密钥对；
-- 授权文件页：从已保存密钥记录中“单独选择私钥”“单独选择公钥”或“全选”；
+- 授权文件页：从已保存密钥记录中“选择私钥”“选择公钥”或“选择密钥”；
 - 共享 `Underdog.LicenseCore` / `Underdog.LicenseSigning` 的签名和解析逻辑，不依赖已归档的 WPF 项目；
 - 私钥首次加载后保存在应用私有数据目录，后续启动自动加载。
 

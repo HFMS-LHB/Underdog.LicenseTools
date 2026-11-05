@@ -4,70 +4,88 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
-    x:DataType="vm:KeysViewModel"
     Title="密钥管理"
-    BackgroundColor="{AppThemeBinding Light=#F3F4F6, Dark=#111827}">
+    x:DataType="vm:KeysViewModel"
+    BackgroundColor="{AppThemeBinding Light=#F3F4F6,
+                                      Dark=#111827}">
 
     <ScrollView>
         <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
 
-            <Label
-                Text="集中保存 RSA 密钥对；当前私钥以明文保存在应用私有数据目录，属于临时方案。"
-                Style="{StaticResource Hint}" />
+            <Label Style="{StaticResource Hint}" Text="集中保存 RSA 密钥对；当前私钥以明文保存在应用私有数据目录，属于临时方案。" />
 
             <Label
+                FontSize="13"
                 Text="{Binding StatusMessage}"
-                TextColor="{Binding StatusColor}"
-                FontSize="13" />
+                TextColor="{Binding StatusColor}" />
 
-            <!-- 已保存密钥 -->
+            <!--  已保存密钥  -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="已保存密钥" Style="{StaticResource SectionTitle}" />
-                    <Label Text="选择一条记录后，下方会带出它的名称、私钥和公钥。" Style="{StaticResource Hint}" />
+                    <Label Style="{StaticResource SectionTitle}" Text="已保存密钥" />
+                    <Label Style="{StaticResource Hint}" Text="选择一条记录后，下方会带出它的名称、私钥和公钥。" />
                     <Picker
-                        ItemsSource="{Binding KeyRecords}"
+                        Title="选择密钥记录"
                         ItemDisplayBinding="{Binding Name}"
-                        SelectedItem="{Binding SelectedRecord, Mode=TwoWay}"
-                        Title="选择密钥记录" />
-                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
-                        <Button Text="新增" Command="{Binding NewKeyCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
-                        <Button Text="删除选中" Command="{Binding DeleteSelectedCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                        ItemsSource="{Binding KeyRecords}"
+                        SelectedItem="{Binding SelectedRecord, Mode=TwoWay}" />
+                    <FlexLayout
+                        Direction="Row"
+                        JustifyContent="End"
+                        Wrap="Wrap">
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding NewKeyCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="新增" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding DeleteSelectedCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="删除选中" />
                     </FlexLayout>
                 </VerticalStackLayout>
             </Border>
 
-            <!-- 新增/编辑 -->
+            <!--  新增/编辑  -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="密钥记录 [名称 | 私钥 | 公钥]" Style="{StaticResource SectionTitle}" />
+                    <Label Style="{StaticResource SectionTitle}" Text="密钥记录" />
 
-                    <Label Text="名称" Style="{StaticResource Hint}" />
-                    <Entry
-                        Text="{Binding KeyName, Mode=TwoWay}"
-                        Placeholder="例如：客户A-2026" />
+                    <Label Style="{StaticResource Hint}" Text="名称" />
+                    <Entry Placeholder="例如：客户A-2026" Text="{Binding KeyName, Mode=TwoWay}" />
 
-                    <Label Text="私钥（PKCS#8 PEM）" Style="{StaticResource Hint}" />
+                    <Label Style="{StaticResource Hint}" Text="私钥（PKCS#8 PEM）" />
                     <Editor
-                        Text="{Binding KeyPrivate, Mode=TwoWay}"
-                        Placeholder="-----BEGIN PRIVATE KEY-----"
                         HeightRequest="120"
-                        Style="{StaticResource CodeEditor}"
                         IsSpellCheckEnabled="False"
-                        IsTextPredictionEnabled="False" />
+                        IsTextPredictionEnabled="False"
+                        Placeholder="-----BEGIN PRIVATE KEY-----"
+                        Style="{StaticResource CodeEditor}"
+                        Text="{Binding KeyPrivate, Mode=TwoWay}" />
 
-                    <Label Text="公钥（PEM）" Style="{StaticResource Hint}" />
+                    <Label Style="{StaticResource Hint}" Text="公钥（PEM）" />
                     <Editor
-                        Text="{Binding KeyPublic, Mode=TwoWay}"
-                        Placeholder="-----BEGIN PUBLIC KEY-----"
                         HeightRequest="100"
-                        Style="{StaticResource CodeEditor}"
                         IsSpellCheckEnabled="False"
-                        IsTextPredictionEnabled="False" />
+                        IsTextPredictionEnabled="False"
+                        Placeholder="-----BEGIN PUBLIC KEY-----"
+                        Style="{StaticResource CodeEditor}"
+                        Text="{Binding KeyPublic, Mode=TwoWay}" />
 
-                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
-                        <Button Text="生成密钥对" Command="{Binding GenerateKeyPairCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
-                        <Button Text="保存密钥" Command="{Binding SaveKeyCommand}" Margin="0,4,8,4" />
+                    <FlexLayout
+                        Direction="Row"
+                        JustifyContent="End"
+                        Wrap="Wrap">
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding GenerateKeyPairCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="生成密钥对" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding SaveKeyCommand}"
+                            Text="保存密钥" />
                     </FlexLayout>
                 </VerticalStackLayout>
             </Border>

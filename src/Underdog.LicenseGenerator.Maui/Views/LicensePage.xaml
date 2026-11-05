@@ -64,6 +64,18 @@
                         <Button Text="打开私钥" Command="{Binding OpenPrivateKeyCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
                         <Button Text="打开公钥" Command="{Binding OpenPublicKeyCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
                     </FlexLayout>
+                    <Label Text="从已保存密钥记录选择" Style="{StaticResource Hint}" />
+                    <Picker
+                        ItemsSource="{Binding KeyRecords}"
+                        ItemDisplayBinding="{Binding Name}"
+                        SelectedItem="{Binding SelectedKeyRecord, Mode=TwoWay}"
+                        Title="选择密钥记录" />
+                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
+                        <Button Text="单独选择私钥" Command="{Binding ApplyPrivateKeyCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                        <Button Text="单独选择公钥" Command="{Binding ApplyPublicKeyCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                        <Button Text="全选" Command="{Binding ApplyBothKeysCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                    </FlexLayout>
+                    <Label Text="在“密钥管理”页新增/编辑密钥记录。" Style="{StaticResource Hint}" />
                 </VerticalStackLayout>
             </Border>
 

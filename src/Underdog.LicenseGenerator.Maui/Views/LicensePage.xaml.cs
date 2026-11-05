@@ -17,5 +17,6 @@ public partial class LicensePage : ContentPage
     {
         base.OnAppearing();
         await _viewModel.InitializeAsync();
+        await _viewModel.RefreshKeyRecordsAsync();
     }
 }

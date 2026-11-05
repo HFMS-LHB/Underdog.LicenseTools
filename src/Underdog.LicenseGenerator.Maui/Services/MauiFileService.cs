@@ -76,4 +76,10 @@ public sealed class MauiFileService : IFileService
             await page.DisplayAlertAsync(title, message, "确定");
         }
     }
+
+    public async Task<bool> ConfirmAsync(string title, string message, string accept = "确定", string cancel = "取消")
+    {
+        var page = Shell.Current ?? Application.Current?.Windows.FirstOrDefault()?.Page;
+        return page != null && await page.DisplayAlertAsync(title, message, accept, cancel);
+    }
 }

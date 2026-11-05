@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Underdog.LicenseGenerator.Maui.Views.KeysPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
+    x:DataType="vm:KeysViewModel"
+    Title="密钥管理"
+    BackgroundColor="{AppThemeBinding Light=#F3F4F6, Dark=#111827}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
+
+            <Label
+                Text="集中保存 RSA 密钥对；当前私钥以明文保存在应用私有数据目录，属于临时方案。"
+                Style="{StaticResource Hint}" />
+
+            <Label
+                Text="{Binding StatusMessage}"
+                TextColor="{Binding StatusColor}"
+                FontSize="13" />
+
+            <!-- 已保存密钥 -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="已保存密钥" Style="{StaticResource SectionTitle}" />
+                    <Label Text="选择一条记录后，下方会带出它的名称、私钥和公钥。" Style="{StaticResource Hint}" />
+                    <Picker
+                        ItemsSource="{Binding KeyRecords}"
+                        ItemDisplayBinding="{Binding Name}"
+                        SelectedItem="{Binding SelectedRecord, Mode=TwoWay}"
+                        Title="选择密钥记录" />
+                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
+                        <Button Text="新增" Command="{Binding NewKeyCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                        <Button Text="删除选中" Command="{Binding DeleteSelectedCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 新增/编辑 -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="密钥记录 [名称 | 私钥 | 公钥]" Style="{StaticResource SectionTitle}" />
+
+                    <Label Text="名称" Style="{StaticResource Hint}" />
+                    <Entry
+                        Text="{Binding KeyName, Mode=TwoWay}"
+                        Placeholder="例如：客户A-2026" />
+
+                    <Label Text="私钥（PKCS#8 PEM）" Style="{StaticResource Hint}" />
+                    <Editor
+                        Text="{Binding KeyPrivate, Mode=TwoWay}"
+                        Placeholder="-----BEGIN PRIVATE KEY-----"
+                        HeightRequest="120"
+                        Style="{StaticResource CodeEditor}"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False" />
+
+                    <Label Text="公钥（PEM）" Style="{StaticResource Hint}" />
+                    <Editor
+                        Text="{Binding KeyPublic, Mode=TwoWay}"
+                        Placeholder="-----BEGIN PUBLIC KEY-----"
+                        HeightRequest="100"
+                        Style="{StaticResource CodeEditor}"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False" />
+
+                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
+                        <Button Text="生成密钥对" Command="{Binding GenerateKeyPairCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
+                        <Button Text="保存密钥" Command="{Binding SaveKeyCommand}" Margin="0,4,8,4" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

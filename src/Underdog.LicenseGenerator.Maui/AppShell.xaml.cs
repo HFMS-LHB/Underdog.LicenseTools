@@ -4,11 +4,12 @@ namespace Underdog.LicenseGenerator.Maui;
 
 public partial class AppShell : Shell
 {
-    public AppShell(LicensePage licensePage, MachineCodePage machineCodePage, AboutPage aboutPage)
+    public AppShell(LicensePage licensePage, KeysPage keysPage, MachineCodePage machineCodePage, AboutPage aboutPage)
     {
         InitializeComponent();
 
         Items.Add(CreateItem("授权文件", "license", licensePage));
+        Items.Add(CreateItem("密钥管理", "keys", keysPage));
 
         // 机器码采集依赖 Windows WMI/注册表；Android 端只做授权签发。
         if (OperatingSystem.IsWindows())

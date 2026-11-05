@@ -17,4 +17,6 @@ public interface IFileService
     Task CopyTextAsync(string text);
 
     Task ShowAlertAsync(string title, string message);
+
+    Task<bool> ConfirmAsync(string title, string message, string accept = "确定", string cancel = "取消");
 }

@@ -19,12 +19,15 @@ public static class MauiProgram
             });
 
         builder.Services.AddSingleton<IFileService, MauiFileService>();
+        builder.Services.AddSingleton<IKeyStore, KeyStoreService>();
         builder.Services.AddSingleton<LicenseWorkspace>();
         builder.Services.AddSingleton<LicenseViewModel>();
+        builder.Services.AddSingleton<KeysViewModel>();
         builder.Services.AddSingleton<MachineCodeViewModel>();
         builder.Services.AddSingleton<AboutViewModel>();
 
         builder.Services.AddSingleton<LicensePage>();
+        builder.Services.AddSingleton<KeysPage>();
         builder.Services.AddSingleton<MachineCodePage>();
         builder.Services.AddSingleton<AboutPage>();
         builder.Services.AddSingleton<AppShell>();

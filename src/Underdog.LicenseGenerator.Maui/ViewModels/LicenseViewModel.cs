@@ -1,9 +1,13 @@
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.Linq;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Underdog.LicenseGenerator.Maui.Models;
 using Underdog.LicenseGenerator.Maui.Services;
 using Underdog.LicenseClient;
 
@@ -18,11 +22,13 @@ public partial class LicenseViewModel : ViewModelBase
     private const string LicenseFileName = "license.lic";
 
     private readonly IFileService _files;
+    private readonly IKeyStore _keyStore;
     private bool _initialized;
 
-    public LicenseViewModel(IFileService files, LicenseWorkspace workspace)
+    public LicenseViewModel(IFileService files, IKeyStore keyStore, LicenseWorkspace workspace)
     {
         _files = files;
+        _keyStore = keyStore;
         Workspace = workspace;
         Workspace.PropertyChanged += OnWorkspacePropertyChanged;
         MachineCodeSummary = "尚未加载机器码。";
@@ -30,6 +36,11 @@ public partial class LicenseViewModel : ViewModelBase
     }
 
     public LicenseWorkspace Workspace { get; }
+
+    public ObservableCollection<KeyRecord> KeyRecords { get; } = new();
+
+    [ObservableProperty]
+    public partial KeyRecord? SelectedKeyRecord { get; set; }
 
     [ObservableProperty]
     public partial string MachineCodeSummary { get; set; }
@@ -94,6 +105,94 @@ public partial class LicenseViewModel : ViewModelBase
         {
             SetStatus("初始化失败：" + ex.Message, StatusKind.Error);
         }
+    }
+
+    public async Task RefreshKeyRecordsAsync()
+    {
+        try
+        {
+            var selectedId = SelectedKeyRecord?.Id;
+            var records = await _keyStore.LoadAsync();
+
+            KeyRecords.Clear();
+            foreach (var record in records)
+            {
+                KeyRecords.Add(record);
+            }
+
+            SelectedKeyRecord = selectedId.HasValue
+                ? KeyRecords.FirstOrDefault(record => record.Id == selectedId.Value)
+                : KeyRecords.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            SetStatus("加载密钥记录失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    [RelayCommand]
+    private void ApplyPrivateKey()
+        => ApplyKey(includePrivate: true, includePublic: false);
+
+    [RelayCommand]
+    private void ApplyPublicKey()
+        => ApplyKey(includePrivate: false, includePublic: true);
+
+    [RelayCommand]
+    private void ApplyBothKeys()
+        => ApplyKey(includePrivate: true, includePublic: true);
+
+    private void ApplyKey(bool includePrivate, bool includePublic)
+    {
+        var record = SelectedKeyRecord;
+        if (record == null)
+        {
+            SetStatus("请先在“密钥管理”页添加并选择密钥记录。", StatusKind.Warning);
+            return;
+        }
+
+        var applied = new List<string>();
+        var missing = new List<string>();
+
+        if (includePrivate)
+        {
+            if (!string.IsNullOrWhiteSpace(record.PrivateKey))
+            {
+                Workspace.PrivateKey = record.PrivateKey.Trim();
+                applied.Add("私钥");
+            }
+            else
+            {
+                missing.Add("私钥");
+            }
+        }
+
+        if (includePublic)
+        {
+            if (!string.IsNullOrWhiteSpace(record.PublicKey))
+            {
+                Workspace.PublicKey = record.PublicKey.Trim();
+                applied.Add("公钥");
+            }
+            else
+            {
+                missing.Add("公钥");
+            }
+        }
+
+        if (applied.Count == 0)
+        {
+            SetStatus($"所选记录没有{string.Join("或", missing)}。", StatusKind.Warning);
+            return;
+        }
+
+        var message = $"已从“{record.Name}”应用 {string.Join("、", applied)}。";
+        if (missing.Count > 0)
+        {
+            message += " 缺少：" + string.Join("、", missing) + "。";
+        }
+
+        SetStatus(message, missing.Count > 0 ? StatusKind.Warning : StatusKind.Success);
     }
 
     [RelayCommand]

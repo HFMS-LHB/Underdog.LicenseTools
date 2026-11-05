@@ -3,6 +3,8 @@
 
 由于`license-tools` 没有在`github`上开源，所以我将其迁移到了`github`上
 
+> **项目状态**：`Underdog.LicenseGenerator`（WPF）已归档，不再开发；Windows / Android 统一使用 `Underdog.LicenseGenerator.Maui`。
+
 ---
 
 # 离线授权机制
@@ -83,9 +85,11 @@ Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳�
 
 # 使用说明
 
-## Windows WPF 界面
+## 历史 Windows WPF 界面（已归档）
 
-`Underdog.LicenseGenerator` 保持 WPF UI 4.3（Fluent Design）+ CommunityToolkit.Mvvm 8.4，使用左侧导航、Fluent Card、InfoBar 和浅色/深色主题切换。
+> `Underdog.LicenseGenerator` 已归档，不再开发；下面截图仅作历史参考。当前 Windows 端请使用 MAUI 的 `net10.0-windows` 目标。
+
+`Underdog.LicenseGenerator` 曾使用 WPF UI 4.3（Fluent Design）+ CommunityToolkit.Mvvm 8.4。
 
 机器码页：
 
@@ -105,6 +109,8 @@ Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳�
 
 - 应用显示名：默认 `udlg`，中文 `授权工具`（Android `values` / `values-zh`）；
 - 打开客户发来的机器码文件，或直接粘贴机器码；
+- 密钥管理页：保存多条 `[名称 | 私钥 | 公钥]` 记录，可新增/编辑/删除，也可直接生成 RSA 密钥对；
+- 授权文件页可以从密钥记录中“单独选择私钥”“单独选择公钥”或“全选”；
 - 首次打开 `private_key_pkcs8.pem` 后，私钥保存在应用私有数据目录，下次启动自动加载；
 - 选择授权起始/终止时间，生成 `license.lic`；
 - 通过系统分享面板保存到文件、发送到微信/邮件；
@@ -114,21 +120,30 @@ Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳�
 
 ![MAUI Android 授权码区域](readme.assets/ui-maui-android-bottom.png)
 
-Windows 端仍保留 WPF 工具；MAUI 的 Windows 目标也实现了相同的签发页，并可以选择读取本机硬件生成机器码。当前私钥直接放在手机应用数据目录或随 APK 打包，属于临时方案；正式使用前应改为加密私钥 + Android Keystore/生物识别。AndroidManifest 已设置 `allowBackup=false`。
+密钥管理页：
+
+![MAUI Android 密钥管理](readme.assets/ui-maui-keys.png)
+
+授权文件页选择已保存密钥：
+
+![MAUI Android 密钥选择](readme.assets/ui-maui-key-select.png)
+
+Windows 端统一使用 MAUI 的 Windows 目标；MAUI 也实现了签发页和机器码页（读取本机硬件）。当前私钥和密钥记录中的私钥都直接放在手机应用数据目录，属于临时方案；正式使用前应改为加密私钥 + Android Keystore/生物识别。AndroidManifest 已设置 `allowBackup=false`。
 
 > 注意：Android 的 **Debug APK 使用 Fast Deployment**，单独 `adb install` 会报 `No assemblies found ... Fast Deployment`。需要独立安装/分发时，请使用 `Release` 或显式嵌入程序集构建。
 
 ## 解决方案项目
 
-解决方案共有五个核心运行项目、一个 Avalonia 示例和一个测试项目：
+解决方案包含以下项目：
 
 - `Underdog.LicenseCore`：跨平台核心（机器码格式、AES、RSA、授权文件解析），不依赖 Windows；
-- `Underdog.LicenseClient`：Windows 客户端库，负责硬件采集和授权验证；
+- `Underdog.LicenseClient`：客户端库（Windows / Linux），负责硬件采集和授权验证；
 - `Underdog.LicenseSigning`：签名库，负责 RSA 签名和授权时间加密；
-- `Underdog.LicenseGenerator`：WPF 桌面工具（Windows）；
 - `Underdog.LicenseGenerator.Maui`：MAUI 跨平台签发工具（Android + Windows）；
 - `samples/Underdog.LicenseClient.Avalonia`：Avalonia linux-x64 示例（生成 machine-code.txt）；
 - `Underdog.LicenseClient.Tests`：xUnit 测试。
+
+> 已归档：`src/Underdog.LicenseGenerator`（WPF，不参与解决方案构建，仅保留源码）。
 
 ## LicenseClient
 
@@ -227,9 +242,9 @@ bool UpdateVerifyTime(string license, string path)
 
 建议直接使用下面的桌面应用程序，不用浪费时间再去开发。
 
-## LicenseGenerator
+## LicenseGenerator（WPF，已归档）
 
-基于 WPF UI 的 Fluent 桌面应用：
+> 已归档，不再开发。以下功能仅作历史参考；当前统一使用 `Underdog.LicenseGenerator.Maui`。
 
 - 左侧导航分为“机器码 / 授权文件 / 关于”；
 - 机器码页：勾选参与机器码的硬件、读取本机硬件、生成/导入/复制机器码；
@@ -241,7 +256,9 @@ bool UpdateVerifyTime(string license, string path)
 
 - `net10.0-android`：手机端授权签发；不采集 Windows 硬件；
 - `net10.0-windows10.0.19041.0`：Windows 端签发页 + 机器码页（读取本机硬件）；
-- 共享 `Underdog.LicenseCore` / `Underdog.LicenseSigning` 的签名和解析逻辑，不修改现有 WPF 工具；
+- 密钥管理页：保存多条 `[名称 | 私钥 | 公钥]` 记录，可新增/编辑/删除，也可直接生成 RSA 密钥对；
+- 授权文件页：从已保存密钥记录中“单独选择私钥”“单独选择公钥”或“全选”；
+- 共享 `Underdog.LicenseCore` / `Underdog.LicenseSigning` 的签名和解析逻辑，不依赖已归档的 WPF 项目；
 - 私钥首次加载后保存在应用私有数据目录，后续启动自动加载。
 
 ## Linux / Avalonia（linux-x64）

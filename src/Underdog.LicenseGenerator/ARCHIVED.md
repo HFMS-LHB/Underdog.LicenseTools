@@ -1,6 +1,6 @@
 # Underdog.LicenseGenerator（已归档）
 
-本 WPF 项目自 **2026-11-05** 起归档，不再开发，也不参与 `Underdog.LicenseTools.sln` 构建。
+本 WPF 项目自 **2026-11-05** 起归档，不再开发，也不参与 `Underdog.LicenseTools.slnx` 构建；目标框架保留 `net10.0-windows`，未随主项目升级到 .NET 11。
 
 后续统一使用：
 

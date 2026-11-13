@@ -7,11 +7,21 @@
 
 ---
 
+# 仓库结构
+
+- `src/`：所有项目源码（库、MAUI 签发工具、测试、`src/samples/` 示例）；
+- `doc/`：设计说明、AI 交接文档、`.drawio` 源文件和截图素材（`doc/assets/`）；
+- `src/Underdog.LicenseTools.slnx`：解决方案（slnx 格式，.NET 11 SDK）；
+- `artifacts/`：本地构建产物（已在 `.gitignore` 中忽略）；
+- `README.md`：本文件。
+
+---
+
 # 离线授权机制
 
-![离线授权机制](readme.assets/离线授权机制.png)
+![离线授权机制](doc/assets/离线授权机制.png)
 
-> 结构示意图；最新可编辑版本见 [`离线授权机制.drawio`](离线授权机制.drawio)。
+> 结构示意图；最新可编辑版本见 [`离线授权机制.drawio`](doc/离线授权机制.drawio)。
 
 ## 客户端生成机器码
 
@@ -87,25 +97,25 @@ Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳�
 
 ## 历史 Windows WPF 界面（已归档）
 
-> `Underdog.LicenseGenerator` 已归档，不再开发；下面截图仅作历史参考。当前 Windows 端请使用 MAUI 的 `net10.0-windows` 目标。
+> `Underdog.LicenseGenerator` 已归档，不再开发；下面截图仅作历史参考。当前 Windows 端请使用 MAUI 的 `net11.0-windows` 目标。
 
 `Underdog.LicenseGenerator` 曾使用 WPF UI 4.3（Fluent Design）+ CommunityToolkit.Mvvm 8.4。
 
 机器码页：
 
-![机器码页](readme.assets/ui-machine-code.png)
+![机器码页](doc/assets/ui-machine-code.png)
 
 授权文件页：
 
-![授权文件页](readme.assets/ui-license.png)
+![授权文件页](doc/assets/ui-license.png)
 
 深色主题：
 
-![深色主题](readme.assets/ui-dark.png)
+![深色主题](doc/assets/ui-dark.png)
 
 ## MAUI 跨平台签发工具
 
-新增 `Underdog.LicenseGenerator.Maui`，目标框架为 `net10.0-android` 和 `net10.0-windows10.0.19041.0`。Android 端用于在手机上签发授权文件：
+新增 `Underdog.LicenseGenerator.Maui`，目标框架为 `net11.0-android` 和 `net11.0-windows10.0.19041.0`。Android 端用于在手机上签发授权文件：
 
 - 应用显示名：`码上授权`（Windows 与 Android 一致；Android 使用 `@string/app_name`）；
 - Windows 应用数据目录：`%LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data`（旧版本的 `...\User Name\...` 目录会在启动时自动复制迁移）；
@@ -117,17 +127,17 @@ Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳�
 - 通过系统分享面板保存到文件、发送到微信/邮件；
 - “测试授权”只校验签名和时间，并显示机器码中记录的硬件项；不校验手机与客户 Windows 硬件的匹配（手机不是目标机器）。
 
-![MAUI Android 授权页](readme.assets/ui-maui-android.png)
+![MAUI Android 授权页](doc/assets/ui-maui-android.png)
 
-![MAUI Android 授权码区域](readme.assets/ui-maui-android-bottom.png)
+![MAUI Android 授权码区域](doc/assets/ui-maui-android-bottom.png)
 
 密钥管理页：
 
-![MAUI Android 密钥管理](readme.assets/ui-maui-keys.png)
+![MAUI Android 密钥管理](doc/assets/ui-maui-keys.png)
 
 Windows 端（MAUI）：
 
-![MAUI Windows 授权页](readme.assets/ui-maui-win-license.png)
+![MAUI Windows 授权页](doc/assets/ui-maui-win-license.png)
 
 Windows 端统一使用 MAUI 的 Windows 目标；MAUI 也实现了签发页和机器码页（读取本机硬件）。当前私钥和密钥记录中的私钥都直接放在手机应用数据目录，属于临时方案；正式使用前应改为加密私钥 + Android Keystore/生物识别。AndroidManifest 已设置 `allowBackup=false`。
 
@@ -137,12 +147,12 @@ Windows 端统一使用 MAUI 的 Windows 目标；MAUI 也实现了签发页和�
 
 解决方案包含以下项目：
 
-- `Underdog.LicenseCore`：跨平台核心（机器码格式、AES、RSA、授权文件解析），不依赖 Windows；
-- `Underdog.LicenseClient`：客户端库（Windows / Linux），负责硬件采集和授权验证；
-- `Underdog.LicenseSigning`：签名库，负责 RSA 签名和授权时间加密；
-- `Underdog.LicenseGenerator.Maui`：MAUI 跨平台签发工具（Android + Windows）；
-- `samples/Underdog.LicenseClient.Avalonia`：Avalonia linux-x64 示例（生成 machine-code.txt）；
-- `Underdog.LicenseClient.Tests`：xUnit 测试。
+- `Underdog.LicenseCore`：跨平台核心（机器码格式、AES、RSA、授权文件解析），不依赖 Windows；多目标 `net8.0;net10.0;net11.0`；
+- `Underdog.LicenseClient`：客户端库（Windows / Linux），负责硬件采集和授权验证；多目标 `net8.0;net10.0;net11.0`，可被 net8.0 / net10.0 项目引用；
+- `Underdog.LicenseSigning`：签名库，负责 RSA 签名和授权时间加密；多目标 `net8.0;net10.0;net11.0`；
+- `Underdog.LicenseGenerator.Maui`：MAUI 跨平台签发工具（Android + Windows，`net11.0-android` / `net11.0-windows10.0.19041.0`）；
+- `src/samples/Underdog.LicenseClient.Avalonia`：Avalonia linux-x64 示例（生成 machine-code.txt）；
+- `Underdog.LicenseClient.Tests`：xUnit 测试（`net11.0`）。
 
 > 已归档：`src/Underdog.LicenseGenerator`（WPF，不参与解决方案构建，仅保留源码）。
 
@@ -259,8 +269,8 @@ bool UpdateVerifyTime(string license, string path)
 
 ## LicenseGenerator.Maui
 
-- `net10.0-android`：手机端授权签发；不采集 Windows 硬件；
-- `net10.0-windows10.0.19041.0`：Windows 端签发页 + 机器码页（读取本机硬件）；
+- `net11.0-android`：手机端授权签发；不采集 Windows 硬件；
+- `net11.0-windows10.0.19041.0`：Windows 端签发页 + 机器码页（读取本机硬件）；
 - 密钥管理页：保存多条 `[名称 | 私钥 | 公钥]` 记录，可新增/编辑/删除，也可直接生成 RSA 密钥对；
 - 授权文件页：从已保存密钥记录中“选择私钥”“选择公钥”或“选择密钥”；
 - 共享 `Underdog.LicenseCore` / `Underdog.LicenseSigning` 的签名和解析逻辑，不依赖已归档的 WPF 项目；
@@ -292,14 +302,14 @@ Linux 上可选的硬件来源：
 
 > 容器/云主机/VirtualBox 等虚拟化环境里的 machine-id、磁盘序列号可能是克隆的，机器码不一定能区分实例；这类环境建议使用额外的业务 ID 或云端激活。
 
-Avalonia 示例在 `samples/Underdog.LicenseClient.Avalonia`：
+Avalonia 示例在 `src/samples/Underdog.LicenseClient.Avalonia`：
 
 ```powershell
 # Windows / Linux 桌面运行
-dotnet run --project samples\Underdog.LicenseClient.Avalonia
+dotnet run --project src\samples\Underdog.LicenseClient.Avalonia
 
 # Linux x64 自包含发布
-dotnet publish samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
+dotnet publish src\samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
 
 # 无桌面 Linux / CI：直接生成 machine-code.txt
 ./Underdog.LicenseClient.Avalonia --generate machine-code.txt
@@ -317,7 +327,8 @@ dotnet add package Underdog.LicenseClient -v 2.0.0 -s artifacts\packages
 # 版本与兼容性
 
 - 当前版本为 **2.0.0**，移除了 v1 兼容路径和旧的 `ComputerHelper`。
-- 整体目标框架升级到 **.NET 10**；新增 MAUI Android/Windows 签发工具，WPF 工具保留。
+- 整体目标框架升级到 **.NET 11**（`global.json` 固定 `11.0.100`）；解决方案改用 `slnx` 格式，MAUI 目标为 `net11.0-android` / `net11.0-windows10.0.19041.0`（Android 最低 API 24）。
+- `Underdog.LicenseCore` / `Underdog.LicenseClient` / `Underdog.LicenseSigning` 多目标 `net8.0;net10.0;net11.0`；`Underdog.LicenseClient` 的 NuGet 包同时提供 `lib/net8.0`、`lib/net10.0`、`lib/net11.0`，net8.0 / net10.0 上位机可直接引用。
 - 新增 Linux x64 硬件采集和授权校验；`Underdog.LicenseClient` 可在 Avalonia Linux 应用中直接生成机器码。
 - 机器码格式为 `UGL2`，本文档描述的即当前格式。
 - **旧版 v1 机器码不再支持校验**。旧版授权需要重新生成机器码并重新签发；LicenseClient 不再包含 v1 兼容路径。
@@ -328,31 +339,31 @@ dotnet add package Underdog.LicenseClient -v 2.0.0 -s artifacts\packages
 
 ```powershell
 # 构建
-dotnet build src\Underdog.LicenseTools.sln
+dotnet build src\Underdog.LicenseTools.slnx
 
 # 测试（当前 27 个）
-dotnet test src\Underdog.LicenseTools.sln
+dotnet test src\Underdog.LicenseTools.slnx
 
 # Avalonia 示例（Windows/Linux 桌面）
-dotnet run --project samples\Underdog.LicenseClient.Avalonia
+dotnet run --project src\samples\Underdog.LicenseClient.Avalonia
 
 # Linux x64 自包含发布
-dotnet publish samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
+dotnet publish src\samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
 
 # 无桌面 Linux / CI：直接生成 machine-code.txt
 ./Underdog.LicenseClient.Avalonia --generate machine-code.txt
 
 # Android Release APK（独立安装/分发）
-dotnet publish src\Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj -f net10.0-android -c Release
+dotnet publish src\Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj -f net11.0-android -c Release
 
 # 复制为交付文件名（artifacts/ 已在 .gitignore 中忽略）
-Copy-Item src\Underdog.LicenseGenerator.Maui\bin\Release\net10.0-android\publish\com.underdog.licensetools-Signed.apk artifacts\udlg-2.0.0.apk
+Copy-Item src\Underdog.LicenseGenerator.Maui\bin\Release\net11.0-android\publish\com.underdog.licensetools-Signed.apk artifacts\udlg-2.0.0.apk
 
 # 安装到模拟器/手机（不要用 Debug fast-deploy APK）
 adb install --no-incremental -r artifacts\udlg-2.0.0.apk
 ```
 
-Android 构建需要 .NET 10 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、VerifyAndUpdate 状态更新和回拨拒绝、Linux 硬件 provider、真实 Windows/Linux 硬件生成与校验等。
+Android 构建需要 .NET 11 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、VerifyAndUpdate 状态更新和回拨拒绝、Linux 硬件 provider、真实 Windows/Linux 硬件生成与校验等。
 
 # 存在问题
 

@@ -375,4 +375,5 @@ AGENTS.md
 artifacts/
 
 # Local AI handoff (must never be committed or pushed)
+doc/HANDOFF.md
 HANDOFF.md

@@ -1,28 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-	  <Title>Underdog.LicenseClient</Title>
-	  <Authors>Underdog</Authors>
-	  <VersionPrefix>2.0.0</VersionPrefix>
-	  <Description></Description>
-	  <Copyright></Copyright>
-	  <PackageReadmeFile>README.md</PackageReadmeFile>
-	  <PackageTags>c#,库</PackageTags>
+    <Title>Underdog.LicenseClient</Title>
+    <Authors>Underdog</Authors>
+    <VersionPrefix>2.0.0</VersionPrefix>
+    <Description></Description>
+    <Copyright></Copyright>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>c#,库</PackageTags>
   </PropertyGroup>
 
-	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
-		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-		<GenerateDocumentationFile>true</GenerateDocumentationFile>
-	</PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="NETCore.Encrypt" Version="2.1.1" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="System.Management" Version="9.0.2" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="System.Management" Version="10.0.11" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageReference Include="System.Management" Version="11.0.0" Condition="'$(TargetFramework)' != 'net8.0'" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.1" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" Condition="'$(TargetFramework)' != 'net8.0'" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,10 +35,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="README.md">
-      <Pack>True</Pack>
-      <PackagePath>\</PackagePath>
-    </None>
+    <!--
+      多目标项目在跨目标（outer）评估时默认 None 项为空，README 必须在外层显式加入，
+      否则 dotnet pack 报 NU5039（包中不存在自述文件）。
+    -->
+    <None Include="README.md" Pack="true" PackagePath="README.md" Condition="'$(TargetFramework)' == ''" />
   </ItemGroup>
 
 </Project>

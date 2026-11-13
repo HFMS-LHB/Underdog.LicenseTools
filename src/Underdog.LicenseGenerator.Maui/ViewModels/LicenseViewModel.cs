@@ -236,9 +236,25 @@ public partial class LicenseViewModel : ViewModelBase
         SetStatus("公钥已加载。", StatusKind.Success);
     }
 
+    /// <summary>快捷设置授权期限：起始取今天（或用户已选的未来起始），终止 = 起始 + N 个月。</summary>
     [RelayCommand]
-    private async Task GenerateLicenseAsync()
+    private void SetDuration(string? monthsText)
     {
+        if (!int.TryParse(monthsText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var months)
+            || months <= 0)
+        {
+            return;
+        }
+
+        var today = DateTime.Today;
+        var start = Workspace.StartDate.Date >= today ? Workspace.StartDate.Date : today;
+        Workspace.StartDate = start;
+        Workspace.EndDate = start.AddMonths(months);
+        SetStatus($"授权时间已设为 {start:yyyy-MM-dd} 至 {Workspace.EndDate:yyyy-MM-dd}。", StatusKind.Info);
+    }
+
+    [RelayCommand]
+    private async Task GenerateLicenseAsync()    {
         if (string.IsNullOrWhiteSpace(Workspace.SerialNo))
         {
             SetStatus("请先加载目标机器码。", StatusKind.Warning);

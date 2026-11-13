@@ -118,6 +118,36 @@
                             <DatePicker Date="{Binding Workspace.EndDate, Mode=TwoWay}" Format="yyyy-MM-dd" />
                         </VerticalStackLayout>
                     </Grid>
+                    <Label Style="{StaticResource Hint}" Text="快捷期限（起始取今天或已选的未来起始）" />
+                    <FlexLayout
+                        Direction="Row"
+                        JustifyContent="Start"
+                        Wrap="Wrap">
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding SetDurationCommand}"
+                            CommandParameter="1"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="一个月" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding SetDurationCommand}"
+                            CommandParameter="3"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="三个月" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding SetDurationCommand}"
+                            CommandParameter="6"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="半年" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding SetDurationCommand}"
+                            CommandParameter="12"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="一年" />
+                    </FlexLayout>
                     <Label Style="{StaticResource Hint}" Text="{Binding LastVerifyText, StringFormat='上次验证: {0}'}" />
                 </VerticalStackLayout>
             </Border>

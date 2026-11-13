@@ -19,7 +19,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="跨平台授权签发" Style="{StaticResource SectionTitle}" />
                     <Label
-                        Text="Windows 端保留完整 WPF 工具；Android 端使用 .NET MAUI 实现授权文件签发，可在手机上加载客户机器码、私钥和授权时间，生成并分享 license.lic。"
+                        Text="Windows 与 Android 共用 .NET MAUI 签发工具：加载客户机器码、私钥和授权时间，生成并分享 license.lic；Windows 端还可读取本机硬件生成机器码。"
                         FontSize="14" />
                 </VerticalStackLayout>
             </Border>
@@ -27,9 +27,14 @@
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="技术栈" Style="{StaticResource SectionTitle}" />
-                    <Label Text=".NET 10 / .NET MAUI / CommunityToolkit.Mvvm" FontSize="14" />
+                    <Label Text=".NET 11 / .NET MAUI（Android、Windows）" FontSize="14" />
+                    <Label Text="CommunityToolkit.Mvvm 8.4.2" FontSize="14" />
+                    <Label Text="Avalonia 12.1.6（Linux 示例）" FontSize="14" />
+                    <Label Text="Underdog.LicenseClient：net8.0 / net10.0 / net11.0" FontSize="14" />
                     <Label Text="RSA SHA-256 + PKCS#1 v1.5 签名" FontSize="14" />
                     <Label Text="AES 加密授权时间" FontSize="14" />
+                    <Label Text="WebDAV 备份与恢复（手动 / 自动，Basic Auth）" FontSize="14" />
+                    <Label Text="{Binding RuntimeText}" Style="{StaticResource Hint}" />
                     <Label Text="{Binding BuildText}" Style="{StaticResource Hint}" />
                 </VerticalStackLayout>
             </Border>

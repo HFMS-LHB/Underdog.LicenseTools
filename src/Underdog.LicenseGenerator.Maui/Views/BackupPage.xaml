@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Underdog.LicenseGenerator.Maui.Views.BackupPage"
+    x:Name="PageRoot"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
+    x:DataType="vm:BackupViewModel"
+    Title="备份与恢复"
+    BackgroundColor="{AppThemeBinding Light=#F3F4F6,
+                                      Dark=#111827}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
+
+            <Label Style="{StaticResource Hint}" Text="备份文件包含私钥，请只保存在可信 WebDAV；恢复只新增记录，不会覆盖本机已有密钥。" />
+
+            <!--  WebDAV 配置  -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource SectionTitle}" Text="WebDAV 云端备份" />
+                    <Label Style="{StaticResource Hint}" Text="服务器地址（目录 URL，例如 https://dav.example.com/backup/）" />
+                    <Entry
+                        Keyboard="Url"
+                        Placeholder="https://dav.example.com/backup/"
+                        Text="{Binding WebDavServerUrl, Mode=TwoWay}" />
+                    <Label Style="{StaticResource Hint}" Text="用户名（可留空）" />
+                    <Entry Placeholder="WebDAV 用户名" Text="{Binding WebDavUserName, Mode=TwoWay}" />
+                    <Label Style="{StaticResource Hint}" Text="密码" />
+                    <Entry
+                        IsPassword="True"
+                        Placeholder="WebDAV 密码"
+                        Text="{Binding WebDavPassword, Mode=TwoWay}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                            <Label Text="数据变化后自动备份" />
+                            <Label Style="{StaticResource Hint}" Text="每次保存/删除密钥记录后自动上传一份备份。" />
+                        </VerticalStackLayout>
+                        <Switch
+                            Grid.Column="1"
+                            IsToggled="{Binding WebDavAutoBackup, Mode=TwoWay}"
+                            VerticalOptions="Center" />
+                    </Grid>
+                    <FlexLayout
+                        Direction="Row"
+                        JustifyContent="End"
+                        Wrap="Wrap">
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding TestConnectionCommand}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="测试连接" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding BackupNowCommand}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Text="备份到云端" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding RefreshBackupsCommand}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="刷新" />
+                    </FlexLayout>
+                    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                    <Label
+                        FontSize="13"
+                        Text="{Binding StatusMessage}"
+                        TextColor="{Binding StatusColor}" />
+                    <Label Style="{StaticResource Hint}" Text="{Binding LastBackupText}" />
+                    <Label Style="{StaticResource Hint}" Text="{Binding BackupSourceText}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!--  云端备份列表  -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource SectionTitle}" Text="云端备份" />
+                    <Label Style="{StaticResource Hint}" Text="点击“恢复”把该备份合并到本机；同名但内容不同的记录会自动改名，不会覆盖现有密钥。" />
+                    <Label Style="{StaticResource Hint}" Text="{Binding EmptyListText}" />
+                    <Label Style="{StaticResource Hint}" Text="{Binding BackupCountText}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding RemoteBackups}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RemoteBackupItem">
+                                <Grid
+                                    Padding="0,4"
+                                    ColumnDefinitions="*,Auto"
+                                    ColumnSpacing="8">
+                                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                        <Label
+                                            FontSize="12"
+                                            LineBreakMode="MiddleTruncation"
+                                            MaxLines="1"
+                                            Text="{Binding FileName}" />
+                                        <Label Style="{StaticResource Hint}" Text="{Binding TimeText}" />
+                                    </VerticalStackLayout>
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{Binding BindingContext.RestoreCommand, Source={x:Reference PageRoot}}"
+                                        CommandParameter="{Binding .}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="恢复" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button
+                        Command="{Binding LoadMoreBackupsCommand}"
+                        HorizontalOptions="Center"
+                        IsVisible="{Binding HasMoreBackups}"
+                        Style="{StaticResource SecondaryButton}"
+                        Text="加载更多" />
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

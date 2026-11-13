@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Underdog.LicenseGenerator.Maui.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
+    x:DataType="vm:SettingsViewModel"
+    Title="设置"
+    BackgroundColor="{AppThemeBinding Light=#F3F4F6,
+                                      Dark=#111827}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
+
+            <Label Style="{StaticResource Hint}" Text="应用外观与数据管理。" />
+
+            <!--  外观  -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource SectionTitle}" Text="外观" />
+                    <Label Style="{StaticResource Hint}" Text="选择浅色 / 深色，或跟随系统设置自动切换。" />
+                    <Picker
+                        ItemDisplayBinding="{Binding Label}"
+                        ItemsSource="{Binding ThemeOptions}"
+                        SelectedItem="{Binding SelectedTheme, Mode=TwoWay}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!--  数据管理  -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource SectionTitle}" Text="数据管理" />
+                    <Label Style="{StaticResource Hint}" Text="密钥记录保存在本机；可备份到 WebDAV，或从云端备份合并恢复。" />
+                    <Button
+                        Clicked="OnBackupClicked"
+                        HorizontalOptions="Start"
+                        Text="备份与恢复" />
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

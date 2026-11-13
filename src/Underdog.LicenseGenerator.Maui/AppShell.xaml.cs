@@ -4,7 +4,7 @@ namespace Underdog.LicenseGenerator.Maui;
 
 public partial class AppShell : Shell
 {
-    public AppShell(LicensePage licensePage, KeysPage keysPage, MachineCodePage machineCodePage, AboutPage aboutPage)
+    public AppShell(LicensePage licensePage, KeysPage keysPage, MachineCodePage machineCodePage, SettingsPage settingsPage, AboutPage aboutPage)
     {
         InitializeComponent();
 
@@ -17,6 +17,7 @@ public partial class AppShell : Shell
             Items.Add(CreateItem("机器码", "machine", machineCodePage));
         }
 
+        Items.Add(CreateItem("设置", "settings", settingsPage));
         Items.Add(CreateItem("关于", "about", aboutPage));
     }
 

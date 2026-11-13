@@ -14,13 +14,14 @@ public partial class KeysViewModel : ViewModelBase
 {
     private readonly IKeyStore _keyStore;
     private readonly IFileService _files;
-    private bool _initialized;
+    private readonly IBackupCoordinator _backupCoordinator;
     private Guid? _editingId;
 
-    public KeysViewModel(IKeyStore keyStore, IFileService files)
+    public KeysViewModel(IKeyStore keyStore, IFileService files, IBackupCoordinator backupCoordinator)
     {
         _keyStore = keyStore;
         _files = files;
+        _backupCoordinator = backupCoordinator;
         KeyRecords = new ObservableCollection<KeyRecord>();
         KeyName = string.Empty;
         KeyPrivate = string.Empty;
@@ -46,17 +47,12 @@ public partial class KeysViewModel : ViewModelBase
 
     public async Task InitializeAsync()
     {
-        if (_initialized)
-        {
-            return;
-        }
-
-        _initialized = true;
+        // 每次都从存储重读，保证从“备份与恢复”页恢复记录后回到本页能看到新数据。
+        var selectedId = SelectedRecord?.Id;
         await ReloadAsync();
-        if (KeyRecords.Count > 0)
-        {
-            SelectedRecord = KeyRecords[0];
-        }
+        SelectedRecord = selectedId.HasValue
+            ? KeyRecords.FirstOrDefault(record => record.Id == selectedId) ?? KeyRecords.FirstOrDefault()
+            : KeyRecords.FirstOrDefault();
     }
 
     partial void OnSelectedRecordChanged(KeyRecord? value)
@@ -162,6 +158,9 @@ public partial class KeysViewModel : ViewModelBase
             _editingId = target.Id;
             IsEditing = true;
             SetStatus("密钥记录已保存。", StatusKind.Success);
+
+            // 设置页开启“数据变化后自动备份”时，后台静默上传一份备份。
+            _ = _backupCoordinator.AutoBackupIfEnabledAsync();
         }
         catch (Exception ex)
         {
@@ -195,6 +194,8 @@ public partial class KeysViewModel : ViewModelBase
             NewKey();
             await ReloadAsync();
             SetStatus("密钥记录已删除。", StatusKind.Success);
+
+            _ = _backupCoordinator.AutoBackupIfEnabledAsync();
         }
         catch (Exception ex)
         {

@@ -11,9 +11,9 @@
     <LangVersion>preview</LangVersion>
     <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
-    <ApplicationTitle>udlg</ApplicationTitle>
+    <ApplicationTitle>码上授权</ApplicationTitle>
     <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">@string/app_name</ApplicationTitle>
-    <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">授权工具</ApplicationTitle>
+    <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">码上授权</ApplicationTitle>
     <ApplicationId>com.underdog.licensetools</ApplicationId>
     <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
@@ -25,8 +25,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0F172A" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0F172A" BaseSize="128,128" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
     <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
@@ -46,5 +46,23 @@
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
     <ProjectReference Include="..\Underdog.LicenseClient\Underdog.LicenseClient.csproj" />
   </ItemGroup>
+
+  <!--
+    MAUI 生成的 Windows 清单会把发布者写死成占位符 “User Name”，
+    于是 FileSystem.AppDataDirectory 变成 %LOCALAPPDATA%\User Name\com.underdog.licensetools\Data。
+    在清单生成之后、读取程序集元数据（AppInfo.PublisherName）之前改成真实发布者，
+    让 Windows 数据目录变成 %LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data。
+  -->
+  <Target Name="_FixWindowsPublisherDisplayName"
+          AfterTargets="MauiGeneratePackageAppxManifest"
+          BeforeTargets="_MauiGetAssemblyAttributesFromAppxManifest;GetAssemblyAttributes"
+          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and Exists('$(_MauiIntermediateManifest)Package.appxmanifest')">
+    <XmlPoke XmlInputPath="$(_MauiIntermediateManifest)Package.appxmanifest"
+             Query="/*[local-name()='Package']/*[local-name()='Properties']/*[local-name()='PublisherDisplayName']"
+             Value="Underdog" />
+    <XmlPoke XmlInputPath="$(_MauiIntermediateManifest)Package.appxmanifest"
+             Query="/*[local-name()='Package']/*[local-name()='Identity']/@Publisher"
+             Value="CN=Underdog" />
+  </Target>
 
 </Project>

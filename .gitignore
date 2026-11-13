@@ -365,6 +365,9 @@ FodyWeavers.xsd
 # DSH workspace metadata
 .dsh/
 
+# Local dotnet CLI home (used when building inside the sandbox)
+.dotnet-home/
+
 # DSH agent instructions (local-only)
 AGENTS.md
 

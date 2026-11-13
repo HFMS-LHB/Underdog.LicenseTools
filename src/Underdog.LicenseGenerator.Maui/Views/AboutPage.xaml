@@ -11,7 +11,7 @@
     <ScrollView>
         <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
 
-            <Label Text="udlg" FontSize="26" FontAttributes="Bold" />
+            <Label Text="码上授权" FontSize="26" FontAttributes="Bold" />
             <Label Text="授权工具" FontSize="16" />
             <Label Text="{Binding VersionText}" Style="{StaticResource Hint}" />
 

@@ -9,6 +9,9 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        // 旧版本把数据写在 %LOCALAPPDATA%\User Name\...，启动时迁移到修正后的目录。
+        AppDataMigration.EnsureMigrated();
+
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()

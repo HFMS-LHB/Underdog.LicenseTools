@@ -47,7 +47,8 @@
 
                     <FlexLayout
                         Direction="Row"
-                        JustifyContent="End">
+                        JustifyContent="End"
+                        Wrap="Wrap">
                         <Button
                             Command="{Binding ApplyPrivateKeyCommand}"
                             Style="{StaticResource CompactButton}"

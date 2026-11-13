@@ -107,7 +107,8 @@ Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳�
 
 新增 `Underdog.LicenseGenerator.Maui`，目标框架为 `net10.0-android` 和 `net10.0-windows10.0.19041.0`。Android 端用于在手机上签发授权文件：
 
-- 应用显示名：默认 `udlg`，中文 `授权工具`（Android `values` / `values-zh`）；
+- 应用显示名：`码上授权`（Windows 与 Android 一致；Android 使用 `@string/app_name`）；
+- Windows 应用数据目录：`%LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data`（旧版本的 `...\User Name\...` 目录会在启动时自动复制迁移）；
 - 打开客户发来的机器码文件，或直接粘贴机器码；
 - 密钥管理页：保存多条 `[名称 | 私钥 | 公钥]` 记录，可新增/编辑/删除，也可直接生成 RSA 密钥对；
 - 授权文件页可以从密钥记录中“选择私钥”“选择公钥”或“选择密钥”；

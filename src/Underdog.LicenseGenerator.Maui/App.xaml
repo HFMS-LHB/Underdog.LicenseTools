@@ -34,12 +34,14 @@
                 <Setter Property="TextColor" Value="{AppThemeBinding Light=#111827, Dark=#F9FAFB}" />
             </Style>
 
+            <!--  所有按钮统一高度，与授权文件页“复制机器码”按钮一致（36）  -->
             <Style x:Key="SecondaryButton" TargetType="Button">
                 <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#E5E7EB, Dark=#374151}" />
                 <Setter Property="TextColor" Value="{AppThemeBinding Light=#111827, Dark=#F9FAFB}" />
                 <Setter Property="FontSize" Value="12" />
                 <Setter Property="Padding" Value="10,6" />
                 <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="HeightRequest" Value="36" />
                 <Setter Property="MinimumHeightRequest" Value="36" />
             </Style>
 
@@ -47,8 +49,9 @@
                 <Setter Property="FontSize" Value="11" />
                 <Setter Property="Padding" Value="6,4" />
                 <Setter Property="CornerRadius" Value="6" />
-                <Setter Property="MinimumHeightRequest" Value="32" />
-                <Setter Property="Margin" Value="0,0,4,0" />
+                <Setter Property="HeightRequest" Value="36" />
+                <Setter Property="MinimumHeightRequest" Value="36" />
+                <Setter Property="Margin" Value="0,4,8,4" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

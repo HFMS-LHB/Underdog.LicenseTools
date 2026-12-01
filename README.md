@@ -389,7 +389,7 @@ Android 构建需要 .NET 11 MAUI Android 工作负载、JDK 17 和 Android SDK 
 
 ## 自动发布（GitHub Actions）
 
-推 `v*` tag 即触发 `.github/workflows/release.yml`：先跑单元测试，再并行构建 Android / Windows 安装包，并自动创建 GitHub Release 上传产物。
+推 `v*` tag 即触发 `.github/workflows/release.yml`：先跑单元测试，再并行构建 Android / Windows 安装包并创建 GitHub Release，Release 创建完成后自动通过 NuGet Trusted Publishing（OIDC）将 `Underdog.LicenseCore` 与 `Underdog.LicenseClient` 发布到 NuGet.org（版本号与 tag 一致）。
 
 ```powershell
 git tag v2.0.1
@@ -398,11 +398,12 @@ git push origin v2.0.1
 
 产物命名统一为 `UnderdogLicenseTools-<version>-<platform>-<arch>.<ext>`（Release 页面可下载）：
 
-| 文件 | 说明 |
+| 文件 / 包 | 说明 |
 | --- | --- |
 | `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（debug 签名，已缓存 keystore 保证覆盖安装） |
 | `UnderdogLicenseTools-<version>-windows-x64.msix` | Windows x64 MSIX 安装包（CI 自签名） |
 | `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（安装 MSIX 前需先导入） |
+| `Underdog.LicenseCore` / `Underdog.LicenseClient` | NuGet 包（支持 `net8.0` / `net10.0` / `net11.0`，自动推送到 NuGet.org） |
 
 也可以在 GitHub Actions 页面手动执行 `Run workflow`（仅生成 workflow artifact，不创建 Release）。
 

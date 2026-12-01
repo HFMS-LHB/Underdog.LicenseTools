@@ -7,10 +7,12 @@
     <Title>Underdog.LicenseClient</Title>
     <Authors>Underdog</Authors>
     <VersionPrefix>2.0.0</VersionPrefix>
-    <Description></Description>
+    <Description>跨平台离线授权客户端（Windows / Linux）：硬件机器码采集、授权文件 RSA 验签与时间防回拨校验。</Description>
     <Copyright></Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/HFMS-LHB/Underdog.LicenseTools</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>c#,库</PackageTags>
+    <PackageTags>c#;license;machine-code;underdog</PackageTags>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

@@ -8,6 +8,9 @@
     <Title>Underdog.LicenseCore</Title>
     <Authors>Underdog</Authors>
     <Description>跨平台授权核心：机器码格式、RSA 签名、AES 授权时间、机器码解析。</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/HFMS-LHB/Underdog.LicenseTools</RepositoryUrl>
+    <PackageTags>license;machine-code;rsa;underdog</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

@@ -178,3 +178,39 @@ jobs:
         with:
           files: out/**
           generate_release_notes: true
+
+  # Release 创建成功后，通过 NuGet Trusted Publishing (OIDC) 自动发布 NuGet 包
+  nuget:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    environment: Production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Pack NuGet packages
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          dotnet pack src/Underdog.LicenseCore/Underdog.LicenseCore.csproj -c Release -p:Version="$ver" -o packages --nologo
+          dotnet pack src/Underdog.LicenseClient/Underdog.LicenseClient.csproj -c Release -p:Version="$ver" -o packages --nologo
+          ls -lh packages
+
+      - name: NuGet login (OIDC)
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: Underdog
+
+      - name: Push NuGet packages
+        run: |
+          dotnet nuget push "packages/*.nupkg" \
+            --source https://api.nuget.org/v3/index.json \
+            --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
+            --skip-duplicate

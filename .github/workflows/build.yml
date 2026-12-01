@@ -1,0 +1,69 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  # 库（含 net8/net10/net11 多目标）、Avalonia 示例与单元测试
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Build libraries and sample
+        run: |
+          dotnet build src/Underdog.LicenseCore/Underdog.LicenseCore.csproj -c Release --nologo
+          dotnet build src/Underdog.LicenseClient/Underdog.LicenseClient.csproj -c Release --nologo
+          dotnet build src/Underdog.LicenseSigning/Underdog.LicenseSigning.csproj -c Release --nologo
+          dotnet build src/samples/Underdog.LicenseClient.Avalonia/Underdog.LicenseClient.Avalonia.csproj -c Release --nologo
+
+      - name: Run unit tests
+        run: dotnet test src/Underdog.LicenseClient.Tests/Underdog.LicenseClient.Tests.csproj -c Release --nologo
+
+  # MAUI Android 编译检查
+  maui-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android --skip-sign-check
+
+      - name: Build MAUI Android
+        run: dotnet build src/Underdog.LicenseGenerator.Maui/Underdog.LicenseGenerator.Maui.csproj -f net11.0-android -c Release --nologo
+
+  # MAUI Windows 编译检查
+  maui-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Install MAUI Windows workload
+        run: dotnet workload install maui-windows --skip-sign-check
+
+      - name: Build MAUI Windows
+        run: dotnet build src/Underdog.LicenseGenerator.Maui/Underdog.LicenseGenerator.Maui.csproj -f net11.0-windows10.0.19041.0 -c Release --nologo

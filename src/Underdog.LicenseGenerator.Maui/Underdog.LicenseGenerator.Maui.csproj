@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net11.0-android;net11.0-windows10.0.19041.0</TargetFrameworks>
+    <TargetFrameworks>net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>Underdog.LicenseGenerator.Maui</RootNamespace>
     <UseMaui>true</UseMaui>
@@ -17,11 +18,17 @@
     <ApplicationId>com.underdog.licensetools</ApplicationId>
     <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <WindowsPackageType>None</WindowsPackageType>
+    <!-- 本地开发默认非打包运行；CI 发布时通过 -p:WindowsPackageType=MSIX 切换为 MSIX 打包 -->
+    <WindowsPackageType Condition="'$(WindowsPackageType)' == ''">None</WindowsPackageType>
+    <EnableMsixTooling Condition="'$(WindowsPackageType)' == 'MSIX'">true</EnableMsixTooling>
 
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+
+    <!-- Android Release 默认只出 arm64 并内嵌程序集，方便直接分发到真机 -->
+    <RuntimeIdentifier Condition="'$(TargetFramework)' == 'net11.0-android' and '$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifier>
+    <EmbedAssembliesIntoApk Condition="'$(TargetFramework)' == 'net11.0-android' and '$(Configuration)' == 'Release' and '$(EmbedAssembliesIntoApk)' == ''">true</EmbedAssembliesIntoApk>
   </PropertyGroup>
 
   <ItemGroup>

@@ -387,6 +387,33 @@ adb install --no-incremental -r artifacts\udlg-2.0.0.apk
 
 Android 构建需要 .NET 11 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、VerifyAndUpdate 状态更新和回拨拒绝、Linux 硬件 provider、真实 Windows/Linux 硬件生成与校验等。
 
+## 自动发布（GitHub Actions）
+
+推 `v*` tag 即触发 `.github/workflows/release.yml`：先跑单元测试，再并行构建 Android / Windows 安装包，并自动创建 GitHub Release 上传产物。
+
+```powershell
+git tag v2.0.1
+git push origin v2.0.1
+```
+
+产物命名统一为 `UnderdogLicenseTools-<version>-<platform>-<arch>.<ext>`（Release 页面可下载）：
+
+| 文件 | 说明 |
+| --- | --- |
+| `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（debug 签名，已缓存 keystore 保证覆盖安装） |
+| `UnderdogLicenseTools-<version>-windows-x64.msix` | Windows x64 MSIX 安装包（CI 自签名） |
+| `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（安装 MSIX 前需先导入） |
+
+也可以在 GitHub Actions 页面手动执行 `Run workflow`（仅生成 workflow artifact，不创建 Release）。
+
+### 安装 Windows MSIX（自签名）
+
+1. 下载 `UnderdogLicenseTools-<version>-windows-x64.cer` 和 `UnderdogLicenseTools-<version>-windows-x64.msix`
+2. 双击 `.cer` → 安装证书 → **本地计算机** → **受信任人（Trusted People）** → 导入
+3. 双击 `.msix` 安装
+
+> 自签名证书每次 CI 运行都会重新生成，更换证书后需重新导入一次；正式分发建议替换为受信任的代码签名证书。
+
 # 存在问题
 
 ## 手机端私钥

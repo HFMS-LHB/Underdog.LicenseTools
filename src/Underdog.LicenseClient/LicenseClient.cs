@@ -1,36 +1,31 @@
-using NETCore.Encrypt;
-
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Underdog.LicenseClient
 {
     /// <summary>
-    /// 离线授权客户端 API：生成机器码、校验授权文件、更新验证时间。
+    /// 离线授权客户端 API（v3）：生成 UGM3 机器码、校验 UGL3 全载荷 RSA 授权、维护防篡改高水位时间。
+    /// 支持单机软件一键集成（<see cref="VerifyAndTrack"/>）及 C/S 服务端/上位机自定义校验。
     /// </summary>
     public class LicenseClient
     {
         /// <summary>
-        /// 根据本机硬件生成机器序列号（机器码），使用默认硬件组合：
-        /// 主板 UUID、整机序列号、主板序列号、BIOS 序列号、CPU 序列号。
+        /// 按当前操作系统推荐默认配置生成 UGM3 机器码（含 N-1 容错与 Linux 宿主机挂载前缀环境变量支持）。
         /// </summary>
-        /// <returns>机器码；生成失败时返回空字符串。</returns>
+        /// <returns>UGM3 机器码；生成失败时返回空字符串。</returns>
         public static string GenSerialNo()
-            => GenSerialNo(OperatingSystem.IsLinux() ? HardwareOptions.LinuxDefault : HardwareOptions.Default);
+            => GenSerialNo(HardwareOptions.PlatformDefault);
 
         /// <summary>
-        /// 根据本机硬件和指定选项生成机器码。机器码内部会记录本次实际参与生成的硬件项，
-        /// 因此校验时不需要再传一次选项。
+        /// 根据本机硬件和指定选项生成 UGM3 机器码。
         /// </summary>
-        /// <param name="options">硬件选项。</param>
-        /// <returns>机器码；生成失败时返回空字符串。</returns>
         public static string GenSerialNo(HardwareOptions options)
         {
             try
             {
                 ArgumentNullException.ThrowIfNull(options);
-                return GenSerialNoCore(options, new HardwareCollector());
+                return GenSerialNoCore(options, new HardwareCollector(options.HostRootPath));
             }
             catch (Exception)
             {
@@ -50,49 +45,25 @@ namespace Underdog.LicenseClient
                 throw new InvalidOperationException("没有采集到任何有效硬件。");
             }
 
-            var payload = SerialNoFormat.BuildPayload(available, options.RequiredMatchCount);
-            var (key, iv) = SerialNoFormat.DeriveKey(payload);
-            return SerialNoFormat.BuildSerialNo(payload, key, iv);
+            var resolvedRequired = options.ResolveRequiredMatchCount(available.Count);
+            return SerialNoFormat.BuildMachineCode(available, resolvedRequired);
         }
 
         /// <summary>
-        /// 读取机器码中记录的硬件组成和值。
+        /// 读取 UGM3 机器码中记录的硬件组成和值。
         /// </summary>
-        /// <param name="serialNo">机器码。</param>
-        /// <returns>机器码详情；格式错误或不是当前格式时返回 null。</returns>
-        public static SerialNoDetail? GetSerialNoDetail(string serialNo)
-        {
-            try
-            {
-                var parts = SerialNoFormat.TryParseSerialNo(serialNo);
-                if (parts == null
-                    || !SerialNoFormat.TryParsePayload(parts.Payload, out var payload)
-                    || payload == null)
-                {
-                    return null;
-                }
-
-                return new SerialNoDetail(
-                    serialNo,
-                    payload.Components,
-                    payload.RequiredMatchCount);
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
+        public static SerialNoDetail? GetSerialNoDetail(string? serialNo)
+            => LicenseCore.GetSerialNoDetail(serialNo);
 
         /// <summary>
         /// 采集本机硬件信息，用于在界面上展示每项当前值和可用性。
         /// </summary>
-        /// <param name="options">要采集的硬件项；为 null 时使用默认组合。</param>
         public static IReadOnlyList<HardwareComponentValue> GetMachineInfo(HardwareOptions? options = null)
         {
             try
             {
-                return new HardwareCollector().Collect(
-                    options ?? (OperatingSystem.IsLinux() ? HardwareOptions.LinuxDefault : HardwareOptions.Default));
+                var effective = options ?? HardwareOptions.PlatformDefault;
+                return new HardwareCollector(effective.HostRootPath).Collect(effective);
             }
             catch (Exception)
             {
@@ -101,463 +72,273 @@ namespace Underdog.LicenseClient
         }
 
         /// <summary>
-        /// 校验授权文件。
+        /// 校验授权码是否有效（签名 + 产品/范围 + 本机硬件 + 时间）。
         /// </summary>
-        /// <param name="license">授权码。</param>
-        /// <param name="publicKey">RSA 公钥（PEM）。</param>
-        /// <returns>授权是否有效。</returns>
-        public static bool VerifyLicense(string license, string publicKey)
-            => VerifyLicenseDetail(license, publicKey).IsValid;
+        public static bool VerifyLicense(
+            string? licenseToken,
+            string? publicKeyPem,
+            LicenseValidationOptions? options = null)
+            => VerifyLicenseDetail(licenseToken, publicKeyPem, options).IsValid;
 
         /// <summary>
-        /// 校验授权文件并返回详细结果（签名、逐项硬件比对、授权时间），
-        /// 便于定位“机器码不一致”或“授权无效”的具体原因。
+        /// 校验授权码并返回详细结果（签名、产品/范围、逐项硬件比对、有效期与预警天数）。
         /// </summary>
-        /// <param name="license">授权码。</param>
-        /// <param name="publicKey">RSA 公钥（PEM）。</param>
-        public static LicenseVerificationResult VerifyLicenseDetail(string license, string publicKey)
+        public static LicenseVerificationResult VerifyLicenseDetail(
+            string? licenseToken,
+            string? publicKeyPem,
+            LicenseValidationOptions? options = null)
         {
             try
             {
-                IHardwareValueProvider provider;
-                if (OperatingSystem.IsWindows())
+                var provider = ResolvePlatformProvider(options?.HostRootPath);
+                if (provider == null)
                 {
-                    provider = WmiHardwareProvider.Instance;
-                }
-                else if (OperatingSystem.IsLinux())
-                {
-                    provider = LinuxHardwareProvider.Instance;
-                }
-                else
-                {
-                    return LicenseVerificationResult.Invalid("当前平台不支持授权校验（仅支持 Windows / Linux）。");
+                    return LicenseVerificationResult.Invalid(
+                        LicenseStatus.InvalidFormat,
+                        "当前平台不支持授权校验（仅支持 Windows / Linux）。");
                 }
 
-                return VerifyLicenseDetailCore(
-                    license,
-                    publicKey,
-                    provider);
+                return VerifyLicenseDetailCore(licenseToken, publicKeyPem, provider, options);
             }
             catch (Exception)
             {
-                return LicenseVerificationResult.Invalid("授权文件格式错误。");
+                return LicenseVerificationResult.Invalid(LicenseStatus.InvalidFormat, "授权文件格式错误。");
             }
         }
 
+        /// <summary>
+        /// 单机软件及离线终端推荐入口：完整校验授权（不改写 .lic），并在独立防篡改状态文件中检查和推进高水位时间。
+        /// 默认容忍 10 分钟（600 秒）正常校时回拨抖动。
+        /// </summary>
+        public static LicenseVerificationResult VerifyAndTrack(
+            string? licenseToken,
+            string? publicKeyPem,
+            string statePath,
+            LicenseValidationOptions? options = null)
+        {
+            var provider = ResolvePlatformProvider(options?.HostRootPath);
+            if (provider == null)
+            {
+                return LicenseVerificationResult.Invalid(
+                    LicenseStatus.InvalidFormat,
+                    "当前平台不支持授权校验（仅支持 Windows / Linux）。");
+            }
+
+            return VerifyAndTrackCore(licenseToken, publicKeyPem, statePath, provider, options);
+        }
+
+        internal static LicenseVerificationResult VerifyAndTrackCore(
+            string? licenseToken,
+            string? publicKeyPem,
+            string statePath,
+            IHardwareValueProvider provider,
+            LicenseValidationOptions? options = null)
+        {
+            if (string.IsNullOrWhiteSpace(statePath))
+            {
+                return LicenseVerificationResult.Invalid(LicenseStatus.StateCorrupted, "授权状态文件路径不能为空。");
+            }
+
+            var effectiveOptions = options ?? new LicenseValidationOptions();
+            var result = VerifyLicenseDetailCore(licenseToken, publicKeyPem, provider, effectiveOptions);
+            if (!result.IsValid || result.Payload == null)
+            {
+                return result;
+            }
+
+            var nowUtc = effectiveOptions.ReferenceUtcNow ?? DateTimeOffset.UtcNow;
+            var nowUnix = nowUtc.ToUnixTimeSeconds();
+            var tolerance = Math.Max(0, effectiveOptions.ClockRollbackToleranceSeconds);
+            var machineSeed = BuildMachineSeed(result.Payload.Machine);
+
+            VerifyStateData? state;
+            try
+            {
+                state = VerifyStateStore.Load(statePath, machineSeed);
+            }
+            catch (Exception ex)
+            {
+                return new LicenseVerificationResult(
+                    LicenseStatus.StateCorrupted,
+                    "授权状态文件损坏或被篡改：" + ex.Message,
+                    signatureValid: result.SignatureValid,
+                    productValid: result.ProductValid,
+                    scopeValid: result.ScopeValid,
+                    hardwareValid: result.HardwareValid,
+                    timeValid: false,
+                    clockRollbackDetected: false,
+                    remainingDays: result.RemainingDays,
+                    payload: result.Payload,
+                    serialNo: result.SerialNo,
+                    hardwareMatches: result.HardwareMatches,
+                    lastVerifyTime: null);
+            }
+
+            if (state != null && nowUnix < state.LastSeenUtc - tolerance)
+            {
+                var lastTime = DateTimeOffset.FromUnixTimeSeconds(state.LastSeenUtc);
+                return new LicenseVerificationResult(
+                    LicenseStatus.ClockRollback,
+                    $"检测到系统时间明显回拨（当前 {nowUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}，高水位 {lastTime.ToLocalTime():yyyy-MM-dd HH:mm:ss}）。",
+                    signatureValid: result.SignatureValid,
+                    productValid: result.ProductValid,
+                    scopeValid: result.ScopeValid,
+                    hardwareValid: result.HardwareValid,
+                    timeValid: false,
+                    clockRollbackDetected: true,
+                    remainingDays: result.RemainingDays,
+                    payload: result.Payload,
+                    serialNo: result.SerialNo,
+                    hardwareMatches: result.HardwareMatches,
+                    lastVerifyTime: lastTime);
+            }
+
+            var nextHighWaterMark = state != null ? Math.Max(state.LastSeenUtc, nowUnix) : nowUnix;
+            try
+            {
+                if (state == null || nextHighWaterMark > state.LastSeenUtc
+                    || !string.Equals(state.LicenseId, result.Payload.LicenseId, StringComparison.Ordinal))
+                {
+                    VerifyStateStore.Save(statePath, nextHighWaterMark, result.Payload.LicenseId, machineSeed);
+                }
+            }
+            catch (Exception ex)
+            {
+                return new LicenseVerificationResult(
+                    LicenseStatus.StateCorrupted,
+                    "无法写入授权状态文件：" + ex.Message,
+                    signatureValid: result.SignatureValid,
+                    productValid: result.ProductValid,
+                    scopeValid: result.ScopeValid,
+                    hardwareValid: result.HardwareValid,
+                    timeValid: false,
+                    clockRollbackDetected: false,
+                    remainingDays: result.RemainingDays,
+                    payload: result.Payload,
+                    serialNo: result.SerialNo,
+                    hardwareMatches: result.HardwareMatches,
+                    lastVerifyTime: state != null ? DateTimeOffset.FromUnixTimeSeconds(state.LastSeenUtc) : null);
+            }
+
+            return new LicenseVerificationResult(
+                result.Status,
+                result.Error,
+                signatureValid: result.SignatureValid,
+                productValid: result.ProductValid,
+                scopeValid: result.ScopeValid,
+                hardwareValid: result.HardwareValid,
+                timeValid: result.TimeValid,
+                clockRollbackDetected: false,
+                remainingDays: result.RemainingDays,
+                payload: result.Payload,
+                serialNo: result.SerialNo,
+                hardwareMatches: result.HardwareMatches,
+                lastVerifyTime: DateTimeOffset.FromUnixTimeSeconds(nextHighWaterMark));
+        }
+
         internal static LicenseVerificationResult VerifyLicenseDetailCore(
-            string license,
-            string publicKey,
-            IHardwareValueProvider provider)
+            string? licenseToken,
+            string? publicKeyPem,
+            IHardwareValueProvider provider,
+            LicenseValidationOptions? options = null)
         {
             ArgumentNullException.ThrowIfNull(provider);
 
-            if (!TryParseLicense(license, out var licenseParts, out var parseError) || licenseParts == null)
+            var check = LicenseCore.VerifySignatureAndMetadata(licenseToken, publicKeyPem, options);
+            if (!check.SignatureValid || check.Payload == null)
             {
-                return LicenseVerificationResult.Invalid(parseError ?? "授权文件格式错误。");
+                return LicenseVerificationResult.Invalid(
+                    check.Status,
+                    check.Error ?? "授权验签失败。");
             }
 
-            // 先验签，确保机器码内容（包括硬件组成和值）没有被篡改。
-            if (!VerifySign(licenseParts.SnBase64, licenseParts.SignBase64, publicKey))
-            {
-                return LicenseVerificationResult.Invalid("签名验证失败。");
-            }
-
-            var serialNoParts = SerialNoFormat.TryParseSerialNo(licenseParts.SnBase64);
-            if (serialNoParts == null)
-            {
-                return LicenseVerificationResult.Invalid("机器码格式错误。");
-            }
-
-            if (!SerialNoFormat.TryParsePayload(serialNoParts.Payload, out var payload) || payload == null)
-            {
-                return LicenseVerificationResult.Invalid("机器码格式不受支持。");
-            }
-
-            var matches = new List<HardwareMatchResult>(payload.Components.Count);
-            foreach (var expected in payload.Components)
+            var payload = check.Payload;
+            var expectedComponents = payload.Machine.ToComponentValues();
+            var matches = new List<HardwareMatchResult>(expectedComponents.Count);
+            foreach (var expected in expectedComponents)
             {
                 var actual = provider.Read(expected.Component);
                 matches.Add(new HardwareMatchResult(expected, actual));
             }
 
-            var matched = matches.Count(m => m.Matched);
-            var hardwareValid = payload.Components.Count > 0
-                && matched >= payload.EffectiveRequiredMatchCount;
-            IReadOnlyList<HardwareMatchResult> hardwareMatches = matches;
+            var matchedCount = matches.Count(m => m.Matched);
+            var hardwareValid = expectedComponents.Count > 0
+                && matchedCount >= payload.Machine.EffectiveRequiredMatchCount;
 
-            if (!TryDecryptTimes(
-                    serialNoParts,
-                    licenseParts.TimeBytes,
-                    out var startUnix,
-                    out var endUnix,
-                    out var lastUnix,
-                    out var timeError))
-            {
-                return BuildResult(
-                    isValid: false,
-                    error: timeError,
-                    signatureValid: true,
-                    hardwareValid: hardwareValid,
-                    timeValid: false,
-                    serialNo: licenseParts.SnBase64,
-                    hardwareMatches: hardwareMatches,
-                    payload: payload,
-                    startUnix: null,
-                    endUnix: null,
-                    lastUnix: null);
-            }
-
-            DateTimeOffset startTime;
-            DateTimeOffset endTime;
-            DateTimeOffset lastTime;
-            try
-            {
-                startTime = DateTimeOffset.FromUnixTimeSeconds(startUnix);
-                endTime = DateTimeOffset.FromUnixTimeSeconds(endUnix);
-                lastTime = DateTimeOffset.FromUnixTimeSeconds(lastUnix);
-            }
-            catch (ArgumentOutOfRangeException)
-            {
-                return BuildResult(
-                    isValid: false,
-                    error: "授权时间超出有效范围。",
-                    signatureValid: true,
-                    hardwareValid: hardwareValid,
-                    timeValid: false,
-                    serialNo: licenseParts.SnBase64,
-                    hardwareMatches: hardwareMatches,
-                    payload: payload,
-                    startUnix: null,
-                    endUnix: null,
-                    lastUnix: null);
-            }
-
-            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            var timeFailure = GetTimeFailure(now, startUnix, endUnix, lastUnix);
-            var timeValid = timeFailure == null;
-
+            LicenseStatus finalStatus;
             var errors = new List<string>();
-            if (!hardwareValid)
+            if (!check.ProductValid)
             {
+                finalStatus = LicenseStatus.ProductMismatch;
+                if (!string.IsNullOrEmpty(check.Error)) errors.Add(check.Error);
+            }
+            else if (!check.ScopeValid)
+            {
+                finalStatus = LicenseStatus.ScopeMismatch;
+                if (!string.IsNullOrEmpty(check.Error)) errors.Add(check.Error);
+            }
+            else if (!hardwareValid)
+            {
+                finalStatus = LicenseStatus.HardwareMismatch;
                 errors.Add("硬件信息不匹配。");
+                if (!check.TimeValid && !string.IsNullOrEmpty(check.Error))
+                {
+                    errors.Add(check.Error);
+                }
             }
-
-            if (timeFailure != null)
+            else
             {
-                errors.Add(timeFailure);
+                finalStatus = check.Status;
+                if (!string.IsNullOrEmpty(check.Error))
+                {
+                    errors.Add(check.Error);
+                }
             }
 
-            var error = errors.Count == 0 ? null : string.Join(" ", errors);
-            return BuildResult(
-                isValid: hardwareValid && timeValid,
-                error: error,
+            return new LicenseVerificationResult(
+                finalStatus,
+                errors.Count == 0 ? null : string.Join(" ", errors),
                 signatureValid: true,
+                productValid: check.ProductValid,
+                scopeValid: check.ScopeValid,
                 hardwareValid: hardwareValid,
-                timeValid: timeValid,
-                serialNo: licenseParts.SnBase64,
-                hardwareMatches: hardwareMatches,
+                timeValid: check.TimeValid,
+                clockRollbackDetected: false,
+                remainingDays: check.RemainingDays,
                 payload: payload,
-                startUnix: startTime.ToUnixTimeSeconds(),
-                endUnix: endTime.ToUnixTimeSeconds(),
-                lastUnix: lastTime.ToUnixTimeSeconds());
+                serialNo: check.SerialNoDetail?.SerialNo,
+                hardwareMatches: matches,
+                lastVerifyTime: null);
         }
 
-        /// <summary>
-        /// 更新验证时间。授权文件中的时间只能递增，用于防止通过回拨系统时间重复使用旧授权。
-        /// </summary>
-        /// <param name="license">授权码。</param>
-        /// <param name="path">保存授权码的文件路径。</param>
-        /// <returns>是否更新成功。</returns>
-        public static bool UpdateVerifyTime(string license, string path)
+        private static IHardwareValueProvider? ResolvePlatformProvider(string? hostRootPath)
         {
-            try
+            if (OperatingSystem.IsWindows())
             {
-                var lic = Convert.FromBase64String(license);
-                var now = BitConverter.GetBytes(new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds());
-                var dataCnt = BitConverter.ToInt16(lic, 48);
-                var aesKey = lic.Skip(0).Take(32).ToArray();
-                var aesIV = lic.Skip(32).Take(16).ToArray();
-                var signCnt = BitConverter.ToInt16(lic, 50 + dataCnt);
-                var times = lic.Skip(48 + 2 + dataCnt + 2 + signCnt).ToArray();
-
-                var timesStr = Convert.ToBase64String(times);
-                var key = Encoding.UTF8.GetString(aesKey);
-                var iv = Encoding.UTF8.GetString(aesIV);
-                var decryptTimeStrs = EncryptProvider.AESDecrypt(timesStr, key, iv).Split('|');
-
-                var nowTime = BitConverter.ToInt64(now, 0);
-                var lastTime = Convert.ToInt64(decryptTimeStrs[2], CultureInfo.InvariantCulture);
-
-                // 时间只能递增
-                if (lastTime >= nowTime)
-                {
-                    return true;
-                }
-
-                decryptTimeStrs[2] = nowTime.ToString(CultureInfo.InvariantCulture);
-
-                var encryptInfo = EncryptProvider.AESEncrypt(string.Join("|", decryptTimeStrs), key, iv);
-                var encrypted = Convert.FromBase64String(encryptInfo);
-
-                var timeStartPoint = 48 + 2 + dataCnt + 2 + signCnt;
-                var newLicense = new byte[timeStartPoint + encrypted.Length];
-                Buffer.BlockCopy(lic, 0, newLicense, 0, timeStartPoint);
-                Buffer.BlockCopy(encrypted, 0, newLicense, timeStartPoint, encrypted.Length);
-
-                license = Convert.ToBase64String(newLicense);
-                File.WriteAllText(path, license, Encoding.UTF8);
-
-                return true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// 验证授权，并在成功后同时更新授权文件和独立状态文件中的“上次验证时间”。
-        /// 任一步失败都会返回无效结果，调用方应拒绝继续使用。
-        /// </summary>
-        /// <param name="license">授权码。</param>
-        /// <param name="publicKey">RSA 公钥（PEM）。</param>
-        /// <param name="licensePath">授权文件路径；必须有写权限。</param>
-        /// <param name="statePath">
-        /// 独立状态文件路径；为空时使用 licensePath + ".state"。
-        /// 建议放在 ProgramData/应用数据目录，与授权文件分开存放。
-        /// </param>
-        /// <returns>验证结果；状态更新失败时返回无效结果。</returns>
-        public static LicenseVerificationResult VerifyAndUpdate(
-            string license,
-            string publicKey,
-            string licensePath,
-            string? statePath = null)
-        {
-            if (string.IsNullOrWhiteSpace(licensePath))
-            {
-                return LicenseVerificationResult.Invalid("授权文件路径不能为空。");
+                return WmiHardwareProvider.Instance;
             }
 
-            var result = VerifyLicenseDetail(license, publicKey);
-            if (!result.IsValid)
+            if (OperatingSystem.IsLinux())
             {
-                return result;
-            }
-
-            var effectiveStatePath = string.IsNullOrWhiteSpace(statePath)
-                ? licensePath + ".state"
-                : statePath;
-
-            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-
-            long? stateLast;
-            try
-            {
-                stateLast = VerifyStateStore.Load(effectiveStatePath);
-            }
-            catch (Exception ex)
-            {
-                return LicenseVerificationResult.Invalid("授权状态文件损坏：" + ex.Message);
-            }
-
-            if (stateLast.HasValue && now <= stateLast.Value)
-            {
-                return LicenseVerificationResult.Invalid("系统时间早于上次验证时间。");
-            }
-
-            if (!UpdateVerifyTime(license, licensePath))
-            {
-                return LicenseVerificationResult.Invalid("无法写入授权文件，请检查文件是否可写。");
-            }
-
-            try
-            {
-                VerifyStateStore.Save(effectiveStatePath, now);
-            }
-            catch (Exception ex)
-            {
-                return LicenseVerificationResult.Invalid("无法写入授权状态文件：" + ex.Message);
-            }
-
-            return result;
-        }
-
-        private static LicenseVerificationResult BuildResult(
-            bool isValid,
-            string? error,
-            bool signatureValid,
-            bool hardwareValid,
-            bool timeValid,
-            string serialNo,
-            IReadOnlyList<HardwareMatchResult> hardwareMatches,
-            SerialNoPayload? payload,
-            long? startUnix,
-            long? endUnix,
-            long? lastUnix)
-            => new(
-                isValid,
-                error,
-                signatureValid,
-                hardwareValid,
-                timeValid,
-                serialNo,
-                hardwareMatches,
-                payload?.RequiredMatchCount ?? 0,
-                startUnix.HasValue ? DateTimeOffset.FromUnixTimeSeconds(startUnix.Value) : null,
-                endUnix.HasValue ? DateTimeOffset.FromUnixTimeSeconds(endUnix.Value) : null,
-                lastUnix.HasValue ? DateTimeOffset.FromUnixTimeSeconds(lastUnix.Value) : null);
-
-        private static bool TryParseLicense(
-            string license,
-            out LicenseParts? parts,
-            out string? error)
-        {
-            parts = null;
-            error = null;
-
-            byte[] lic;
-            try
-            {
-                lic = Convert.FromBase64String(license);
-            }
-            catch (FormatException)
-            {
-                error = "授权码不是有效的 Base64 字符串。";
-                return false;
-            }
-
-            if (lic.Length < 52)
-            {
-                error = "授权码长度不足。";
-                return false;
-            }
-
-            var dataCnt = BitConverter.ToInt16(lic, 48);
-            if (dataCnt <= 0 || 50 + dataCnt + 2 > lic.Length)
-            {
-                error = "机器码长度无效。";
-                return false;
-            }
-
-            var signCnt = BitConverter.ToInt16(lic, 50 + dataCnt);
-            if (signCnt <= 0 || 50 + dataCnt + 2 + signCnt > lic.Length)
-            {
-                error = "签名长度无效。";
-                return false;
-            }
-
-            var timeOffset = 50 + dataCnt + 2 + signCnt;
-            if (timeOffset >= lic.Length)
-            {
-                error = "缺少授权时间。";
-                return false;
-            }
-
-            var timeBytes = new byte[lic.Length - timeOffset];
-            Buffer.BlockCopy(lic, timeOffset, timeBytes, 0, timeBytes.Length);
-
-            parts = new LicenseParts(
-                Convert.ToBase64String(lic, 0, 50 + dataCnt),
-                Convert.ToBase64String(lic, 50 + dataCnt + 2, signCnt),
-                timeBytes);
-            return true;
-        }
-
-        private static bool TryDecryptTimes(
-            SerialNoParts serialNoParts,
-            byte[] timeBytes,
-            out long start,
-            out long end,
-            out long last,
-            out string? error)
-        {
-            start = 0;
-            end = 0;
-            last = 0;
-            error = null;
-
-            try
-            {
-                var decrypted = EncryptProvider.AESDecrypt(
-                    Convert.ToBase64String(timeBytes),
-                    serialNoParts.Key,
-                    serialNoParts.Iv);
-                var values = decrypted.Split('|');
-                if (values.Length != 3
-                    || !long.TryParse(values[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out start)
-                    || !long.TryParse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out end)
-                    || !long.TryParse(values[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out last))
-                {
-                    error = "授权时间格式错误。";
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception)
-            {
-                error = "授权时间解密失败。";
-                return false;
-            }
-        }
-
-        private static string? GetTimeFailure(long now, long start, long end, long last)
-        {
-            if (end <= start)
-            {
-                return "授权时间范围无效。";
-            }
-
-            if (now < start)
-            {
-                return "授权尚未开始。";
-            }
-
-            if (now >= end)
-            {
-                return "授权已过期。";
-            }
-
-            if (now <= last)
-            {
-                return "系统时间早于上次验证时间。";
+                return LinuxHardwareProvider.CreateForRoot(hostRootPath);
             }
 
             return null;
         }
 
-        private static bool VerifySign(string str, string sign, string publicKey)
+        private static string BuildMachineSeed(LicenseMachineInfo machine)
         {
-            try
+            if (machine.Components.TryGetValue("MG", out var mg) && !string.IsNullOrWhiteSpace(mg))
             {
-                using var rsa = RSA.Create();
-                rsa.ImportFromPem(publicKey);
-                return rsa.VerifyData(
-                    Encoding.UTF8.GetBytes(str),
-                    Convert.FromBase64String(sign),
-                    HashAlgorithmName.SHA256,
-                    RSASignaturePadding.Pkcs1);
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        private sealed class LicenseParts
-        {
-            public LicenseParts(string snBase64, string signBase64, byte[] timeBytes)
-            {
-                SnBase64 = snBase64;
-                SignBase64 = signBase64;
-                TimeBytes = timeBytes;
+                return "MG:" + mg;
             }
 
-            public string SnBase64 { get; }
+            if (machine.Components.TryGetValue("UUID", out var uuid) && !string.IsNullOrWhiteSpace(uuid))
+            {
+                return "UUID:" + uuid;
+            }
 
-            public string SignBase64 { get; }
-
-            public byte[] TimeBytes { get; }
+            return SerialNoFormat.EncodeMachineInfo(machine);
         }
     }
 }

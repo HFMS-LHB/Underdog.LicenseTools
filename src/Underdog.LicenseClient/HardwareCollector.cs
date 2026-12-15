@@ -27,10 +27,12 @@ namespace Underdog.LicenseClient
     public sealed class HardwareCollector
     {
         private readonly IHardwareValueProvider? _provider;
+        private readonly string? _hostRootPath;
 
-        /// <summary>使用系统默认的 WMI/注册表实现。</summary>
-        public HardwareCollector()
+        /// <summary>使用系统默认的 WMI/Linux 硬件实现。</summary>
+        public HardwareCollector(string? hostRootPath = null)
         {
+            _hostRootPath = hostRootPath;
         }
 
         internal HardwareCollector(IHardwareValueProvider provider)
@@ -38,27 +40,24 @@ namespace Underdog.LicenseClient
             _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         }
 
-        private IHardwareValueProvider Provider
+        private IHardwareValueProvider ResolveProvider(string? overrideHostRoot)
         {
-            get
+            if (_provider != null)
             {
-                if (_provider != null)
-                {
-                    return _provider;
-                }
-
-                if (OperatingSystem.IsWindows())
-                {
-                    return WmiHardwareProvider.Instance;
-                }
-
-                if (OperatingSystem.IsLinux())
-                {
-                    return LinuxHardwareProvider.Instance;
-                }
-
-                return UnsupportedHardwareProvider.Instance;
+                return _provider;
             }
+
+            if (OperatingSystem.IsWindows())
+            {
+                return WmiHardwareProvider.Instance;
+            }
+
+            if (OperatingSystem.IsLinux())
+            {
+                return LinuxHardwareProvider.CreateForRoot(overrideHostRoot ?? _hostRootPath);
+            }
+
+            return UnsupportedHardwareProvider.Instance;
         }
 
         /// <summary>按选项采集硬件信息，返回顺序固定。</summary>
@@ -72,10 +71,11 @@ namespace Underdog.LicenseClient
                 throw new ArgumentException("至少需要选择一项硬件。", nameof(options));
             }
 
+            var provider = ResolveProvider(options.HostRootPath);
             var values = new List<HardwareComponentValue>();
             foreach (var descriptor in HardwareComponentCatalog.Enumerate(components))
             {
-                values.Add(ReadSafe(descriptor.Component));
+                values.Add(ReadSafe(provider, descriptor.Component));
             }
 
             return values;
@@ -83,17 +83,17 @@ namespace Underdog.LicenseClient
 
         /// <summary>采集单个硬件项。</summary>
         public HardwareComponentValue Read(HardwareComponent component)
-            => ReadSafe(component);
+            => ReadSafe(ResolveProvider(null), component);
 
-        private HardwareComponentValue ReadSafe(HardwareComponent component)
+        private static HardwareComponentValue ReadSafe(IHardwareValueProvider provider, HardwareComponent component)
         {
             try
             {
-                return Provider.Read(component);
+                return provider.Read(component);
             }
             catch (PlatformNotSupportedException)
             {
-                return HardwareComponentValue.Unavailable(component, "当前平台不支持硬件采集（仅支持 Windows）。");
+                return HardwareComponentValue.Unavailable(component, "当前平台不支持硬件采集（仅支持 Windows / Linux）。");
             }
             catch (Exception ex)
             {

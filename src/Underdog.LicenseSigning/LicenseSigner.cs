@@ -1,14 +1,60 @@
-using NETCore.Encrypt;
-
-using System.Globalization;
+using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+
+using Underdog.LicenseClient;
 
 namespace Underdog.LicenseSigning
 {
     /// <summary>
-    /// 厂商侧签名能力：生成 RSA 密钥对、签发授权文件、解析授权文件。
-    /// 不要分发给客户；客户侧只应引用 Underdog.LicenseClient / Underdog.LicenseCore。
+    /// 签发 UGL3 授权的请求参数。
+    /// 单机软件仅需填写 <see cref="MachineCode"/> 与有效期（或 <see cref="IsPermanent"/>）；
+    /// C/S 项目可额外指定 <see cref="Product"/>、<see cref="Scope"/>（server / device）及 <see cref="Claims"/>。
+    /// </summary>
+    public sealed class LicenseIssueRequest
+    {
+        /// <summary>目标机器的 UGM3 机器码（必填）。</summary>
+        public string MachineCode { get; set; } = string.Empty;
+
+        /// <summary>产品唯一标识（如 ykPassportSys，可选）。</summary>
+        public string Product { get; set; } = string.Empty;
+
+        /// <summary>授权范围，默认 standalone；C/S 架构可用 server / device。</summary>
+        public string Scope { get; set; } = LicenseScopes.Standalone;
+
+        /// <summary>授权类型：trial（试用）或 official（正式）。</summary>
+        public string Type { get; set; } = LicenseTypes.Official;
+
+        /// <summary>是否永久有效。</summary>
+        public bool IsPermanent { get; set; }
+
+        /// <summary>生效时间（UTC），默认当前 UTC 时间。</summary>
+        public DateTimeOffset StartTime { get; set; } = DateTimeOffset.UtcNow;
+
+        /// <summary>到期时间（UTC）；<see cref="IsPermanent"/> 为 false 时必填且必须晚于生效时间。</summary>
+        public DateTimeOffset? EndTime { get; set; }
+
+        /// <summary>提前预警天数，默认 15 天（0 表示不预警）。</summary>
+        public int WarnDays { get; set; } = 15;
+
+        /// <summary>客户名称或标识（可选）。</summary>
+        public string? Customer { get; set; }
+
+        /// <summary>自定义扩展键值字典（可选，如 maxDevices、deviceModel、features）。</summary>
+        public Dictionary<string, string>? Claims { get; set; }
+
+        /// <summary>可选显式指定授权 ID；为空时自动生成 GUID。</summary>
+        public string? LicenseId { get; set; }
+
+        /// <summary>可选显式指定签发时间（UTC）；为空时取当前 UTC 时间。</summary>
+        public DateTimeOffset? IssuedAt { get; set; }
+    }
+
+    /// <summary>
+    /// 厂商侧签名能力（v3）：生成 RSA 密钥对、签发全载荷签名 UGL3 授权、解析授权载荷。
+    /// 请勿将私钥分发给客户；客户侧只应引用 Underdog.LicenseClient / Underdog.LicenseCore。
     /// </summary>
     public static class LicenseSigner
     {
@@ -28,103 +74,115 @@ namespace Underdog.LicenseSigning
         }
 
         /// <summary>
-        /// 根据机器码生成授权文件。
+        /// 签发 UGL3 全载荷 RSA-SHA256 授权码。
         /// </summary>
-        /// <param name="serialNo"></param>
-        /// <param name="privateKey"></param>
-        /// <param name="startTime"></param>
-        /// <param name="endTime"></param>
-        /// <returns></returns>
-        public static string GenLicense(string serialNo, string privateKey, long startTime, long endTime)
+        public static string IssueLicense(LicenseIssueRequest request, string privateKeyPem)
         {
-            try
+            ArgumentNullException.ThrowIfNull(request);
+            if (string.IsNullOrWhiteSpace(privateKeyPem))
             {
-                return GenLicenseCore(serialNo, privateKey, startTime, endTime);
+                throw new ArgumentException("私钥不能为空。", nameof(privateKeyPem));
             }
-            catch (Exception)
-            {
-                return "";
-            }
-        }
 
-        internal static string GenLicenseCore(string serialNo, string privateKey, long startTime, long endTime)
-        {
-            // 使用标准 .NET RSA 签名：SHA-256 + PKCS#1 v1.5。
-            // 与 NETCore.Encrypt.RSASign 的输出完全一致，已签发的旧授权仍可验证。
+            if (!SerialNoFormat.TryParseMachineCode(request.MachineCode, out var machine) || machine == null)
+            {
+                throw new ArgumentException("机器码格式无效（需要 UGM3 格式）。", nameof(request));
+            }
+
+            var startUnix = request.StartTime.ToUniversalTime().ToUnixTimeSeconds();
+            long? endUnix = null;
+            if (!request.IsPermanent)
+            {
+                if (!request.EndTime.HasValue)
+                {
+                    throw new ArgumentException("非永久授权必须指定到期时间。", nameof(request));
+                }
+
+                endUnix = request.EndTime.Value.ToUniversalTime().ToUnixTimeSeconds();
+                if (endUnix <= startUnix)
+                {
+                    throw new ArgumentException("授权到期时间必须晚于生效时间。", nameof(request));
+                }
+            }
+
+            var claims = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (request.Claims != null)
+            {
+                foreach (var kv in request.Claims)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key) && kv.Value != null)
+                    {
+                        claims[kv.Key.Trim()] = kv.Value.Trim();
+                    }
+                }
+            }
+
+            var issuedAtUnix = (request.IssuedAt ?? DateTimeOffset.UtcNow).ToUniversalTime().ToUnixTimeSeconds();
+            var payload = new LicensePayload
+            {
+                Ver = 3,
+                LicenseId = string.IsNullOrWhiteSpace(request.LicenseId)
+                    ? Guid.NewGuid().ToString("N")
+                    : request.LicenseId.Trim(),
+                Product = request.Product?.Trim() ?? string.Empty,
+                Scope = string.IsNullOrWhiteSpace(request.Scope)
+                    ? LicenseScopes.Standalone
+                    : request.Scope.Trim().ToLowerInvariant(),
+                Type = string.IsNullOrWhiteSpace(request.Type)
+                    ? LicenseTypes.Official
+                    : request.Type.Trim().ToLowerInvariant(),
+                IsPermanent = request.IsPermanent,
+                IssuedAt = issuedAtUnix,
+                StartTime = startUnix,
+                EndTime = endUnix,
+                WarnDays = Math.Max(0, request.WarnDays),
+                Customer = string.IsNullOrWhiteSpace(request.Customer) ? null : request.Customer.Trim(),
+                Machine = machine,
+                Claims = claims,
+            };
+
+            var payloadJson = JsonSerializer.Serialize(payload, SerialNoFormat.JsonOptions);
+            var payloadB64 = SerialNoFormat.Base64UrlEncode(Encoding.UTF8.GetBytes(payloadJson));
+            var signingInput = "UGL3." + payloadB64;
+
             using var rsa = RSA.Create();
-            rsa.ImportFromPem(privateKey);
-            var signBytes = rsa.SignData(
-                Encoding.UTF8.GetBytes(serialNo),
+            rsa.ImportFromPem(privateKeyPem);
+            var signatureBytes = rsa.SignData(
+                Encoding.UTF8.GetBytes(signingInput),
                 HashAlgorithmName.SHA256,
                 RSASignaturePadding.Pkcs1);
-            byte[] signCnt = BitConverter.GetBytes(Convert.ToInt16(signBytes.Length));
+            var signatureB64 = SerialNoFormat.Base64UrlEncode(signatureBytes);
 
-            // 序列号
-            byte[] sn = Convert.FromBase64String(serialNo);
-
-            //AES加密授权时间
-            byte[] aesKey = sn.Skip(0).Take(32).ToArray();
-            byte[] aesIV = sn.Skip(32).Take(16).ToArray();
-            var key = Encoding.UTF8.GetString(aesKey);
-            var iv = Encoding.UTF8.GetString(aesIV);
-            var timeStr = EncryptProvider.AESEncrypt(
-                startTime.ToString(CultureInfo.InvariantCulture)
-                + "|"
-                + endTime.ToString(CultureInfo.InvariantCulture)
-                + "|"
-                + startTime.ToString(CultureInfo.InvariantCulture),
-                key,
-                iv);
-            var timeBytes = Convert.FromBase64String(timeStr);
-
-            //序列号 + 签名长度 + 序列号签名 + 授权时间
-            byte[] lic = new byte[sn.Length + signCnt.Length + signBytes.Length + timeBytes.Length];
-            Buffer.BlockCopy(sn, 0, lic, 0, sn.Length);
-            Buffer.BlockCopy(signCnt, 0, lic, sn.Length, signCnt.Length);
-            Buffer.BlockCopy(signBytes, 0, lic, sn.Length + signCnt.Length, signBytes.Length);
-            Buffer.BlockCopy(timeBytes, 0, lic, sn.Length + signCnt.Length + signBytes.Length, timeBytes.Length);
-
-            //生成License
-            return Convert.ToBase64String(lic);
+            return signingInput + "." + signatureB64;
         }
 
         /// <summary>
-        /// 获取license的详细信息，包括机器序列号和授权时间
+        /// 尝试签发 UGL3 授权码（不抛异常，适合 UI 层调用）。
         /// </summary>
-        /// <param name="license"></param>
-        /// <returns></returns>
-        public static string[]? GetLicenseDetail(string license) 
+        public static bool TryIssueLicense(
+            LicenseIssueRequest request,
+            string privateKeyPem,
+            out string? licenseToken,
+            out string? error)
         {
             try
             {
-                byte[] lic = Convert.FromBase64String(license);
-                //获取加密数据长度
-                int dataCnt = BitConverter.ToInt16(lic, 48);
-                int signCnt = BitConverter.ToInt16(lic, 50 + dataCnt);
-                //获取机器码
-                byte[] sn = lic.Skip(0).Take(50 + dataCnt).ToArray();
-                //获取时间
-                byte[] aesKey = sn.Skip(0).Take(32).ToArray();
-                byte[] aesIV = sn.Skip(32).Take(16).ToArray();
-                byte[] times = lic.Skip(48 + 2 + dataCnt + 2 + signCnt).ToArray();
-
-                var timesStr = Convert.ToBase64String(times);
-                var key = Encoding.UTF8.GetString(aesKey);
-                var iv = Encoding.UTF8.GetString(aesIV);
-                var decryptTimeStrs = EncryptProvider.AESDecrypt(timesStr, key, iv).Split('|');
-
-                return
-                [
-                    Convert.ToBase64String(sn),
-                decryptTimeStrs[0],
-                decryptTimeStrs[1],
-                decryptTimeStrs[2],
-            ];
+                licenseToken = IssueLicense(request, privateKeyPem);
+                error = null;
+                return true;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                return null;
+                licenseToken = null;
+                error = ex.Message;
+                return false;
             }
         }
+
+        /// <summary>
+        /// 解析 UGL3 授权载荷（不验签，便于发证工具加载编辑）。
+        /// </summary>
+        public static LicensePayload? ParseLicense(string? licenseToken)
+            => LicenseCore.TryParsePayload(licenseToken, out var payload) ? payload : null;
     }
 }

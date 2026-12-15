@@ -31,7 +31,8 @@ public partial class MachineCodeViewModel : ViewModelBase
 
         MatchRequirements = new ObservableCollection<MatchRequirementOption>
         {
-            new(0, "全部一致（推荐）"),
+            new(-1, "自动 N-1 容错（推荐）"),
+            new(0, "全部一致（严格）"),
             new(2, "至少 2 项"),
             new(1, "至少 1 项"),
         };

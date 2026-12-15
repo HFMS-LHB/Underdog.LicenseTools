@@ -4,10 +4,10 @@
     <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <VersionPrefix>3.0.0</VersionPrefix>
     <Title>Underdog.LicenseClient</Title>
     <Authors>Underdog</Authors>
-    <VersionPrefix>2.0.0</VersionPrefix>
-    <Description>跨平台离线授权客户端（Windows / Linux）：硬件机器码采集、授权文件 RSA 验签与时间防回拨校验。</Description>
+    <Description>跨平台离线授权客户端（Windows / Linux，v3）：硬件机器码采集（含宿主机路径前缀）、UGL3 全载荷 RSA 验签与防篡改高水位时间回拨校验。</Description>
     <Copyright></Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/HFMS-LHB/Underdog.LicenseTools</RepositoryUrl>
@@ -20,8 +20,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="NETCore.Encrypt" Version="2.1.1" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="System.Management" Version="10.0.11" Condition="'$(TargetFramework)' == 'net8.0'" />
     <PackageReference Include="System.Management" Version="11.0.0" Condition="'$(TargetFramework)' != 'net8.0'" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.1" Condition="'$(TargetFramework)' == 'net8.0'" />

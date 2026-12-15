@@ -3,13 +3,15 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Underdog.LicenseClient;
 using Underdog.LicenseGenerator.Maui.Models;
 using Underdog.LicenseGenerator.Maui.Services;
-using Underdog.LicenseClient;
+using Underdog.LicenseSigning;
 
 using Signer = Underdog.LicenseSigning.LicenseSigner;
 
@@ -31,22 +33,31 @@ public partial class LicenseViewModel : ViewModelBase
         _keyStore = keyStore;
         Workspace = workspace;
         Workspace.PropertyChanged += OnWorkspacePropertyChanged;
-        MachineCodeSummary = "尚未加载机器码。";
-        LastVerifyText = "未记录";
+        MachineCodeSummary = "尚未加载机器码（支持单条或多行批量粘贴 UGM3 机器码）。";
     }
 
     public LicenseWorkspace Workspace { get; }
 
     public ObservableCollection<KeyRecord> KeyRecords { get; } = new();
 
+    public string[] ScopeOptions { get; } =
+    [
+        LicenseScopes.Standalone,
+        LicenseScopes.Server,
+        LicenseScopes.Device,
+    ];
+
+    public string[] LicenseTypeOptions { get; } =
+    [
+        LicenseTypes.Trial,
+        LicenseTypes.Official,
+    ];
+
     [ObservableProperty]
     public partial KeyRecord? SelectedKeyRecord { get; set; }
 
     [ObservableProperty]
     public partial string MachineCodeSummary { get; set; }
-
-    [ObservableProperty]
-    public partial string LastVerifyText { get; set; }
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -58,16 +69,26 @@ public partial class LicenseViewModel : ViewModelBase
 
     private void UpdateMachineCodeSummary(string serialNo)
     {
-        if (string.IsNullOrWhiteSpace(serialNo))
+        var lines = SplitNonEmptyLines(serialNo);
+        if (lines.Count == 0)
         {
-            MachineCodeSummary = "尚未加载机器码。";
+            MachineCodeSummary = "尚未加载机器码（支持单条或多行批量粘贴 UGM3 机器码）。";
             return;
         }
 
-        var detail = LicenseCore.GetSerialNoDetail(serialNo.Trim());
-        MachineCodeSummary = detail == null
-            ? "机器码格式无法识别。"
-            : $"参与硬件 {detail.Components.Count} 项：{detail.ComponentSummary}";
+        if (lines.Count == 1)
+        {
+            var detail = LicenseCore.GetSerialNoDetail(lines[0]);
+            MachineCodeSummary = detail == null
+                ? "机器码格式无法识别（需要 v3 的 UGM3. 格式）。"
+                : $"参与硬件 {detail.Components.Count} 项（{detail.MatchRequirementText}）：{detail.ComponentSummary}";
+            return;
+        }
+
+        var validCount = lines.Count(line => LicenseCore.GetSerialNoDetail(line) != null);
+        MachineCodeSummary = validCount == lines.Count
+            ? $"批量模式：已识别 {validCount} 台有效 UGM3 机器码，将一次性批量签发。"
+            : $"批量模式：共 {lines.Count} 行，其中 {validCount} 行有效、{lines.Count - validCount} 行格式无效。";
     }
 
     public async Task InitializeAsync()
@@ -127,6 +148,42 @@ public partial class LicenseViewModel : ViewModelBase
         catch (Exception ex)
         {
             SetStatus("加载密钥记录失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    [RelayCommand]
+    private void ApplyTemplate(string? template)
+    {
+        switch (template)
+        {
+            case "standalone":
+                Workspace.Product = string.Empty;
+                Workspace.Scope = LicenseScopes.Standalone;
+                Workspace.LicenseType = LicenseTypes.Official;
+                Workspace.WarnDays = 15;
+                Workspace.ClaimsText = string.Empty;
+                SetStatus("已切换为「单机通用」模板。", StatusKind.Info);
+                break;
+
+            case "yk-server":
+                Workspace.Product = "ykPassportSys";
+                Workspace.Scope = LicenseScopes.Server;
+                Workspace.LicenseType = LicenseTypes.Trial;
+                Workspace.IsPermanent = false;
+                Workspace.WarnDays = 15;
+                Workspace.ClaimsText = "maxDevices=0";
+                SetStatus("已切换为「证照柜-服务端」模板（maxDevices=0 表示不限设备数）。", StatusKind.Info);
+                break;
+
+            case "yk-device":
+                Workspace.Product = "ykPassportSys";
+                Workspace.Scope = LicenseScopes.Device;
+                Workspace.LicenseType = LicenseTypes.Trial;
+                Workspace.IsPermanent = false;
+                Workspace.WarnDays = 15;
+                Workspace.ClaimsText = "deviceModel=";
+                SetStatus("已切换为「证照柜-设备」模板。", StatusKind.Info);
+                break;
         }
     }
 
@@ -236,7 +293,7 @@ public partial class LicenseViewModel : ViewModelBase
         SetStatus("公钥已加载。", StatusKind.Success);
     }
 
-    /// <summary>快捷设置授权期限：起始取今天（或用户已选的未来起始），终止 = 起始 + N 个月。</summary>
+    /// <summary>快捷设置授权期限：起始取今天（或已选未来起始），终止 = 起始 + N 个月。</summary>
     [RelayCommand]
     private void SetDuration(string? monthsText)
     {
@@ -248,14 +305,25 @@ public partial class LicenseViewModel : ViewModelBase
 
         var today = DateTime.Today;
         var start = Workspace.StartDate.Date >= today ? Workspace.StartDate.Date : today;
+        Workspace.IsPermanent = false;
         Workspace.StartDate = start;
         Workspace.EndDate = start.AddMonths(months);
         SetStatus($"授权时间已设为 {start:yyyy-MM-dd} 至 {Workspace.EndDate:yyyy-MM-dd}。", StatusKind.Info);
     }
 
     [RelayCommand]
-    private async Task GenerateLicenseAsync()    {
-        if (string.IsNullOrWhiteSpace(Workspace.SerialNo))
+    private void SetPermanent()
+    {
+        Workspace.IsPermanent = true;
+        Workspace.LicenseType = LicenseTypes.Official;
+        SetStatus("已设为永久正式授权。", StatusKind.Info);
+    }
+
+    [RelayCommand]
+    private async Task GenerateLicenseAsync()
+    {
+        var machineCodes = SplitNonEmptyLines(Workspace.SerialNo);
+        if (machineCodes.Count == 0)
         {
             SetStatus("请先加载目标机器码。", StatusKind.Warning);
             return;
@@ -267,7 +335,7 @@ public partial class LicenseViewModel : ViewModelBase
             return;
         }
 
-        if (Workspace.EndDate <= Workspace.StartDate)
+        if (!Workspace.IsPermanent && Workspace.EndDate <= Workspace.StartDate)
         {
             SetStatus("授权终止时间必须大于起始时间。", StatusKind.Warning);
             return;
@@ -276,23 +344,44 @@ public partial class LicenseViewModel : ViewModelBase
         try
         {
             IsBusy = true;
-            var start = new DateTimeOffset(Workspace.StartDate).ToUnixTimeSeconds();
-            var end = new DateTimeOffset(Workspace.EndDate).ToUnixTimeSeconds();
+            var claims = ParseClaims(Workspace.ClaimsText);
+            var startUtc = new DateTimeOffset(Workspace.StartDate.Date, TimeZoneInfo.Local.GetUtcOffset(Workspace.StartDate.Date)).ToUniversalTime();
+            DateTimeOffset? endUtc = Workspace.IsPermanent
+                ? null
+                : new DateTimeOffset(Workspace.EndDate.Date.AddDays(1).AddSeconds(-1), TimeZoneInfo.Local.GetUtcOffset(Workspace.EndDate.Date)).ToUniversalTime();
 
-            var license = await Task.Run(
-                () => Signer.GenLicense(Workspace.SerialNo.Trim(), Workspace.PrivateKey, start, end));
-
-            if (string.IsNullOrEmpty(license))
+            var issuedTokens = await Task.Run(() =>
             {
-                SetStatus("生成授权文件失败，请检查私钥和机器码。", StatusKind.Error);
-                return;
-            }
+                var list = new List<string>(machineCodes.Count);
+                foreach (var code in machineCodes)
+                {
+                    var request = new LicenseIssueRequest
+                    {
+                        MachineCode = code,
+                        Product = Workspace.Product,
+                        Scope = Workspace.Scope,
+                        Type = Workspace.LicenseType,
+                        IsPermanent = Workspace.IsPermanent,
+                        StartTime = startUtc,
+                        EndTime = endUtc,
+                        WarnDays = Math.Max(0, Workspace.WarnDays),
+                        Customer = Workspace.Customer,
+                        Claims = claims,
+                    };
+                    list.Add(Signer.IssueLicense(request, Workspace.PrivateKey));
+                }
 
-            Workspace.LicenseCode = license;
-            Workspace.LastVerifyDate = Workspace.StartDate;
-            LastVerifyText = Workspace.StartDate.ToString("yyyy-MM-dd");
-            await _files.SaveAppDataTextAsync(LicenseFileName, license);
-            SetStatus("授权文件已生成，可点击“分享授权文件”。", StatusKind.Success);
+                return list;
+            });
+
+            var output = string.Join(Environment.NewLine, issuedTokens);
+            Workspace.LicenseCode = output;
+            await _files.SaveAppDataTextAsync(LicenseFileName, output);
+            SetStatus(
+                issuedTokens.Count == 1
+                    ? "v3 授权文件已生成，可点击“分享/保存”或“复制授权码”。"
+                    : $"已批量生成 {issuedTokens.Count} 份 v3 授权码（每行一份），可直接复制或在服务端后台一键批量导入。",
+                StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -335,23 +424,44 @@ public partial class LicenseViewModel : ViewModelBase
 
         try
         {
-            var license = text.Trim();
-            var details = Signer.GetLicenseDetail(license);
-            if (details == null || details.Length < 4)
+            var lines = SplitNonEmptyLines(text);
+            if (lines.Count == 0)
             {
-                SetStatus("授权文件无效。", StatusKind.Error);
+                SetStatus("授权文件为空。", StatusKind.Error);
                 return;
             }
 
-            Workspace.LicenseCode = license;
-            Workspace.SerialNo = details[0];
-            Workspace.StartDate = FromUnix(details[1]).Date;
-            Workspace.EndDate = FromUnix(details[2]).Date;
+            var payload = Signer.ParseLicense(lines[0]);
+            if (payload == null)
+            {
+                SetStatus("授权文件无效（需要 v3 的 UGL3. 格式）。", StatusKind.Error);
+                return;
+            }
 
-            var last = FromUnix(details[3]);
-            Workspace.LastVerifyDate = last;
-            LastVerifyText = last.ToString("yyyy-MM-dd");
-            SetStatus("授权文件已加载。", StatusKind.Success);
+            Workspace.LicenseCode = text.Trim();
+            Workspace.Product = payload.Product;
+            Workspace.Scope = payload.Scope;
+            Workspace.LicenseType = payload.Type;
+            Workspace.IsPermanent = payload.IsPermanent;
+            Workspace.StartDate = payload.StartTimeUtc.ToLocalTime().Date;
+            if (payload.EndTimeUtc.HasValue)
+            {
+                Workspace.EndDate = payload.EndTimeUtc.Value.ToLocalTime().Date;
+            }
+
+            Workspace.WarnDays = payload.WarnDays;
+            Workspace.Customer = payload.Customer ?? string.Empty;
+            Workspace.ClaimsText = FormatClaims(payload.Claims);
+
+            var check = LicenseCore.VerifySignatureAndMetadata(lines[0], Workspace.PublicKey);
+            if (check.SerialNoDetail != null)
+            {
+                Workspace.SerialNo = check.SerialNoDetail.SerialNo;
+            }
+
+            SetStatus(
+                lines.Count == 1 ? "授权文件已加载。" : $"已加载包含 {lines.Count} 份授权的文件（表单已回填首条配置）。",
+                StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -362,7 +472,8 @@ public partial class LicenseViewModel : ViewModelBase
     [RelayCommand]
     private async Task TestLicenseAsync()
     {
-        if (string.IsNullOrWhiteSpace(Workspace.LicenseCode))
+        var lines = SplitNonEmptyLines(Workspace.LicenseCode);
+        if (lines.Count == 0)
         {
             SetStatus("请先加载或生成授权文件。", StatusKind.Warning);
             return;
@@ -374,12 +485,30 @@ public partial class LicenseViewModel : ViewModelBase
             return;
         }
 
-        var result = LicenseCore.VerifySignatureAndTime(Workspace.LicenseCode.Trim(), Workspace.PublicKey);
-        SetStatus(
-            result.IsValid ? "签名和时间校验通过。" : "校验失败：" + result.Error,
-            result.IsValid ? StatusKind.Success : StatusKind.Error);
+        var builder = new StringBuilder();
+        var allValid = true;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var result = LicenseCore.VerifySignatureAndMetadata(lines[i], Workspace.PublicKey);
+            if (!result.IsValid)
+            {
+                allValid = false;
+            }
 
-        await _files.ShowAlertAsync("授权文件检查", result.ToDisplayString());
+            if (lines.Count > 1)
+            {
+                builder.AppendLine($"=== 第 {i + 1} 份 ===");
+            }
+
+            builder.AppendLine(result.ToDisplayString());
+            builder.AppendLine();
+        }
+
+        SetStatus(
+            allValid ? $"签名和元数据校验通过（共 {lines.Count} 份）。" : "部分或全部授权校验失败，请查看详情。",
+            allValid ? StatusKind.Success : StatusKind.Error);
+
+        await _files.ShowAlertAsync("授权文件检查", builder.ToString().TrimEnd());
     }
 
     [RelayCommand]
@@ -408,7 +537,48 @@ public partial class LicenseViewModel : ViewModelBase
         SetStatus("机器码已复制。", StatusKind.Success);
     }
 
-    private static DateTime FromUnix(string value)
-        => DateTimeOffset.FromUnixTimeSeconds(
-            long.Parse(value, CultureInfo.InvariantCulture)).LocalDateTime;
+    private static List<string> SplitNonEmptyLines(string? text)
+        => string.IsNullOrWhiteSpace(text)
+            ? new List<string>()
+            : text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l.Trim())
+                .Where(l => l.Length > 0)
+                .ToList();
+
+    private static Dictionary<string, string> ParseClaims(string? text)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return map;
+        }
+
+        foreach (var line in SplitNonEmptyLines(text))
+        {
+            var idx = line.IndexOf('=');
+            if (idx <= 0)
+            {
+                continue;
+            }
+
+            var key = line[..idx].Trim();
+            var value = line[(idx + 1)..].Trim();
+            if (key.Length > 0 && value.Length > 0)
+            {
+                map[key] = value;
+            }
+        }
+
+        return map;
+    }
+
+    private static string FormatClaims(Dictionary<string, string>? claims)
+    {
+        if (claims == null || claims.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        return string.Join(Environment.NewLine, claims.Select(kv => $"{kv.Key}={kv.Value}"));
+    }
 }

@@ -20,7 +20,26 @@ namespace Underdog.LicenseClient
 
         private readonly string _root;
 
-        public static LinuxHardwareProvider Instance { get; } = new("/");
+        public static LinuxHardwareProvider Instance { get; } = new(ResolveRootPath(null));
+
+        internal static string ResolveRootPath(string? hostRootPath)
+        {
+            if (!string.IsNullOrWhiteSpace(hostRootPath))
+            {
+                return hostRootPath.Trim();
+            }
+
+            var fromEnv = Environment.GetEnvironmentVariable(HardwareOptions.HostRootEnvVar);
+            return string.IsNullOrWhiteSpace(fromEnv) ? "/" : fromEnv.Trim();
+        }
+
+        internal static LinuxHardwareProvider CreateForRoot(string? hostRootPath)
+        {
+            var resolved = ResolveRootPath(hostRootPath);
+            return string.Equals(resolved, "/", StringComparison.Ordinal)
+                ? Instance
+                : new LinuxHardwareProvider(resolved);
+        }
 
         internal LinuxHardwareProvider(string root)
         {
@@ -215,12 +234,20 @@ namespace Underdog.LicenseClient
         {
             const HardwareComponent component = HardwareComponent.Disk;
             var device = FindRootDevice();
-            if (device == null)
+            var candidates = new List<string>();
+            if (device != null && !IsContainerOverlayDevice(device))
             {
-                return HardwareComponentValue.Unavailable(component, "无法确定根文件系统设备。");
+                candidates.AddRange(ResolveBlockDeviceNames(device));
             }
 
-            foreach (var name in ResolveBlockDeviceNames(device))
+            // 容器只读挂载宿主机 /sys/block 时（如 UNDERDOG_HOST_ROOT=/host），根挂载点往往是 overlay，
+            // 此时自动回退扫描宿主机物理块设备（按名称排序保持稳定）。
+            if (candidates.Count == 0)
+            {
+                candidates.AddRange(EnumeratePhysicalBlockDevices());
+            }
+
+            foreach (var name in candidates)
             {
                 foreach (var relative in new[]
                 {
@@ -240,6 +267,40 @@ namespace Underdog.LicenseClient
             }
 
             return HardwareComponentValue.Unavailable(component, "未读取到根磁盘序列号。");
+        }
+
+        private static bool IsContainerOverlayDevice(string device)
+            => device.Equals("overlay", StringComparison.OrdinalIgnoreCase)
+                || device.Equals("overlayfs", StringComparison.OrdinalIgnoreCase)
+                || device.Equals("tmpfs", StringComparison.OrdinalIgnoreCase)
+                || device.Equals("none", StringComparison.OrdinalIgnoreCase);
+
+        private IReadOnlyList<string> EnumeratePhysicalBlockDevices()
+        {
+            var blockRoot = PathOf("sys/block");
+            if (!Directory.Exists(blockRoot))
+            {
+                return Array.Empty<string>();
+            }
+
+            return Directory.GetDirectories(blockRoot)
+                .Select(Path.GetFileName)
+                .Where(name => !string.IsNullOrEmpty(name) && !IsVirtualBlockDevice(name!))
+                .Select(name => name!)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        private static bool IsVirtualBlockDevice(string name)
+        {
+            var lower = name.ToLowerInvariant();
+            return lower.StartsWith("loop", StringComparison.Ordinal)
+                || lower.StartsWith("ram", StringComparison.Ordinal)
+                || lower.StartsWith("dm-", StringComparison.Ordinal)
+                || lower.StartsWith("sr", StringComparison.Ordinal)
+                || lower.StartsWith("zram", StringComparison.Ordinal)
+                || lower.StartsWith("nbd", StringComparison.Ordinal)
+                || lower.StartsWith("fd", StringComparison.Ordinal);
         }
 
         private HardwareComponentValue ReadMac()

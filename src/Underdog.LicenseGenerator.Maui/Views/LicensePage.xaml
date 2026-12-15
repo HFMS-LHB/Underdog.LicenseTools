@@ -5,34 +5,60 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
     x:DataType="vm:LicenseViewModel"
-    Title="授权文件"
+    Title="授权文件 (v3)"
     BackgroundColor="{AppThemeBinding Light=#F3F4F6,
                                       Dark=#111827}">
 
     <ScrollView>
         <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
 
-            <Label Style="{StaticResource Hint}" Text="加载客户机器码，使用私钥和授权时间生成授权文件。" />
+            <Label Style="{StaticResource Hint}" Text="签发 v3 全载荷 RSA 签名授权（支持单机软件及 C/S 服务端/设备，支持多行批量签发）。" />
 
             <Label
                 FontSize="13"
                 Text="{Binding StatusMessage}"
                 TextColor="{Binding StatusColor}" />
 
+            <!--  快捷模板  -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource SectionTitle}" Text="场景模板" />
+                    <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding ApplyTemplateCommand}"
+                            CommandParameter="standalone"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="单机通用" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding ApplyTemplateCommand}"
+                            CommandParameter="yk-server"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="证照柜-服务端" />
+                        <Button
+                            Margin="0,4,8,4"
+                            Command="{Binding ApplyTemplateCommand}"
+                            CommandParameter="yk-device"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="证照柜-设备" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
             <!--  RSA 密钥  -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
                     <Label Style="{StaticResource SectionTitle}" Text="RSA 密钥" />
-                    <Label Style="{StaticResource Hint}" Text="私钥当前以明文保存在本机应用数据目录，属于临时方案；后续应改为加密私钥 + Keystore。" />
                     <Editor
-                        HeightRequest="96"
+                        HeightRequest="88"
                         IsSpellCheckEnabled="False"
                         IsTextPredictionEnabled="False"
                         Placeholder="-----BEGIN PRIVATE KEY-----"
                         Style="{StaticResource CodeEditor}"
                         Text="{Binding Workspace.PrivateKey, Mode=TwoWay}" />
                     <Editor
-                        HeightRequest="72"
+                        HeightRequest="64"
                         IsSpellCheckEnabled="False"
                         IsTextPredictionEnabled="False"
                         Placeholder="-----BEGIN PUBLIC KEY-----（测试授权时使用）"
@@ -45,69 +71,71 @@
                         ItemsSource="{Binding KeyRecords}"
                         SelectedItem="{Binding SelectedKeyRecord, Mode=TwoWay}" />
 
-                    <FlexLayout
-                        Direction="Row"
-                        JustifyContent="End"
-                        Wrap="Wrap">
-                        <Button
-                            Command="{Binding ApplyPrivateKeyCommand}"
-                            Style="{StaticResource CompactButton}"
-                            Text="选择私钥" />
-                        <Button
-                            Command="{Binding ApplyPublicKeyCommand}"
-                            Style="{StaticResource CompactButton}"
-                            Text="选择公钥" />
-                        <Button
-                            Command="{Binding ApplyBothKeysCommand}"
-                            Style="{StaticResource CompactButton}"
-                            Text="选择密钥" />
-                        <Button
-                            Command="{Binding OpenPrivateKeyCommand}"
-                            Style="{StaticResource CompactButton}"
-                            Text="打开私钥" />
-                        <Button
-                            Command="{Binding OpenPublicKeyCommand}"
-                            Style="{StaticResource CompactButton}"
-                            Text="打开公钥" />
+                    <FlexLayout Direction="Row" JustifyContent="End" Wrap="Wrap">
+                        <Button Command="{Binding ApplyPrivateKeyCommand}" Style="{StaticResource CompactButton}" Text="选择私钥" />
+                        <Button Command="{Binding ApplyPublicKeyCommand}" Style="{StaticResource CompactButton}" Text="选择公钥" />
+                        <Button Command="{Binding ApplyBothKeysCommand}" Style="{StaticResource CompactButton}" Text="选择密钥" />
+                        <Button Command="{Binding OpenPrivateKeyCommand}" Style="{StaticResource CompactButton}" Text="打开私钥" />
+                        <Button Command="{Binding OpenPublicKeyCommand}" Style="{StaticResource CompactButton}" Text="打开公钥" />
                     </FlexLayout>
-                    <Label Style="{StaticResource Hint}" Text="在“密钥管理”页新增/编辑密钥记录。" />
                 </VerticalStackLayout>
             </Border>
 
             <!--  目标机器码  -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Style="{StaticResource SectionTitle}" Text="目标机器码" />
+                    <Label Style="{StaticResource SectionTitle}" Text="目标机器码（UGM3）" />
                     <Label Style="{StaticResource Hint}" Text="{Binding MachineCodeSummary}" />
                     <Editor
                         HeightRequest="96"
                         IsSpellCheckEnabled="False"
                         IsTextPredictionEnabled="False"
-                        Placeholder="粘贴客户机器码，或点击下方“打开机器码文件”..."
+                        Placeholder="粘贴单条或多行（批量）UGM3. 机器码..."
                         Style="{StaticResource CodeEditor}"
                         Text="{Binding Workspace.SerialNo, Mode=TwoWay}" />
-                    <FlexLayout
-                        Direction="Row"
-                        JustifyContent="End"
-                        Wrap="Wrap">
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding OpenMachineCodeCommand}"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="打开机器码文件" />
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding CopySerialNoCommand}"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="复制机器码" />
+                    <FlexLayout Direction="Row" JustifyContent="End" Wrap="Wrap">
+                        <Button Margin="0,4,8,4" Command="{Binding OpenMachineCodeCommand}" Style="{StaticResource SecondaryButton}" Text="打开机器码文件" />
+                        <Button Margin="0,4,8,4" Command="{Binding CopySerialNoCommand}" Style="{StaticResource SecondaryButton}" Text="复制机器码" />
                     </FlexLayout>
                 </VerticalStackLayout>
             </Border>
 
-            <!--  授权时间  -->
+            <!--  授权属性与时间  -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Style="{StaticResource SectionTitle}" Text="授权时间" />
+                    <Label Style="{StaticResource SectionTitle}" Text="授权属性与有效期" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Style="{StaticResource Hint}" Text="产品标识（可选，如 ykPassportSys）" />
+                            <Entry Placeholder="留空表示不限产品" Text="{Binding Workspace.Product, Mode=TwoWay}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Style="{StaticResource Hint}" Text="客户名称（可选）" />
+                            <Entry Placeholder="如：XX单位" Text="{Binding Workspace.Customer, Mode=TwoWay}" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Style="{StaticResource Hint}" Text="授权范围" />
+                            <Picker ItemsSource="{Binding ScopeOptions}" SelectedItem="{Binding Workspace.Scope, Mode=TwoWay}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Style="{StaticResource Hint}" Text="授权类型" />
+                            <Picker ItemsSource="{Binding LicenseTypeOptions}" SelectedItem="{Binding Workspace.LicenseType, Mode=TwoWay}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Spacing="4">
+                            <Label Style="{StaticResource Hint}" Text="提前预警(天)" />
+                            <Entry Keyboard="Numeric" Text="{Binding Workspace.WarnDays, Mode=TwoWay}" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Switch IsToggled="{Binding Workspace.IsPermanent, Mode=TwoWay}" />
+                        <Label Text="永久正式授权（忽略终止时间）" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="4">
                             <Label Style="{StaticResource Hint}" Text="起始时间" />
@@ -115,47 +143,37 @@
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1" Spacing="4">
                             <Label Style="{StaticResource Hint}" Text="终止时间" />
-                            <DatePicker Date="{Binding Workspace.EndDate, Mode=TwoWay}" Format="yyyy-MM-dd" />
+                            <DatePicker
+                                Date="{Binding Workspace.EndDate, Mode=TwoWay}"
+                                Format="yyyy-MM-dd"
+                                IsEnabled="{Binding Workspace.IsEndDateEnabled}" />
                         </VerticalStackLayout>
                     </Grid>
-                    <Label Style="{StaticResource Hint}" Text="快捷期限（起始取今天或已选的未来起始）" />
-                    <FlexLayout
-                        Direction="Row"
-                        JustifyContent="Start"
-                        Wrap="Wrap">
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding SetDurationCommand}"
-                            CommandParameter="1"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="一个月" />
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding SetDurationCommand}"
-                            CommandParameter="3"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="三个月" />
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding SetDurationCommand}"
-                            CommandParameter="6"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="半年" />
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding SetDurationCommand}"
-                            CommandParameter="12"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="一年" />
+
+                    <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                        <Button Margin="0,4,8,4" Command="{Binding SetDurationCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Text="1个月" />
+                        <Button Margin="0,4,8,4" Command="{Binding SetDurationCommand}" CommandParameter="2" Style="{StaticResource SecondaryButton}" Text="2个月" />
+                        <Button Margin="0,4,8,4" Command="{Binding SetDurationCommand}" CommandParameter="3" Style="{StaticResource SecondaryButton}" Text="3个月" />
+                        <Button Margin="0,4,8,4" Command="{Binding SetDurationCommand}" CommandParameter="6" Style="{StaticResource SecondaryButton}" Text="半年" />
+                        <Button Margin="0,4,8,4" Command="{Binding SetDurationCommand}" CommandParameter="12" Style="{StaticResource SecondaryButton}" Text="1年" />
+                        <Button Margin="0,4,8,4" Command="{Binding SetPermanentCommand}" Style="{StaticResource SecondaryButton}" Text="永久" />
                     </FlexLayout>
-                    <Label Style="{StaticResource Hint}" Text="{Binding LastVerifyText, StringFormat='上次验证: {0}'}" />
+
+                    <Label Style="{StaticResource Hint}" Text="扩展 Claims（每行一项 key=value，如 maxDevices=5 / deviceModel=STD-200）" />
+                    <Editor
+                        HeightRequest="64"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False"
+                        Placeholder="maxDevices=0"
+                        Style="{StaticResource CodeEditor}"
+                        Text="{Binding Workspace.ClaimsText, Mode=TwoWay}" />
                 </VerticalStackLayout>
             </Border>
 
             <!--  授权码  -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Style="{StaticResource SectionTitle}" Text="授权码" />
+                    <Label Style="{StaticResource SectionTitle}" Text="授权码（UGL3）" />
                     <Editor
                         HeightRequest="110"
                         IsSpellCheckEnabled="False"
@@ -164,34 +182,12 @@
                         Style="{StaticResource CodeEditor}"
                         Text="{Binding Workspace.LicenseCode, Mode=TwoWay}" />
                     <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
-                    <FlexLayout
-                        Direction="Row"
-                        JustifyContent="End"
-                        Wrap="Wrap">
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding GenerateLicenseCommand}"
-                            Text="生成授权文件" />
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding ShareLicenseCommand}"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="分享/保存" />
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding OpenLicenseCommand}"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="打开授权文件" />
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding TestLicenseCommand}"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="测试授权" />
-                        <Button
-                            Margin="0,4,8,4"
-                            Command="{Binding CopyLicenseCommand}"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="复制授权码" />
+                    <FlexLayout Direction="Row" JustifyContent="End" Wrap="Wrap">
+                        <Button Margin="0,4,8,4" Command="{Binding GenerateLicenseCommand}" Text="生成授权" />
+                        <Button Margin="0,4,8,4" Command="{Binding ShareLicenseCommand}" Style="{StaticResource SecondaryButton}" Text="分享/保存" />
+                        <Button Margin="0,4,8,4" Command="{Binding OpenLicenseCommand}" Style="{StaticResource SecondaryButton}" Text="打开授权" />
+                        <Button Margin="0,4,8,4" Command="{Binding TestLicenseCommand}" Style="{StaticResource SecondaryButton}" Text="测试授权" />
+                        <Button Margin="0,4,8,4" Command="{Binding CopyLicenseCommand}" Style="{StaticResource SecondaryButton}" Text="复制授权码" />
                     </FlexLayout>
                 </VerticalStackLayout>
             </Border>

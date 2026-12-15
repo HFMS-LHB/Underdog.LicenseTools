@@ -152,6 +152,21 @@ public sealed class LinuxHardwareProviderTests : IDisposable
                 collector));
     }
 
+    [Fact]
+    public void DockerOverlayRootFallsBackToHostPhysicalBlockDevice()
+    {
+        Write("etc/machine-id", "abcdef0123456789abcdef0123456789\n");
+        Write("proc/self/mounts", "overlay / overlay rw,relatime 0 0\n");
+        Write("sys/block/loop0/serial", "LOOPSERIAL\n");
+        Write("sys/block/nvme0n1/serial", "HOSTNVME999\n");
+
+        var provider = new LinuxHardwareProvider(_root);
+        var disk = provider.Read(HardwareComponent.Disk);
+
+        Assert.True(disk.IsAvailable, disk.Error);
+        Assert.Equal("HOSTNVME999", disk.Value);
+    }
+
     private void Write(string relativePath, string content)
     {
         var path = Path.Combine(_root, relativePath);

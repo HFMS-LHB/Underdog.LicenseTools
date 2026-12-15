@@ -16,8 +16,8 @@
     <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">@string/app_name</ApplicationTitle>
     <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">码上授权</ApplicationTitle>
     <ApplicationId>com.underdog.licensetools</ApplicationId>
-    <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>3.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
     <!-- 本地开发默认非打包运行；CI 发布时通过 -p:WindowsPackageType=MSIX 切换为 MSIX 打包 -->
     <WindowsPackageType Condition="'$(WindowsPackageType)' == ''">None</WindowsPackageType>
     <EnableMsixTooling Condition="'$(WindowsPackageType)' == 'MSIX'">true</EnableMsixTooling>

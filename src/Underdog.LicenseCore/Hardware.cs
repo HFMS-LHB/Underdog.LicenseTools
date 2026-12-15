@@ -254,14 +254,40 @@ namespace Underdog.LicenseClient
     /// </summary>
     public sealed class HardwareOptions
     {
-        /// <summary>默认选项：使用 <see cref="HardwareComponent.Default"/>，要求全部硬件一致。</summary>
-        public static HardwareOptions Default => new();
+        /// <summary>环境变量名：在 Linux 容器（如 Docker）中通过只读挂载宿主机路径采集真实硬件码时设置，例如 /host。</summary>
+        public const string HostRootEnvVar = "UNDERDOG_HOST_ROOT";
 
-        /// <summary>Linux 默认选项：machine-id、CPU 标识、系统盘序列号，要求全部一致。</summary>
+        /// <summary>Windows 默认选项：稳定硬件 5 项，自动 N-1 容错（采集 ≥3 项时允许 1 项变更，防换单件误锁）。</summary>
+        public static HardwareOptions Default => new()
+        {
+            Components = HardwareComponent.Default,
+            RequiredMatchCount = -1,
+        };
+
+        /// <summary>Windows 严格选项：稳定硬件 5 项，要求全部一致。</summary>
+        public static HardwareOptions StrictDefault => new()
+        {
+            Components = HardwareComponent.Default,
+            RequiredMatchCount = 0,
+        };
+
+        /// <summary>Linux 默认选项（非 root 友好）：machine-id、CPU、系统盘序列号、物理网卡 MAC，自动 N-1 容错。</summary>
         public static HardwareOptions LinuxDefault => new()
         {
-            Components = HardwareComponent.MachineGuid | HardwareComponent.Cpu | HardwareComponent.Disk,
+            Components = HardwareComponent.MachineGuid | HardwareComponent.Cpu | HardwareComponent.Disk | HardwareComponent.Mac,
+            RequiredMatchCount = -1,
         };
+
+        /// <summary>Linux 严格选项：machine-id、CPU、系统盘序列号、物理网卡 MAC，要求全部一致。</summary>
+        public static HardwareOptions StrictLinuxDefault => new()
+        {
+            Components = HardwareComponent.MachineGuid | HardwareComponent.Cpu | HardwareComponent.Disk | HardwareComponent.Mac,
+            RequiredMatchCount = 0,
+        };
+
+        /// <summary>按当前操作系统返回推荐默认选项。</summary>
+        public static HardwareOptions PlatformDefault
+            => OperatingSystem.IsLinux() ? LinuxDefault : Default;
 
         /// <summary>
         /// 参与机器码的硬件项。未采集到值的项会自动从机器码中省略，
@@ -270,10 +296,39 @@ namespace Underdog.LicenseClient
         public HardwareComponent Components { get; set; } = HardwareComponent.Default;
 
         /// <summary>
-        /// 授权校验时要求匹配的硬件项数量。0（默认）表示“全部一致”；
-        /// 大于 0 表示至少匹配这么多项即通过（会降低绑定强度）。
+        /// 授权校验时要求匹配的硬件项数量：
+        /// <list type="bullet">
+        /// <item><description><c>0</c>：要求全部一致。</description></item>
+        /// <item><description><c>&lt; 0</c>（如 <c>-1</c>）：自动容错（采集项 ≥ 3 时取 N-1，≤ 2 时要求全部一致）。</description></item>
+        /// <item><description><c>&gt; 0</c>：显式指定最少匹配项数。</description></item>
+        /// </list>
         /// </summary>
-        public int RequiredMatchCount { get; set; }
+        public int RequiredMatchCount { get; set; } = -1;
+
+        /// <summary>
+        /// Linux 宿主机根目录前缀（可选）。用于 Docker 等容器环境只读挂载宿主机 /etc、/sys、/proc 路径，
+        /// 例如 <c>/host</c>。为空时自动读取环境变量 <see cref="HostRootEnvVar"/>，未设置则默认 <c>/</c>。
+        /// </summary>
+        public string? HostRootPath { get; set; }
+
+        /// <summary>根据实际采集到的硬件项数计算落地写入机器码的具体匹配要求数（0 表示全部一致）。</summary>
+        public int ResolveRequiredMatchCount(int availableCount)
+        {
+            if (availableCount <= 0)
+            {
+                return 0;
+            }
+
+            if (RequiredMatchCount < 0)
+            {
+                // 仅在采集项 ≥ 3 时启用 N-1 容错；≤ 2 项时要求全部一致，避免退化为仅匹配非唯一的 CPU 型号。
+                return availableCount >= 3 ? availableCount - 1 : 0;
+            }
+
+            return RequiredMatchCount == 0 || RequiredMatchCount >= availableCount
+                ? 0
+                : RequiredMatchCount;
+        }
     }
 
     /// <summary>

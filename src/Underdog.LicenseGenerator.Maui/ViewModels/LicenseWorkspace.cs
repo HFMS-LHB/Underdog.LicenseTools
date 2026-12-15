@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Underdog.LicenseClient;
+
 namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
 public partial class LicenseWorkspace : ObservableObject
@@ -12,6 +14,13 @@ public partial class LicenseWorkspace : ObservableObject
         LicenseCode = string.Empty;
         StartDate = DateTime.Today;
         EndDate = DateTime.Today.AddYears(1);
+        Product = string.Empty;
+        Scope = LicenseScopes.Standalone;
+        LicenseType = LicenseTypes.Official;
+        IsPermanent = false;
+        WarnDays = 15;
+        Customer = string.Empty;
+        ClaimsText = string.Empty;
     }
 
     [ObservableProperty]
@@ -33,5 +42,26 @@ public partial class LicenseWorkspace : ObservableObject
     public partial DateTime EndDate { get; set; }
 
     [ObservableProperty]
-    public partial DateTime LastVerifyDate { get; set; }
+    public partial string Product { get; set; }
+
+    [ObservableProperty]
+    public partial string Scope { get; set; }
+
+    [ObservableProperty]
+    public partial string LicenseType { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEndDateEnabled))]
+    public partial bool IsPermanent { get; set; }
+
+    public bool IsEndDateEnabled => !IsPermanent;
+
+    [ObservableProperty]
+    public partial int WarnDays { get; set; }
+
+    [ObservableProperty]
+    public partial string Customer { get; set; }
+
+    [ObservableProperty]
+    public partial string ClaimsText { get; set; }
 }

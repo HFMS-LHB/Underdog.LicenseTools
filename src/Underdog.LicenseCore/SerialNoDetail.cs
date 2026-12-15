@@ -13,14 +13,16 @@ namespace Underdog.LicenseClient
         internal SerialNoDetail(
             string serialNo,
             IReadOnlyList<HardwareComponentValue> components,
-            int requiredMatchCount)
+            int requiredMatchCount,
+            LicenseMachineInfo machineInfo)
         {
             SerialNo = serialNo;
             Components = components;
             RequiredMatchCount = requiredMatchCount;
+            MachineInfo = machineInfo;
         }
 
-        /// <summary>机器码原文。</summary>
+        /// <summary>机器码原文（UGM3. 开头）。</summary>
         public string SerialNo { get; }
 
         /// <summary>0 表示要求全部一致。</summary>
@@ -28,6 +30,9 @@ namespace Underdog.LicenseClient
 
         /// <summary>参与生成的硬件项。</summary>
         public IReadOnlyList<HardwareComponentValue> Components { get; }
+
+        /// <summary>底层结构化硬件指纹对象。</summary>
+        public LicenseMachineInfo MachineInfo { get; }
 
         /// <summary>匹配要求说明。</summary>
         public string MatchRequirementText
@@ -46,7 +51,7 @@ namespace Underdog.LicenseClient
             return builder.ToString().TrimEnd();
         }
 
-        /// <summary>参与硬件项的单行摘要，例如 <c>UUID, SYS, BB</c>。</summary>
+        /// <summary>参与硬件项的单行摘要，例如 <c>MG(系统安装标识), CPU(CPU 序列号)</c>。</summary>
         public string ComponentSummary
             => Components.Count == 0
                 ? string.Empty
@@ -67,115 +72,154 @@ namespace Underdog.LicenseClient
                 && string.Equals(expected.Value, actual.Value, StringComparison.Ordinal);
         }
 
-        /// <summary>机器码中记录的值。</summary>
+        /// <summary>授权中记录的值。</summary>
         public HardwareComponentValue Expected { get; }
 
-        /// <summary>当前机器采集到的值。</summary>
+        /// <summary>当前目标采集到的值。</summary>
         public HardwareComponentValue Actual { get; }
 
-        /// <summary>对应的硬件项。</summary>
         public HardwareComponent Component => Expected.Component;
 
-        /// <summary>机器码中的硬件编码。</summary>
         public string Code => Expected.Code;
 
-        /// <summary>硬件项显示名称。</summary>
         public string DisplayName => Expected.DisplayName;
 
-        /// <summary>机器码中记录的值。</summary>
         public string? ExpectedValue => Expected.Value;
 
-        /// <summary>当前机器采集到的值。</summary>
         public string? ActualValue => Actual.Value;
 
-        /// <summary>当前机器是否采集到该项。</summary>
         public bool ActualAvailable => Actual.IsAvailable;
 
-        /// <summary>采集失败原因。</summary>
         public string? ActualError => Actual.Error;
 
-        /// <summary>是否匹配。</summary>
         public bool Matched { get; }
     }
 
     /// <summary>
-    /// 授权校验的详细结果，用于定位“机器码不一致/授权无效”的具体原因。
+    /// 完整的授权校验结果（包含签名、产品/范围、硬件逐项比对、有效期、预警与防回拨状态）。
     /// </summary>
     public sealed class LicenseVerificationResult
     {
         internal LicenseVerificationResult(
-            bool isValid,
+            LicenseStatus status,
             string? error,
             bool signatureValid,
+            bool productValid,
+            bool scopeValid,
             bool hardwareValid,
             bool timeValid,
+            bool clockRollbackDetected,
+            int? remainingDays,
+            LicensePayload? payload,
             string? serialNo,
             IReadOnlyList<HardwareMatchResult> hardwareMatches,
-            int requiredMatchCount,
-            DateTimeOffset? startTime,
-            DateTimeOffset? endTime,
             DateTimeOffset? lastVerifyTime)
         {
-            IsValid = isValid;
+            Status = status;
             Error = error;
             SignatureValid = signatureValid;
+            ProductValid = productValid;
+            ScopeValid = scopeValid;
             HardwareValid = hardwareValid;
             TimeValid = timeValid;
+            ClockRollbackDetected = clockRollbackDetected;
+            RemainingDays = remainingDays;
+            Payload = payload;
             SerialNo = serialNo;
             HardwareMatches = hardwareMatches;
-            RequiredMatchCount = requiredMatchCount;
-            StartTime = startTime;
-            EndTime = endTime;
             LastVerifyTime = lastVerifyTime;
         }
 
-        /// <summary>授权是否有效。</summary>
-        public bool IsValid { get; }
+        /// <summary>授权状态。</summary>
+        public LicenseStatus Status { get; }
+
+        /// <summary>授权是否有效（Valid 或 ExpiringSoon 均视为有效）。</summary>
+        public bool IsValid => Status is LicenseStatus.Valid or LicenseStatus.ExpiringSoon;
+
+        /// <summary>是否处于提前预警期内。</summary>
+        public bool IsExpiringSoon => Status == LicenseStatus.ExpiringSoon;
+
+        /// <summary>是否检测到明显时钟回拨。</summary>
+        public bool ClockRollbackDetected { get; }
+
+        /// <summary>剩余天数（永久授权为 null；已过期为 0）。</summary>
+        public int? RemainingDays { get; }
 
         /// <summary>无效原因；有效时为 null。</summary>
         public string? Error { get; }
 
-        /// <summary>RSA 签名是否通过。</summary>
         public bool SignatureValid { get; }
 
-        /// <summary>硬件是否匹配。</summary>
+        public bool ProductValid { get; }
+
+        public bool ScopeValid { get; }
+
         public bool HardwareValid { get; }
 
-        /// <summary>授权时间是否有效。</summary>
         public bool TimeValid { get; }
 
-        /// <summary>机器码原文。</summary>
+        /// <summary>解析出的 v3 授权载荷。</summary>
+        public LicensePayload? Payload { get; }
+
+        /// <summary>由授权载荷重建的 UGM3 机器码原文。</summary>
         public string? SerialNo { get; }
 
         /// <summary>逐项硬件比对结果。</summary>
         public IReadOnlyList<HardwareMatchResult> HardwareMatches { get; }
 
-        /// <summary>0 表示要求全部一致。</summary>
-        public int RequiredMatchCount { get; }
+        public int RequiredMatchCount => Payload?.Machine.RequiredMatchCount ?? 0;
 
-        /// <summary>匹配成功数。</summary>
         public int MatchedCount => HardwareMatches.Count(m => m.Matched);
 
-        /// <summary>授权起始时间。</summary>
-        public DateTimeOffset? StartTime { get; }
+        public DateTimeOffset? StartTime => Payload?.StartTimeUtc;
 
-        /// <summary>授权终止时间。</summary>
-        public DateTimeOffset? EndTime { get; }
+        public DateTimeOffset? EndTime => Payload?.EndTimeUtc;
 
-        /// <summary>上次验证时间。</summary>
         public DateTimeOffset? LastVerifyTime { get; }
 
         /// <summary>格式化为可直接显示的多行文本。</summary>
         public string ToDisplayString()
         {
             var builder = new StringBuilder();
-            builder.AppendLine(IsValid ? "授权结果: 有效" : "授权结果: 无效");
+            builder.AppendLine($"授权结果: {FormatStatus(Status)}");
             if (!string.IsNullOrEmpty(Error))
             {
                 builder.AppendLine("原因: " + Error);
             }
 
             builder.AppendLine($"签名: {(SignatureValid ? "通过" : "未通过")}");
+
+            if (Payload != null)
+            {
+                if (!string.IsNullOrWhiteSpace(Payload.Product))
+                {
+                    builder.AppendLine($"产品: {Payload.Product}  范围: {Payload.Scope}  类型: {(Payload.Type == LicenseTypes.Trial ? "试用" : "正式")}");
+                }
+                else
+                {
+                    builder.AppendLine($"范围: {Payload.Scope}  类型: {(Payload.Type == LicenseTypes.Trial ? "试用" : "正式")}");
+                }
+
+                if (!string.IsNullOrWhiteSpace(Payload.Customer))
+                {
+                    builder.AppendLine($"客户: {Payload.Customer}");
+                }
+
+                if (Payload.IsPermanent)
+                {
+                    builder.AppendLine($"授权时间: {FormatTime(Payload.StartTimeUtc)} ~ 永久有效");
+                }
+                else if (Payload.EndTimeUtc.HasValue)
+                {
+                    var remainText = RemainingDays.HasValue ? $"（剩余 {RemainingDays.Value} 天）" : string.Empty;
+                    builder.AppendLine($"授权时间: {FormatTime(Payload.StartTimeUtc)} ~ {FormatTime(Payload.EndTimeUtc.Value)}{remainText}");
+                }
+
+                if (Payload.Claims.Count > 0)
+                {
+                    builder.AppendLine("扩展字段: " + string.Join(", ", Payload.Claims.Select(kv => $"{kv.Key}={kv.Value}")));
+                }
+            }
 
             if (HardwareMatches.Count > 0)
             {
@@ -198,34 +242,46 @@ namespace Underdog.LicenseClient
                 }
             }
 
-            if (StartTime.HasValue && EndTime.HasValue)
-            {
-                builder.AppendLine($"授权时间: {FormatTime(StartTime.Value)} ~ {FormatTime(EndTime.Value)}");
-            }
-
             if (LastVerifyTime.HasValue)
             {
-                builder.AppendLine($"上次验证: {FormatTime(LastVerifyTime.Value)}");
+                builder.AppendLine($"上次验证高水位: {FormatTime(LastVerifyTime.Value)}");
             }
 
             return builder.ToString().TrimEnd();
         }
 
+        private static string FormatStatus(LicenseStatus status) => status switch
+        {
+            LicenseStatus.Valid => "有效",
+            LicenseStatus.ExpiringSoon => "有效（即将到期）",
+            LicenseStatus.NotStarted => "尚未生效",
+            LicenseStatus.Expired => "已过期",
+            LicenseStatus.ClockRollback => "系统时间异常回拨",
+            LicenseStatus.HardwareMismatch => "硬件不匹配",
+            LicenseStatus.InvalidSignature => "签名无效",
+            LicenseStatus.ScopeMismatch => "授权范围不匹配",
+            LicenseStatus.ProductMismatch => "产品标识不匹配",
+            LicenseStatus.StateCorrupted => "状态文件损坏",
+            _ => "格式无效",
+        };
+
         private static string FormatTime(DateTimeOffset value)
             => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz");
 
-        internal static LicenseVerificationResult Invalid(string error)
+        internal static LicenseVerificationResult Invalid(LicenseStatus status, string error)
             => new(
-                isValid: false,
+                status,
                 error,
                 signatureValid: false,
+                productValid: false,
+                scopeValid: false,
                 hardwareValid: false,
                 timeValid: false,
+                clockRollbackDetected: status == LicenseStatus.ClockRollback,
+                remainingDays: null,
+                payload: null,
                 serialNo: null,
                 hardwareMatches: Array.Empty<HardwareMatchResult>(),
-                requiredMatchCount: 0,
-                startTime: null,
-                endTime: null,
                 lastVerifyTime: null);
     }
 }

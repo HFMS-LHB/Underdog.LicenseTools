@@ -4,12 +4,16 @@
     <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <VersionPrefix>2.0.0</VersionPrefix>
+    <VersionPrefix>3.0.0</VersionPrefix>
+    <Title>Underdog.LicenseSigning</Title>
+    <Authors>Underdog</Authors>
+    <Description>厂商侧离线授权签发库（v3）：RSA 密钥对生成与 UGL3 全载荷签名授权签发。</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/HFMS-LHB/Underdog.LicenseTools</RepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="NETCore.Encrypt" Version="2.1.1" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <ProjectReference Include="..\Underdog.LicenseCore\Underdog.LicenseCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

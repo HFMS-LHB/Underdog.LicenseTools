@@ -1,449 +1,373 @@
+# Underdog.LicenseTools
 
-项目来源 `gitee` 上的项目[license-tools](https://gitee.com/ShxLi/license-tools)
+**Underdog.LicenseTools** 是一套轻量级、跨平台、零第三方加密依赖的 **.NET 离线软件授权工具集**（v3），配套提供名为 **「码上授权」** 的跨平台签发应用（Windows / Android）。
 
-由于`license-tools` 没有在`github`上开源，所以我将其迁移到了`github`上
-
-> **项目状态**：`Underdog.LicenseGenerator`（WPF）已归档，不再开发；Windows / Android 统一使用 `Underdog.LicenseGenerator.Maui`。
-
----
-
-# 仓库结构
-
-- `src/`：所有项目源码（库、MAUI 签发工具、测试、`src/samples/` 示例）；
-- `doc/`：设计说明、AI 交接文档、`.drawio` 源文件和截图素材（`doc/assets/`）；
-- `src/Underdog.LicenseTools.slnx`：解决方案（slnx 格式，.NET 11 SDK）；
-- `artifacts/`：本地构建产物（已在 `.gitignore` 中忽略）；
-- `README.md`：本文件。
+无需部署在线授权服务器，即可同时支持**单机桌面软件**与 **C/S 架构（服务端 + 终端设备）** 的硬件绑定、试用/正式/永久授权、到期预警与离线防时钟回拨校验。
 
 ---
 
-# 离线授权机制
+## 核心特性
 
-![离线授权机制](doc/assets/离线授权机制.png)
+- **全载荷 RSA-SHA256 签名（UGL3 协议）**：将硬件指纹、生效/到期时间、永久标记、产品标识、授权范围、提前预警天数、客户信息与自定义扩展字段整体纳入 RSA 签名，彻底杜绝离线篡改有效期或字段。
+- **跨平台稳定硬件指纹与自动 `N-1` 容错**：支持 Windows（WMI / 注册表 / Win32）与 Linux（`/etc`、`/proc`、`/sys`，非 root 友好）；自动过滤占位值、多实例排序归一化，采集 ≥ 3 项时默认启用 `N-1` 容错，避免单件硬件维修误锁；支持通过 `UNDERDOG_HOST_ROOT` 在容器（如 Docker）中读取只读挂载的宿主机硬件指纹。
+- **单机与 C/S 架构通吃**：内置 `standalone`、`server`、`device` 授权范围、`trial` / `official` 授权类型、永久授权、提前预警（`warnDays`）以及通用键值字典 `claims`（如 `maxDevices`、`deviceModel`、`features`），并提供跨端硬件指纹比对 `LicenseCore.MatchHardware`。
+- **只读 `.lic` + 独立防篡改高水位状态**：校验时不修改原始授权文件；防时钟回拨状态独立落盘（Windows 使用 DPAPI 保护，Linux 使用机器指纹派生密钥的 HMAC-SHA256 签名封套），默认容忍 10 分钟正常校时抖动。
+- **零外部加密依赖 & 多目标框架**：核心库与签名库仅依赖 .NET BCL（`System.Security.Cryptography`、`System.Text.Json`），同时面向 `net8.0`、`net10.0`、`net11.0` 发布 NuGet 包。
+- **跨平台签发工具「码上授权」（.NET MAUI）**：同时支持 Windows 与 Android，内置密钥管理（生成、保存、编辑、重命名、删除）、场景快捷模板、单条/多行批量签发、即时验签、深浅主题与 WebDAV 云备份合并恢复。
 
-> 结构示意图；最新可编辑版本见 [`离线授权机制.drawio`](doc/离线授权机制.drawio)。
+---
 
-## 客户端生成机器码
+## 仓库结构
 
-1. 客户端按选定的硬件项采集硬件信息，并做规范化（去空白、统一大写、过滤 `Default string` 等占位值）。
-2. 客户端把“参与生成的硬件编码 + 对应硬件值”拼成自描述的明文载荷，再用 AES 加密。
-3. 客户端把 AES Key、IV、密文长度和密文拼接成机器码。
+| 路径 | 目标框架 | 职责说明 | 是否分发给客户 |
+| --- | --- | --- | --- |
+| `src/Underdog.LicenseCore` | `net8.0;net10.0;net11.0` | 跨平台核心库：`UGM3` 机器码编解码、`UGL3` 载荷解析与 RSA-SHA256 验签、跨端硬件比对（无平台依赖） | 是 |
+| `src/Underdog.LicenseClient` | `net8.0;net10.0;net11.0` | 客户端集成库：Windows / Linux 硬件采集、本机授权校验、`VerifyAndTrack` 防回拨高水位维护 | 是 |
+| `src/Underdog.LicenseSigning` | `net8.0;net10.0;net11.0` | 厂商侧签发库：RSA 密钥对生成、签发 `UGL3` 授权码、解析授权载荷 | **否（仅厂商侧使用）** |
+| `src/Underdog.LicenseGenerator.Maui` | `net11.0-windows10.0.19041.0`<br>`net11.0-android` | 跨平台发证工具「码上授权」：Windows 桌面端与 Android 移动端发证、密钥管理与 WebDAV 备份 | **否（仅厂商侧使用）** |
+| `src/samples/Underdog.LicenseClient.Avalonia` | `net11.0` | Avalonia 桌面/CLI 示例（Windows / Linux x64 采码与验签演示） | 示例项目 |
+| `src/Underdog.LicenseClient.Tests` | `net11.0` | xUnit 单元测试（机器码、跨端比对、签发/验签、高水位回拨、Linux 硬件与容器前缀采集） | 仅开发测试 |
+| `src/Underdog.LicenseTools.slnx` | — | 解决方案文件（.NET 11 SDK，`slnx` 格式） | — |
 
-```
-HardwarePayload = UGL2 | RequiredMatchCount | Code1,Code2,... | Base64Url(Value1),Base64Url(Value2),...
-MachineCode     = Base64( AES Key(32) + AES IV(16) + Length(int16) + AES(HardwarePayload) )
-```
+> 注：`src/Underdog.LicenseGenerator` 为历史 WPF 原型，已归档且不参与解决方案构建；Windows 端请统一使用 `Underdog.LicenseGenerator.Maui`。
 
-`MachineCode` 就是界面上的“机器序列号/机器码”，它会记录本次**实际参与生成**的硬件项，所以：
+---
 
-- 校验时不需要再传一次硬件选项；
-- 以后修改默认硬件组合，不会让已经签发的旧机器码失效；
-- 支持按客户选择不同硬件组合（例如有的客户只使用主板 UUID + CPU）。
+## v3 离线授权协议
 
-### 机器码为什么是稳定的
+### 1. 机器码格式（`UGM3`）
 
-常见的机器码不稳定因素：
-
-1. **取了易变硬件**：例如取最后一张显卡、取第一个 `IPEnabled` 网卡。显卡驱动加载顺序、坞站、VPN、Hyper-V、随机 MAC 都会让结果变化。
-2. **依赖 WMI 枚举顺序**：多显卡、多网卡、多 CPU 时没有排序，WMI 返回顺序变化就会得到不同结果。
-3. **随机 AES Key**：每次调用都生成新 Key/IV，即使硬件完全一样，机器码字符串也每次不同。
-
-当前实现的处理：
-
-- 默认只使用**重启后稳定**的硬件：主板 UUID、整机序列号、主板序列号、BIOS 序列号、CPU 序列号；
-- 所有多实例值去重后**排序合并**；
-- 过滤空值、`To be filled by O.E.M.`、`Default string`、全 0 UUID/MAC 等占位值；
-- WMI 查询失败自动重试，单项失败不影响其他项；
-- AES Key/IV 由硬件载荷确定性推导，**同一硬件 + 同一组合 = 完全相同的机器码**。
-
-> AES Key 本来就随机器码一起下发，因此确定性推导不会降低原有安全强度。
-
-## 厂商签发授权文件
-
-1. 签发工具（Windows WPF / Android MAUI）使用 RSA 私钥对机器码进行签名，利用机器码中携带的 AES Key 对授权时间进行加密。
-2. 签发工具将机器码、签名、AES 加密后的授权时间拼接成授权文件。
-
-```
-License = MachineCode + Length(Sign) + Sign(MachineCode) + AES(time)
+```text
+UGM3.<Base64Url(UTF8(JSON))>
 ```
 
-签发工具不需要重新采集硬件，签的是客户发来的机器码。界面可以解析机器码展示参与的硬件项，但签名逻辑本身不依赖硬件环境。
+JSON 载荷结构（自描述、按固定硬件编码顺序序列化，同一硬件组合结果完全确定）：
 
-## 客户端验证授权文件
-
-1. 客户端读取授权文件，使用 RSA 公钥验证签名。
-2. 签名通过后，客户端解密机器码载荷，读出机器码中记录的硬件编码和值，只重新采集这些硬件项并逐项比对。
-3. 硬件比对通过后，解密授权时间，判断当前系统时间是否在授权范围内，并更新最后一次校验时间。
-
-# 机器码硬件项
-
-| 编码 | 硬件项 | 默认 | 稳定性 | 说明 |
-| --- | --- | --- | --- | --- |
-| `UUID` | 主板 UUID | ✓ | 稳定 | SMBIOS 整机 UUID（Windows WMI / Linux DMI），推荐 |
-| `SYS` | 整机序列号 | ✓ | 稳定 | Windows WMI / Linux DMI |
-| `BB` | 主板序列号 | ✓ | 稳定 | Windows WMI / Linux DMI；占位值时改用厂商+型号 |
-| `BIOS` | BIOS 序列号 | ✓ | 稳定 | Windows WMI / Linux DMI；占位值时改用厂商+版本 |
-| `CPU` | CPU 序列号/签名 | ✓ | 稳定 | Windows ProcessorId / Linux `/proc/cpuinfo` 稳定签名 |
-| `MG` | 系统安装标识 |  | 重装系统会变 | Windows MachineGuid / Linux machine-id |
-| `VOL` | 系统盘卷标识 |  | 格式化/重装会变 | Windows 卷序列号 / Linux 根文件系统 UUID |
-| `DISK` | 系统盘硬盘序列号 |  | 换硬盘会变 | Windows 物理硬盘 / Linux 根磁盘 |
-| `MAC` | 物理网卡 MAC |  | 易变，不推荐 | 已过滤虚拟网卡，但坞站/USB 网卡仍会影响 |
-| `GPU` | 显卡设备 ID |  | 易变，不推荐 | 驱动重装、外接显卡、远程桌面都会影响 |
-| `OS` | 操作系统产品 ID |  | 重装系统会变 | Windows ProductId / Linux os-release |
-
-Windows 默认组合是 `UUID + SYS + BB + BIOS + CPU`，只使用重启后稳定的硬件。Linux 默认组合是 **`MG + CPU + DISK`**，因为多数发行版的 DMI 字段（UUID/SYS/BB/BIOS）只有 root 可读。某台机器取不到其中某项时，该项会自动从机器码中省略，不会导致生成失败（至少需要采集到一项硬件）。
-
-# 使用说明
-
-## 历史 Windows WPF 界面（已归档）
-
-> `Underdog.LicenseGenerator` 已归档，不再开发；下面截图仅作历史参考。当前 Windows 端请使用 MAUI 的 `net11.0-windows` 目标。
-
-`Underdog.LicenseGenerator` 曾使用 WPF UI 4.3（Fluent Design）+ CommunityToolkit.Mvvm 8.4。
-
-机器码页：
-
-![机器码页](doc/assets/ui-machine-code.png)
-
-授权文件页：
-
-![授权文件页](doc/assets/ui-license.png)
-
-深色主题：
-
-![深色主题](doc/assets/ui-dark.png)
-
-## MAUI 跨平台签发工具
-
-新增 `Underdog.LicenseGenerator.Maui`，目标框架为 `net11.0-android` 和 `net11.0-windows10.0.19041.0`。Android 端用于在手机上签发授权文件：
-
-- 应用显示名：`码上授权`（Windows 与 Android 一致；Android 使用 `@string/app_name`）；
-- Windows 应用数据目录：`%LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data`（旧版本的 `...\User Name\...` 目录会在启动时自动复制迁移）；
-- 打开客户发来的机器码文件，或直接粘贴机器码；
-- 密钥管理页：保存多条 `[名称 | 私钥 | 公钥]` 记录，可新增/编辑/删除，也可直接生成 RSA 密钥对；
-- 授权文件页可以从密钥记录中“选择私钥”“选择公钥”或“选择密钥”；
-- 首次打开 `private_key_pkcs8.pem` 后，私钥保存在应用私有数据目录，下次启动自动加载；
-- 选择授权起始/终止时间，生成 `license.lic`；授权时间提供“一个月 / 三个月 / 半年 / 一年”快捷按钮（起始取今天或已选的未来起始，终止按周期推算）；
-- 通过系统分享面板保存到文件、发送到微信/邮件；
-- “测试授权”只校验签名和时间，并显示机器码中记录的硬件项；不校验手机与客户 Windows 硬件的匹配（手机不是目标机器）。
-
-### 设置页：外观与备份
-
-设置页（Flyout → 设置）：
-
-- **外观**：跟随系统 / 浅色 / 深色，切换后立即生效并保存在应用私有目录的 `theme.txt`；
-- **数据管理 → 备份与恢复**：进入 WebDAV 备份页。
-
-备份与恢复页：
-
-- 目录 URL 指向一个 WebDAV 目录（例如 `https://dav.example.com/backup/`），用户名/密码可留空（Basic Auth）；支持 http/https（Android 已允许明文流量）。
-- **测试连接**：用 `PROPFIND` 探测目录和凭据是否可用。
-- **备份到云端**：上传 `license-keys-{windows|android}-{yyyyMMdd-HHmmss}.json`，文件名体现来源平台和时间。
-- **数据变化后自动备份**：开关打开后，每次保存/删除密钥记录都会自动上传一份备份。
-- **刷新**：通过 `PROPFIND` 列出目录里的 `license-keys-*.json`（按时间倒序）；默认只显示最新 8 条，点“加载更多”继续显示，避免备份很多时页面被拉长。
-- **恢复**：列表每一项都有“恢复”按钮，下载后**合并**到本机：
-  - 同名且私钥/公钥完全相同：跳过，同一份备份重复恢复不会产生重复记录；
-  - 同名但内容不同：自动改名为 `名称（恢复）`、`名称（恢复 2）`…，**不覆盖**本机已有记录；
-  - 新名称：直接新增；
-  - 只新增，不删除、不覆盖。
-- 设置保存在应用私有目录的 `webdav.json`；密码为明文存储（与私钥同级别），建议使用权限受限的 WebDAV 账号。
-- 备份文件包含私钥，请只在可信服务器上保存；WebDAV 服务需支持 `MKCOL` / `PUT` / `PROPFIND` / `GET`。
-
-![MAUI Android 授权页](doc/assets/ui-maui-android.png)
-
-![MAUI Android 授权码区域](doc/assets/ui-maui-android-bottom.png)
-
-密钥管理页：
-
-![MAUI Android 密钥管理](doc/assets/ui-maui-keys.png)
-
-Windows 端（MAUI）：
-
-![MAUI Windows 授权页](doc/assets/ui-maui-win-license.png)
-
-Windows 端统一使用 MAUI 的 Windows 目标；MAUI 也实现了签发页和机器码页（读取本机硬件）。当前私钥和密钥记录中的私钥都直接放在手机应用数据目录，属于临时方案；正式使用前应改为加密私钥 + Android Keystore/生物识别。AndroidManifest 已设置 `allowBackup=false`。
-
-> 注意：Android 的 **Debug APK 使用 Fast Deployment**，单独 `adb install` 会报 `No assemblies found ... Fast Deployment`。需要独立安装/分发时，请使用 `Release` 或显式嵌入程序集构建。
-
-## 解决方案项目
-
-解决方案包含以下项目：
-
-- `Underdog.LicenseCore`：跨平台核心（机器码格式、AES、RSA、授权文件解析），不依赖 Windows；多目标 `net8.0;net10.0;net11.0`；
-- `Underdog.LicenseClient`：客户端库（Windows / Linux），负责硬件采集和授权验证；多目标 `net8.0;net10.0;net11.0`，可被 net8.0 / net10.0 项目引用；
-- `Underdog.LicenseSigning`：签名库，负责 RSA 签名和授权时间加密；多目标 `net8.0;net10.0;net11.0`；
-- `Underdog.LicenseGenerator.Maui`：MAUI 跨平台签发工具（Android + Windows，`net11.0-android` / `net11.0-windows10.0.19041.0`）；
-- `src/samples/Underdog.LicenseClient.Avalonia`：Avalonia linux-x64 示例（生成 machine-code.txt）；
-- `Underdog.LicenseClient.Tests`：xUnit 测试（`net11.0`）。
-
-> 已归档：`src/Underdog.LicenseGenerator`（WPF，不参与解决方案构建，仅保留源码）。
-
-## LicenseClient
-
-生成动态链接库，供客户机器使用（Windows / Linux），用于生成机器码和验证授权文件，在上位机软件中引用该库文件即可。
-
-> 旧的 `ComputerHelper` 已移除。需要读取硬件信息时，请使用 `LicenseClient.GetMachineInfo(...)` 或 `HardwareCollector`。
-
-### 主要 API
-
-```c#
-// 使用默认硬件组合生成机器码（UUID/SYS/BB/BIOS/CPU）
-string GenSerialNo()
-
-// 使用指定硬件组合生成机器码
-string GenSerialNo(HardwareOptions options)
-
-// 读取本机硬件，用于界面展示和排查
-IReadOnlyList<HardwareComponentValue> GetMachineInfo(HardwareOptions? options = null)
-
-// 解码机器码，查看参与了哪些硬件，以及每项的值
-SerialNoDetail? GetSerialNoDetail(string serialNo)
-
-// 验证授权，返回 bool
-bool VerifyLicense(string license, string publicKey)
-
-// 验证授权并返回详细结果（签名、逐项硬件比对、时间）
-LicenseVerificationResult VerifyLicenseDetail(string license, string publicKey)
-
-// 验证 + 更新授权文件和独立状态文件（推荐，失败即拒绝）
-LicenseVerificationResult VerifyAndUpdate(
-    string license, string publicKey, string licensePath, string? statePath = null)
-
-// 只更新验证时间（底层方法；VerifyAndUpdate 内部会调用）
-bool UpdateVerifyTime(string license, string path)
+```json
+{
+  "requiredMatchCount": 4,
+  "components": {
+    "UUID": "4C4C4544-0052-3310-8047-B3C04F4A5933",
+    "SYS": "ABC1234",
+    "BB": "CN0ABC123",
+    "BIOS": "DELL-2.18.0",
+    "CPU": "BFEBFBFF000906EA"
+  }
+}
 ```
 
-### 使用示例
+- 校验端无需预先约定硬件组合，只按机器码中实际记录的编码逐项重新采集并比对；
+- 后续调整默认硬件选项，不会影响已经签发的旧授权；
+- 某台设备取不到某一项硬件时自动省略该项（至少采集到 1 项即成功）。
 
-```c#
+### 2. 授权码格式（`UGL3`）
+
+```text
+UGL3.<Base64Url(UTF8(PayloadJSON))>.<Base64Url(RSA_SHA256_PKCS1v15_Signature)>
+```
+
+签名输入为完整的 ASCII 字符串 `"UGL3." + Base64Url(PayloadJSON)`，任何字段（包括时间、永久标记、扩展声明、硬件指纹）被改动 1 字节都会导致 RSA 验签失败。
+
+载荷字段说明：
+
+```json
+{
+  "ver": 3,
+  "licenseId": "8f2a9c4b1e7d4b3a9f0c1d2e3f4a5b6c",
+  "product": "MyApp",
+  "scope": "standalone",
+  "type": "trial",
+  "isPermanent": false,
+  "issuedAt": 1767225600,
+  "startTime": 1767225600,
+  "endTime": 1775001600,
+  "warnDays": 15,
+  "customer": "Acme Corp",
+  "machine": {
+    "requiredMatchCount": 4,
+    "components": { "UUID": "...", "CPU": "..." }
+  },
+  "claims": {
+    "maxDevices": "5",
+    "edition": "pro"
+  }
+}
+```
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `ver` | `int` | 协议版本号，固定为 `3` |
+| `licenseId` | `string` | 授权唯一标识（GUID，未指定时自动生成） |
+| `product` | `string` | 产品标识（可选；校验时传入 `ExpectedProduct` 可防止跨产品串用） |
+| `scope` | `string` | 授权范围：`standalone`（默认单机）/ `server`（服务端）/ `device`（设备终端） |
+| `type` | `string` | 授权类型：`trial`（试用）/ `official`（正式） |
+| `isPermanent` | `bool` | 是否永久授权（为 `true` 时忽略 `endTime`） |
+| `issuedAt` | `long` | 签发时间（UTC Unix 秒），便于业务侧防旧授权覆盖新授权的降级攻击 |
+| `startTime` / `endTime` | `long` / `long?` | 生效时间与到期时间（UTC Unix 秒） |
+| `warnDays` | `int` | 提前预警天数（默认 `15`，`0` 表示不预警；进入预警期返回 `LicenseStatus.ExpiringSoon`） |
+| `customer` | `string?` | 客户名称或备注（可选） |
+| `machine` | `object` | 绑定的硬件指纹及最少匹配项数 |
+| `claims` | `object` | 自定义扩展键值字典（忽略键名大小写），业务侧可通过 `GetClaim` / `GetIntClaim` 读取 |
+
+### 3. 防时间回拨与安全边界
+
+- 授权文件 `.lic` 全程只读、不回写；
+- `LicenseClient.VerifyAndTrack(...)` 在独立状态文件（`statePath`）中维护已观测到的最高 UTC 时间高水位：
+  - **Windows**：使用当前用户 DPAPI（`ProtectedData`）加密存储；
+  - **Linux**：使用基于机器指纹派生的密钥对 JSON 状态做 HMAC-SHA256 签名防手动编辑；
+  - **抖动容忍**：默认容忍 `600` 秒（10 分钟，可通过 `ClockRollbackToleranceSeconds` 调整），避免 NTP 校时或小幅时钟漂移误报。
+- **离线授权的客观安全边界**：纯离线环境下无法绝对防御拥有宿主机最高权限的用户反编译/补丁程序，或通过整机快照回滚同时还原系统时间与状态文件。在 C/S 架构中，建议将服务端作为局域网权威时钟，并结合业务库审计日志最大时间戳交叉校验高水位。
+
+---
+
+## 硬件指纹项与默认策略
+
+| 编码 | 硬件项 | Windows 默认 | Linux 默认 | 稳定性 | 采集来源（Windows / Linux） |
+| --- | --- | :---: | :---: | --- | --- |
+| `UUID` | 主板 UUID | ✓ | | 稳定 | WMI `Win32_ComputerSystemProduct.UUID` / `/sys/class/dmi/id/product_uuid`（部分发行版需 root） |
+| `SYS` | 整机序列号 | ✓ | | 稳定 | WMI `Win32_BIOS` / `/sys/class/dmi/id/product_serial` |
+| `BB` | 主板序列号 | ✓ | | 稳定 | WMI `Win32_BaseBoard` / `/sys/class/dmi/id/board_serial`（占位值回退厂商+型号） |
+| `BIOS` | BIOS 标识 | ✓ | | 稳定 | WMI `Win32_BIOS` / `/sys/class/dmi/id/bios_vendor` + `bios_version` |
+| `CPU` | CPU 签名 | ✓ | ✓ | 稳定 | WMI `Win32_Processor.ProcessorId` / `/proc/cpuinfo` 稳定签名 |
+| `MG` | 系统安装标识 | | ✓ | 重装系统会变 | 注册表 `MachineGuid` / `/etc/machine-id` |
+| `DISK` | 系统盘序列号 | | ✓ | 换硬盘会变 | WMI 物理磁盘 / `/sys/block/<根磁盘>/serial`（支持 NVMe/SATA/mmcblk/LVM） |
+| `MAC` | 物理网卡 MAC | | ✓ | 硬件变动敏感 | 物理网卡地址（自动过滤虚拟网卡） / `/sys/class/net/*/address` |
+| `VOL` | 系统盘卷标识 | | | 格式化会变 | 卷序列号 / `/dev/disk/by-uuid` 根文件系统 UUID |
+| `GPU` | 显卡设备 ID | | | 易变，不推荐 | WMI `Win32_VideoController` / — |
+| `OS` | 系统产品标识 | | | 重装/升级会变 | 注册表 `ProductId` / `/etc/os-release` |
+
+### 自动 `N-1` 容错与严格模式
+
+- `HardwareOptions.PlatformDefault`（`LicenseClient.GenSerialNo()` 默认使用）：
+  - **Windows**：`UUID | SYS | BB | BIOS | CPU`，`RequiredMatchCount = -1`（采集 ≥ 3 项自动取 `N-1`，≤ 2 项自动要求全部一致）；
+  - **Linux**：`MG | CPU | DISK | MAC`（无需 root 权限），同样采用自动 `N-1` 容错。
+- 若需要零容错严格绑定，可使用 `HardwareOptions.StrictDefault` / `HardwareOptions.StrictLinuxDefault`（`RequiredMatchCount = 0`）。
+
+### Linux 容器（Docker）宿主机硬件采集
+
+在 Linux 容器中部署时，将宿主机只读路径挂载到容器内（例如 `/host`），并设置环境变量 `UNDERDOG_HOST_ROOT=/host`（或在 `HardwareOptions.HostRootPath` / `LicenseValidationOptions.HostRootPath` 中指定）：
+
+```yaml
+environment:
+  - UNDERDOG_HOST_ROOT=/host
+volumes:
+  - /etc/machine-id:/host/etc/machine-id:ro
+  - /proc/cpuinfo:/host/proc/cpuinfo:ro
+  - /sys/block:/host/sys/block:ro
+  - /sys/class/net:/host/sys/class/net:ro
+  - /sys/class/dmi/id:/host/sys/class/dmi/id:ro
+```
+
+容器根文件系统为 `overlay` 时，`LinuxHardwareProvider` 会自动回退扫描宿主机 `/host/sys/block` 下的物理块设备序列号。
+
+---
+
+## 快速上手
+
+### 1. 安装 NuGet 包
+
+- **客户程序 / 服务端（验签与采码）**：引用 `Underdog.LicenseClient`（自动传递依赖 `Underdog.LicenseCore`）；
+- **仅需跨端验签或解析载荷（如移动端/纯管理端）**：引用 `Underdog.LicenseCore`；
+- **厂商自建发证服务/工具**：引用 `Underdog.LicenseSigning`（请勿分发给客户）。
+
+```powershell
+# 从 NuGet.org 安装
+dotnet add package Underdog.LicenseClient
+
+# 或从本地源码打包安装
+dotnet pack src\Underdog.LicenseCore -c Release -o artifacts\packages
+dotnet pack src\Underdog.LicenseClient -c Release -o artifacts\packages
+dotnet pack src\Underdog.LicenseSigning -c Release -o artifacts\packages
+dotnet add package Underdog.LicenseClient -v 3.0.0 -s artifacts\packages
+```
+
+### 2. 场景 A：单机软件集成
+
+```csharp
 using Underdog.LicenseClient;
 
-// 1. 默认组合
-string serialNo = LicenseClient.GenSerialNo();
+// 1) 生成本机 UGM3 机器码（发给厂商申请授权）
+string machineCode = LicenseClient.GenSerialNo();
 
-// 2. 自定义组合：只使用主板 UUID + CPU
-var options = new HardwareOptions
-{
-    Components = HardwareComponent.SystemUuid | HardwareComponent.Cpu,
-    RequiredMatchCount = 0, // 0 = 要求全部一致
-};
-string customSerialNo = LicenseClient.GenSerialNo(options);
+// 2) 启动或定时校验授权（不改写 .lic，自动维护独立防回拨高水位状态文件）
+var statePath = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    "MyApp",
+    "license.state");
 
-// 3. 读取本机硬件，确认哪些项可用
-var all = LicenseClient.GetMachineInfo(new HardwareOptions
+var result = LicenseClient.VerifyAndTrack(
+    licenseToken: File.ReadAllText("license.lic"),
+    publicKeyPem: EmbeddedPublicKeyPem,
+    statePath: statePath,
+    options: new LicenseValidationOptions
+    {
+        ExpectedProduct = "MyApp",
+        ExpectedScope = LicenseScopes.Standalone,
+        ClockRollbackToleranceSeconds = 600,
+    });
+
+switch (result.Status)
 {
-    Components = HardwareComponent.All,
-});
-foreach (var item in all)
+    case LicenseStatus.Valid:
+        // 正常放行
+        break;
+    case LicenseStatus.ExpiringSoon:
+        Console.WriteLine($"授权将于 {result.RemainingDays} 天后到期，请及时续期。");
+        break;
+    case LicenseStatus.ClockRollback:
+        Console.WriteLine("检测到系统时钟回拨，请校准时间。");
+        break;
+    default:
+        Console.WriteLine(result.ToDisplayString());
+        break;
+}
+```
+
+### 3. 场景 B：C/S 架构（服务端集中验核远端设备授权）
+
+服务端自身使用 `LicenseClient.VerifyAndTrack` 校验 `scope = "server"` 授权；当客户在后台统一导入某台远端设备（`scope = "device"`）的授权时，服务端可直接用 `LicenseCore` 验签并与该设备上报的机器码做跨端硬件比对（无需与服务端同平台）：
+
+```csharp
+using Underdog.LicenseClient;
+
+// 1) 服务端验签并校验产品、范围与有效期
+var check = LicenseCore.VerifySignatureAndMetadata(
+    deviceLicenseToken,
+    EmbeddedPublicKeyPem,
+    new LicenseValidationOptions
+    {
+        ExpectedProduct = "MyApp",
+        ExpectedScope = LicenseScopes.Device,
+    });
+
+if (!check.IsValid || check.Payload is null)
 {
-    Console.WriteLine($"[{item.Code}] {item.DisplayName} = {item.Value ?? item.Error}");
+    Console.WriteLine(check.ToDisplayString());
+    return;
 }
 
-// 4. 查看机器码里记录了哪些硬件
-var detail = LicenseClient.GetSerialNoDetail(customSerialNo);
-Console.WriteLine(detail?.ToDisplayString());
+// 2) 与目标设备上报的 UGM3 机器码做跨端容错比对
+var reported = LicenseCore.GetSerialNoDetail(deviceReportedMachineCode);
+if (reported is null) return;
 
-// 5. 验证授权并定位失败原因
-var result = LicenseClient.VerifyLicenseDetail(license, publicKey);
-if (!result.IsValid)
+var (hardwareValid, matches) = LicenseCore.MatchHardware(
+    expected: check.Payload.Machine,
+    actual: reported.MachineInfo);
+
+if (hardwareValid)
 {
-    Console.WriteLine(result.ToDisplayString()); // 会列出哪一项硬件不匹配
+    // 校验通过，可读取自定义扩展字段（如设备型号、最大额度等）
+    var maxDevices = check.Payload.GetIntClaim("maxDevices");
 }
 ```
 
-### 申请授权
+### 4. 场景 C：厂商侧代码签发
 
-客户申请授权时，在上位机软件中调用 `GenSerialNo()` 生成机器码，可保存到 txt 文件中发送给我们。然后使用 LicenseGenerator 生成授权文件，发送给客户，放在指定的路径下。
+```csharp
+using Underdog.LicenseClient;
+using Underdog.LicenseSigning;
 
-### 验证授权
+// 1) 生成 RSA-2048 密钥对（私钥仅离线保管于厂商侧，公钥内置到客户端）
+var (publicPem, privatePem) = LicenseSigner.GenerateKeyPair(2048);
 
-```c#
-bool VerifyLicense(string license, string publicKey)
-bool UpdateVerifyTime(string license, string path)
+// 2) 签发 UGL3 授权码
+var token = LicenseSigner.IssueLicense(
+    new LicenseIssueRequest
+    {
+        MachineCode = customerMachineCode,
+        Product = "MyApp",
+        Scope = LicenseScopes.Standalone, // 或 LicenseScopes.Server / LicenseScopes.Device
+        Type = LicenseTypes.Trial,        // 或 LicenseTypes.Official
+        IsPermanent = false,
+        StartTime = DateTimeOffset.UtcNow,
+        EndTime = DateTimeOffset.UtcNow.AddDays(90),
+        WarnDays = 15,
+        Customer = "Acme Corp",
+        Claims = new Dictionary<string, string>
+        {
+            ["edition"] = "pro",
+        },
+    },
+    privatePem);
 ```
 
-`VerifyLicense` 只做校验；`UpdateVerifyTime` 会更新时间并写回文件。建议在授权有效时调用 `UpdateVerifyTime`，以限制通过回拨系统时间重复使用旧授权。
+---
 
-### 匹配要求（可选）
+## 跨平台发证工具「码上授权」（MAUI）
 
-`HardwareOptions.RequiredMatchCount` 控制校验时要求匹配的硬件项数量：
+`Underdog.LicenseGenerator.Maui` 为厂商提供开箱即用的桌面端（Windows）与移动端（Android）发证应用：
 
-- `0`（默认）：要求全部一致，绑定最严格；
-- `N > 0`：至少匹配 N 项即通过，适合硬件项偶尔缺失的现场环境，但会降低绑定强度。
+- **机器码页**（Windows）：勾选硬件项与匹配策略、采集本机硬件明细、生成/导入/复制/解析 `UGM3` 机器码。
+- **授权文件页**：
+  - 提供「单机软件」「C/S 服务端」「C/S 设备端」快捷模板按钮，一键切换 `scope` 与默认配置；
+  - 支持单条机器码或**多行批量签发**（每行一个 `UGM3` 机器码，批量生成对应多行 `UGL3` 授权码）；
+  - 支持试用/正式类型、永久有效开关、一个月/三个月/半年/一年快捷周期、提前预警天数、客户名称与 `key=value` 扩展声明；
+  - 一键从密钥库选择私钥/公钥，生成后可复制、保存 `.lic` 或调用系统分享面板发送，并支持「测试授权」即时验签和查看载荷明细。
+- **密钥管理页**：保存多组 `[名称 | 私钥 | 公钥]` 记录，支持一键生成 RSA 密钥对、新增、编辑、**重命名**与删除。
+- **设置与 WebDAV 备份**：
+  - 支持跟随系统 / 浅色 / 深色主题切换；
+  - 支持配置 WebDAV 目录测试连接、手动/变更自动备份密钥记录（`license-keys-{windows|android}-{yyyyMMdd-HHmmss}.json`）及**无覆盖合并恢复**（同名同内容自动跳过，同名不同内容自动改名保留，不删除本机记录）。
 
-该值会写入机器码并受 RSA 签名保护，校验时按机器码记录的值执行，不需要客户端再配置。
+### 界面预览
 
-## LicenseSigning
+| Android 授权页 | Android 密钥管理 | Windows 授权页 |
+| :---: | :---: | :---: |
+| ![Android 授权页](doc/assets/ui-maui-android.png) | ![Android 密钥管理](doc/assets/ui-maui-keys.png) | ![Windows 授权页](doc/assets/ui-maui-win-license.png) |
 
-签名库，厂商自己使用，用于生成授权文件，不能提供给客户。它不是网络服务，原名为 `Underdog.LicenseServer`。
+> **私钥安全提示**：当前应用将数据保存在本机应用私有目录（Windows 为 `%LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data`，Android 已设置 `allowBackup=false`）。请妥善保管设备与私钥备份，仅在可信服务器上使用 WebDAV 备份功能。
 
-建议直接使用下面的桌面应用程序，不用浪费时间再去开发。
+---
 
-## LicenseGenerator（WPF，已归档）
+## 开发、测试与发布
 
-> 已归档，不再开发。以下功能仅作历史参考；当前统一使用 `Underdog.LicenseGenerator.Maui`。
+### 环境要求
 
-- 左侧导航分为“机器码 / 授权文件 / 关于”；
-- 机器码页：勾选参与机器码的硬件、读取本机硬件、生成/导入/复制机器码；
-- 授权文件页：加载目标机器码、生成/打开 RSA 密钥、设置授权时间、生成/打开/测试授权文件；
-- “测试授权”会显示逐项硬件比对结果，方便定位“机器码不一致”的具体原因；
-- 支持浅色/深色主题切换。
+- .NET 11 SDK（见 [`global.json`](global.json)，固定 `11.0.100`）；
+- 构建 MAUI 应用需安装对应工作负载（`maui-windows` / `maui-android`），Android 需 JDK 17 与 Android SDK。
 
-## LicenseGenerator.Maui
-
-- `net11.0-android`：手机端授权签发；不采集 Windows 硬件；
-- `net11.0-windows10.0.19041.0`：Windows 端签发页 + 机器码页（读取本机硬件）；
-- 密钥管理页：保存多条 `[名称 | 私钥 | 公钥]` 记录，可新增/编辑/删除，也可直接生成 RSA 密钥对；
-- 授权文件页：从已保存密钥记录中“选择私钥”“选择公钥”或“选择密钥”；
-- 共享 `Underdog.LicenseCore` / `Underdog.LicenseSigning` 的签名和解析逻辑，不依赖已归档的 WPF 项目；
-- 私钥首次加载后保存在应用私有数据目录，后续启动自动加载。
-
-## Linux / Avalonia（linux-x64）
-
-`Underdog.LicenseClient` 现在同时支持 Windows 和 Linux。Linux 默认使用：
-
-- `/etc/machine-id`（MG）
-- `/proc/cpuinfo` 的 CPU 稳定签名（CPU）
-- 根磁盘序列号（DISK）
-
-`GenSerialNo()` 在 Linux 上自动使用 `HardwareOptions.LinuxDefault`；`VerifyLicenseDetail()` 也会使用 Linux 硬件 provider，不再返回“仅支持 Windows”。
-
-Linux 上可选的硬件来源：
-
-| 编码 | Linux 来源 | 说明 |
-| --- | --- | --- |
-| `UUID` | `/sys/class/dmi/id/product_uuid` | 部分发行版仅 root 可读 |
-| `SYS` | `/sys/class/dmi/id/product_serial` | 部分发行版仅 root 可读 |
-| `BB` | `/sys/class/dmi/id/board_serial` | 部分发行版仅 root 可读 |
-| `BIOS` | `/sys/class/dmi/id/bios_version` + `bios_vendor` | Linux 无独立 BIOS Serial |
-| `MG` | `/etc/machine-id` | 重装系统会变；克隆 VM 可能重复 |
-| `VOL` | 根文件系统 UUID | 通过 `/dev/disk/by-uuid` 解析 |
-| `DISK` | `/sys/block/<根磁盘>/serial` | 自动解析 NVMe/SATA/mmcblk/LVM |
-| `MAC` | `/sys/class/net/*/address` | 会过滤虚拟网卡；Wi-Fi MAC 可能随机化 |
-| `OS` | `/etc/os-release` | 重装/升级会变 |
-
-> 容器/云主机/VirtualBox 等虚拟化环境里的 machine-id、磁盘序列号可能是克隆的，机器码不一定能区分实例；这类环境建议使用额外的业务 ID 或云端激活。
-
-Avalonia 示例在 `src/samples/Underdog.LicenseClient.Avalonia`：
+### 常用命令
 
 ```powershell
-# Windows / Linux 桌面运行
-dotnet run --project src\samples\Underdog.LicenseClient.Avalonia
-
-# Linux x64 自包含发布
-dotnet publish src\samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
-
-# 无桌面 Linux / CI：直接生成 machine-code.txt
-./Underdog.LicenseClient.Avalonia --generate machine-code.txt
-```
-
-真实 Linux 项目可以安装 NuGet 包：
-
-```powershell
-dotnet pack src\Underdog.LicenseClient -c Release -o artifacts\packages
-dotnet add package Underdog.LicenseClient -v 2.0.0 -s artifacts\packages
-```
-
-> Linux 机器码和 Windows 机器码绑定的是不同平台的硬件值，双系统需要分别生成、分别签发；签发端（WPF/MAUI）不需要修改。
-
-# 版本与兼容性
-
-- 当前版本为 **2.0.0**，移除了 v1 兼容路径和旧的 `ComputerHelper`。
-- 整体目标框架升级到 **.NET 11**（`global.json` 固定 `11.0.100`）；解决方案改用 `slnx` 格式，MAUI 目标为 `net11.0-android` / `net11.0-windows10.0.19041.0`（Android 最低 API 24）。
-- `Underdog.LicenseCore` / `Underdog.LicenseClient` / `Underdog.LicenseSigning` 多目标 `net8.0;net10.0;net11.0`；`Underdog.LicenseClient` 的 NuGet 包同时提供 `lib/net8.0`、`lib/net10.0`、`lib/net11.0`，net8.0 / net10.0 上位机可直接引用。
-- 新增 Linux x64 硬件采集和授权校验；`Underdog.LicenseClient` 可在 Avalonia Linux 应用中直接生成机器码。
-- 机器码格式为 `UGL2`，本文档描述的即当前格式。
-- **旧版 v1 机器码不再支持校验**。旧版授权需要重新生成机器码并重新签发；LicenseClient 不再包含 v1 兼容路径。
-- 当前格式的授权文件使用 RSA `SHA-256 + PKCS#1 v1.5` 签名，与 `NETCore.Encrypt.RSASign` 的签名结果一致；已经保存的 PEM 密钥文件和已经签发的当前格式授权文件不需要更换。
-- RSA 密钥生成、签名和验签使用 .NET 内置实现，修复了旧实现偶发无法解析合法 PKCS#8 私钥的问题。
-
-# 开发与测试
-
-```powershell
-# 构建
+# 构建解决方案
 dotnet build src\Underdog.LicenseTools.slnx
 
-# 测试（当前 27 个）
-dotnet test src\Underdog.LicenseTools.slnx
+# 运行单元测试
+dotnet test src\Underdog.LicenseClient.Tests\Underdog.LicenseClient.Tests.csproj
 
-# Avalonia 示例（Windows/Linux 桌面）
-dotnet run --project src\samples\Underdog.LicenseClient.Avalonia
+# 运行 Windows MAUI 发证工具
+dotnet build src\Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj -f net11.0-windows10.0.19041.0
 
-# Linux x64 自包含发布
-dotnet publish src\samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
+# 打包 NuGet 包（Core / Client / Signing）
+dotnet pack src\Underdog.LicenseCore\Underdog.LicenseCore.csproj -c Release -o artifacts\packages
+dotnet pack src\Underdog.LicenseClient\Underdog.LicenseClient.csproj -c Release -o artifacts\packages
+dotnet pack src\Underdog.LicenseSigning\Underdog.LicenseSigning.csproj -c Release -o artifacts\packages
 
-# 无桌面 Linux / CI：直接生成 machine-code.txt
-./Underdog.LicenseClient.Avalonia --generate machine-code.txt
-
-# Android Release APK（独立安装/分发）
+# 构建 Android Release APK（独立安装/分发，请勿用 Debug fast-deploy APK）
 dotnet publish src\Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj -f net11.0-android -c Release
 
-# 复制为交付文件名（artifacts/ 已在 .gitignore 中忽略）
-Copy-Item src\Underdog.LicenseGenerator.Maui\bin\Release\net11.0-android\publish\com.underdog.licensetools-Signed.apk artifacts\udlg-2.0.0.apk
-
-# 安装到模拟器/手机（不要用 Debug fast-deploy APK）
-adb install --no-incremental -r artifacts\udlg-2.0.0.apk
+# 运行或发布 Avalonia Linux 示例
+dotnet run --project src\samples\Underdog.LicenseClient.Avalonia
+dotnet publish src\samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x64 --self-contained true
 ```
 
-Android 构建需要 .NET 11 MAUI Android 工作负载、JDK 17 和 Android SDK API 36。当前 APK 使用调试签名，适合内部分发；上架应用商店前请配置正式 keystore。测试覆盖机器码确定性、硬件组合、v1 载荷拒绝、RSA 签名兼容、授权往返、容错匹配、授权过期/未开始、核心签名/时间校验、VerifyAndUpdate 状态更新和回拨拒绝、Linux 硬件 provider、真实 Windows/Linux 硬件生成与校验等。
+### GitHub Actions 自动发布
 
-## 自动发布（GitHub Actions）
-
-推 `v*` tag 即触发 `.github/workflows/release.yml`：先跑单元测试，再并行构建 Android / Windows 安装包并创建 GitHub Release，Release 创建完成后自动通过 NuGet Trusted Publishing（OIDC）将 `Underdog.LicenseCore` 与 `Underdog.LicenseClient` 发布到 NuGet.org（版本号与 tag 一致）。
+推送 `v*` 标签即可触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：先执行单元测试，再并行构建 Android APK 与 Windows MSIX 安装包并发布 GitHub Release，最后通过 NuGet Trusted Publishing（OIDC）自动发布 `Underdog.LicenseCore` 与 `Underdog.LicenseClient` 到 NuGet.org。
 
 ```powershell
-git tag v2.0.1
-git push origin v2.0.1
+git tag v3.0.0
+git push origin v3.0.0
 ```
 
-产物命名统一为 `UnderdogLicenseTools-<version>-<platform>-<arch>.<ext>`（Release 页面可下载）：
-
-| 文件 / 包 | 说明 |
+| 发布产物 | 说明 |
 | --- | --- |
-| `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（debug 签名，已缓存 keystore 保证覆盖安装） |
+| `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（缓存 keystore 保证覆盖升级） |
 | `UnderdogLicenseTools-<version>-windows-x64.msix` | Windows x64 MSIX 安装包（CI 自签名） |
-| `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（安装 MSIX 前需先导入） |
-| `Underdog.LicenseCore` / `Underdog.LicenseClient` | NuGet 包（支持 `net8.0` / `net10.0` / `net11.0`，自动推送到 NuGet.org） |
+| `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（安装 MSIX 前需导入至「本地计算机 → 受信任人」） |
+| `Underdog.LicenseCore` / `Underdog.LicenseClient` | NuGet 包（`net8.0` / `net10.0` / `net11.0`） |
 
-也可以在 GitHub Actions 页面手动执行 `Run workflow`（仅生成 workflow artifact，不创建 Release）。
+---
 
-### 安装 Windows MSIX（自签名）
+## 许可证
 
-1. 下载 `UnderdogLicenseTools-<version>-windows-x64.cer` 和 `UnderdogLicenseTools-<version>-windows-x64.msix`
-2. 双击 `.cer` → 安装证书 → **本地计算机** → **受信任人（Trusted People）** → 导入
-3. 双击 `.msix` 安装
-
-> 自签名证书每次 CI 运行都会重新生成，更换证书后需重新导入一次；正式分发建议替换为受信任的代码签名证书。
-
-# 存在问题
-
-## 手机端私钥
-
-当前 Android 端按临时方案把私钥保存在应用私有数据目录，允许用户直接打开 PEM 文件，或把私钥放到 `Resources/Raw` 随 APK 打包。这样手机丢失、APK 泄露或被备份都可能泄露私钥。
-
-正式使用前建议：
-
-- 使用密码加密的 PKCS#8 私钥；
-- 私钥放入 Android Keystore / `SecureStorage`，并加指纹或设备锁；
-- 禁止云备份（已设置 `allowBackup=false`）；
-- 专机专用，并准备密钥轮换/重新签发方案。
-
-## 离线时间验证
-
-离线授权的时间验证取决于机器的系统时间，系统时间是可以随意修改的，暂时没有很好的解决办法。
-
-本系统将授权时间单独用 AES 加密，不作为签名内容，同时更新每次验证授权的时间（限制时间只能递增），使得客户端无法在授权过期后通过单纯更改系统时间来通过验证。
-
-推荐使用 `LicenseClient.VerifyAndUpdate(...)`：它在验证成功后更新授权文件和一个独立的 `last` 状态文件；任一步写入失败都会返回无效结果。这样能防普通用户直接回拨时间和只恢复授权文件；但仍无法防同时备份/恢复两个状态文件、提取 AES Key 修改时间，或 patch 验证代码。
-
-但 AES Key 随机器码一起下发，因此仍然可以通过 修改授权文件 + 修改系统时间 的方式通过验证。这是离线授权的固有限制，建议结合授权期限、定期换发授权等方式降低风险。
-
-# 参考资料
-
-设计思路 https://zhuanlan.zhihu.com/p/187585495
-
-硬件信息获取 https://cloud.tencent.com/developer/article/1013187
-
-RSA加解密、签名、验签 https://www.yesdotnet.com/archive/post/1621872135.html
-
-AES加解密 https://learn.microsoft.com/zh-cn/dotnet/api/system.security.cryptography.aes?view=net-6.0
+本项目基于 [Apache-2.0](LICENSE.txt) 协议开源。

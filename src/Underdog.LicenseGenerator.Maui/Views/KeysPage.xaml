@@ -40,6 +40,11 @@
                             Text="新增" />
                         <Button
                             Margin="0,4,8,4"
+                            Command="{Binding RenameSelectedCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="修改名称" />
+                        <Button
+                            Margin="0,4,8,4"
                             Command="{Binding DeleteSelectedCommand}"
                             Style="{StaticResource SecondaryButton}"
                             Text="删除选中" />

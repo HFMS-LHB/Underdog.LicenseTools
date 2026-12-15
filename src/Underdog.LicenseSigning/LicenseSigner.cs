@@ -18,7 +18,7 @@ namespace Underdog.LicenseSigning
         /// <summary>目标机器的 UGM3 机器码（必填）。</summary>
         public string MachineCode { get; set; } = string.Empty;
 
-        /// <summary>产品唯一标识（如 ykPassportSys，可选）。</summary>
+        /// <summary>产品唯一标识（如 MyApp，可选）。</summary>
         public string Product { get; set; } = string.Empty;
 
         /// <summary>授权范围，默认 standalone；C/S 架构可用 server / device。</summary>

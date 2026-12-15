@@ -157,32 +157,29 @@ public partial class LicenseViewModel : ViewModelBase
         switch (template)
         {
             case "standalone":
-                Workspace.Product = string.Empty;
                 Workspace.Scope = LicenseScopes.Standalone;
                 Workspace.LicenseType = LicenseTypes.Official;
                 Workspace.WarnDays = 15;
                 Workspace.ClaimsText = string.Empty;
-                SetStatus("已切换为「单机通用」模板。", StatusKind.Info);
+                SetStatus("已切换为「单机软件」模板。", StatusKind.Info);
                 break;
 
-            case "yk-server":
-                Workspace.Product = "ykPassportSys";
+            case "server":
                 Workspace.Scope = LicenseScopes.Server;
                 Workspace.LicenseType = LicenseTypes.Trial;
                 Workspace.IsPermanent = false;
                 Workspace.WarnDays = 15;
                 Workspace.ClaimsText = "maxDevices=0";
-                SetStatus("已切换为「证照柜-服务端」模板（maxDevices=0 表示不限设备数）。", StatusKind.Info);
+                SetStatus("已切换为「C/S 服务端」模板（maxDevices=0 表示不限设备数）。", StatusKind.Info);
                 break;
 
-            case "yk-device":
-                Workspace.Product = "ykPassportSys";
+            case "device":
                 Workspace.Scope = LicenseScopes.Device;
                 Workspace.LicenseType = LicenseTypes.Trial;
                 Workspace.IsPermanent = false;
                 Workspace.WarnDays = 15;
-                Workspace.ClaimsText = "deviceModel=";
-                SetStatus("已切换为「证照柜-设备」模板。", StatusKind.Info);
+                Workspace.ClaimsText = "model=";
+                SetStatus("已切换为「C/S 设备端」模板。", StatusKind.Info);
                 break;
         }
     }

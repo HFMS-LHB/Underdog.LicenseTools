@@ -131,7 +131,7 @@ namespace Underdog.LicenseClient.Tests
             var license = Signer.IssueLicense(new LicenseIssueRequest
             {
                 MachineCode = serialNo,
-                Product = "ykPassportSys",
+                Product = "DemoProduct",
                 Scope = LicenseScopes.Device,
                 Type = LicenseTypes.Trial,
                 StartTime = now.AddHours(-1),
@@ -148,7 +148,7 @@ namespace Underdog.LicenseClient.Tests
 
             var result = Client.VerifyLicenseDetailCore(license, keys.PublicKey, provider, new LicenseValidationOptions
             {
-                ExpectedProduct = "ykPassportSys",
+                ExpectedProduct = "DemoProduct",
                 ExpectedScope = LicenseScopes.Device,
                 ReferenceUtcNow = now,
             });
@@ -202,7 +202,7 @@ namespace Underdog.LicenseClient.Tests
             var deviceLic = Signer.IssueLicense(new LicenseIssueRequest
             {
                 MachineCode = serialNo,
-                Product = "ykPassportSys",
+                Product = "DemoProduct",
                 Scope = LicenseScopes.Device,
                 Type = LicenseTypes.Trial,
                 StartTime = now.AddDays(-1),
@@ -212,7 +212,7 @@ namespace Underdog.LicenseClient.Tests
 
             var wrongScope = Client.VerifyLicenseDetailCore(deviceLic, keys.PublicKey, provider, new LicenseValidationOptions
             {
-                ExpectedProduct = "ykPassportSys",
+                ExpectedProduct = "DemoProduct",
                 ExpectedScope = LicenseScopes.Server,
                 ReferenceUtcNow = now,
             });
@@ -222,7 +222,7 @@ namespace Underdog.LicenseClient.Tests
             // 预警期内仍有效但状态为 ExpiringSoon
             var warnResult = Client.VerifyLicenseDetailCore(deviceLic, keys.PublicKey, provider, new LicenseValidationOptions
             {
-                ExpectedProduct = "ykPassportSys",
+                ExpectedProduct = "DemoProduct",
                 ExpectedScope = LicenseScopes.Device,
                 ReferenceUtcNow = now,
             });
@@ -244,7 +244,7 @@ namespace Underdog.LicenseClient.Tests
             var license = Signer.IssueLicense(new LicenseIssueRequest
             {
                 MachineCode = serialNo,
-                Product = "ykPassportSys",
+                Product = "DemoProduct",
                 Scope = LicenseScopes.Device,
                 StartTime = now.AddHours(-1),
                 EndTime = now.AddDays(30),

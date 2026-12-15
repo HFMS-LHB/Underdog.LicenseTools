@@ -113,7 +113,7 @@ namespace Underdog.LicenseClient
         [JsonPropertyName("licenseId")]
         public string LicenseId { get; set; } = string.Empty;
 
-        /// <summary>产品唯一标识（如 ykPassportSys），可按产品隔离防串用。</summary>
+        /// <summary>产品唯一标识（如 MyApp），可按产品隔离防串用。</summary>
         [JsonPropertyName("product")]
         public string Product { get; set; } = string.Empty;
 

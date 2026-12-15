@@ -29,19 +29,19 @@
                             Command="{Binding ApplyTemplateCommand}"
                             CommandParameter="standalone"
                             Style="{StaticResource SecondaryButton}"
-                            Text="单机通用" />
+                            Text="单机软件" />
                         <Button
                             Margin="0,4,8,4"
                             Command="{Binding ApplyTemplateCommand}"
-                            CommandParameter="yk-server"
+                            CommandParameter="server"
                             Style="{StaticResource SecondaryButton}"
-                            Text="证照柜-服务端" />
+                            Text="C/S 服务端" />
                         <Button
                             Margin="0,4,8,4"
                             Command="{Binding ApplyTemplateCommand}"
-                            CommandParameter="yk-device"
+                            CommandParameter="device"
                             Style="{StaticResource SecondaryButton}"
-                            Text="证照柜-设备" />
+                            Text="C/S 设备端" />
                     </FlexLayout>
                 </VerticalStackLayout>
             </Border>
@@ -107,7 +107,7 @@
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="4">
-                            <Label Style="{StaticResource Hint}" Text="产品标识（可选，如 ykPassportSys）" />
+                            <Label Style="{StaticResource Hint}" Text="产品标识（可选，如 MyApp）" />
                             <Entry Placeholder="留空表示不限产品" Text="{Binding Workspace.Product, Mode=TwoWay}" />
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1" Spacing="4">
@@ -159,7 +159,7 @@
                         <Button Margin="0,4,8,4" Command="{Binding SetPermanentCommand}" Style="{StaticResource SecondaryButton}" Text="永久" />
                     </FlexLayout>
 
-                    <Label Style="{StaticResource Hint}" Text="扩展 Claims（每行一项 key=value，如 maxDevices=5 / deviceModel=STD-200）" />
+                    <Label Style="{StaticResource Hint}" Text="扩展 Claims（每行一项 key=value，如 maxDevices=5 / features=export）" />
                     <Editor
                         HeightRequest="64"
                         IsSpellCheckEnabled="False"

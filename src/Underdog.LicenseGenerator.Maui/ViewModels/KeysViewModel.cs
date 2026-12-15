@@ -65,8 +65,8 @@ public partial class KeysViewModel : ViewModelBase
         _editingId = value.Id;
         IsEditing = true;
         KeyName = value.Name;
-        KeyPrivate = value.PrivateKey;
-        KeyPublic = value.PublicKey;
+        KeyPrivate = NormalizeLineEndings(value.PrivateKey);
+        KeyPublic = NormalizeLineEndings(value.PublicKey);
     }
 
     [RelayCommand]
@@ -87,18 +87,83 @@ public partial class KeysViewModel : ViewModelBase
         try
         {
             var keys = LicenseSigner.GenerateKeyPair();
+            var wasEditingExisting = _editingId.HasValue || SelectedRecord != null;
             _editingId = null;
             IsEditing = false;
-            KeyName = string.IsNullOrWhiteSpace(KeyName)
+            SelectedRecord = null;
+            KeyName = wasEditingExisting || string.IsNullOrWhiteSpace(KeyName)
                 ? "新密钥 " + DateTime.Now.ToString("yyyyMMdd-HHmmss")
                 : KeyName;
-            KeyPrivate = keys.privatePem;
-            KeyPublic = keys.publicPem;
-            SetStatus("已生成 RSA 密钥对，请填写名称并保存。", StatusKind.Success);
+            KeyPrivate = NormalizeLineEndings(keys.privatePem);
+            KeyPublic = NormalizeLineEndings(keys.publicPem);
+            SetStatus("已生成 RSA 密钥对，请确认名称后点击“保存密钥”。", StatusKind.Success);
         }
         catch (Exception ex)
         {
             SetStatus("生成密钥对失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RenameSelectedAsync()
+    {
+        if (SelectedRecord == null)
+        {
+            SetStatus("请先选择一条已保存的密钥记录。", StatusKind.Warning);
+            return;
+        }
+
+        var current = SelectedRecord;
+        var input = await _files.PromptAsync(
+            "修改密钥名称",
+            "请输入新的密钥记录名称：",
+            initialValue: current.Name,
+            placeholder: "例如：客户A-2026");
+
+        if (input == null)
+        {
+            return;
+        }
+
+        var trimmed = input.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            SetStatus("密钥名称不能为空。", StatusKind.Warning);
+            return;
+        }
+
+        if (string.Equals(trimmed, current.Name, StringComparison.Ordinal))
+        {
+            SetStatus("密钥名称未变更。", StatusKind.Info);
+            return;
+        }
+
+        try
+        {
+            var records = (await _keyStore.LoadAsync()).ToList();
+            var target = records.FirstOrDefault(record => record.Id == current.Id);
+            if (target == null)
+            {
+                SetStatus("未找到对应的密钥记录，请重试。", StatusKind.Warning);
+                await ReloadAsync();
+                return;
+            }
+
+            target.Name = trimmed;
+            await _keyStore.SaveAsync(records);
+            await ReloadAsync();
+
+            SelectedRecord = KeyRecords.FirstOrDefault(record => record.Id == target.Id);
+            _editingId = target.Id;
+            IsEditing = true;
+            KeyName = target.Name;
+            SetStatus($"密钥名称已修改为“{trimmed}”。", StatusKind.Success);
+
+            _ = _backupCoordinator.AutoBackupIfEnabledAsync();
+        }
+        catch (Exception ex)
+        {
+            SetStatus("修改密钥名称失败：" + ex.Message, StatusKind.Error);
         }
     }
 
@@ -114,8 +179,8 @@ public partial class KeysViewModel : ViewModelBase
         _editingId = SelectedRecord.Id;
         IsEditing = true;
         KeyName = SelectedRecord.Name;
-        KeyPrivate = SelectedRecord.PrivateKey;
-        KeyPublic = SelectedRecord.PublicKey;
+        KeyPrivate = NormalizeLineEndings(SelectedRecord.PrivateKey);
+        KeyPublic = NormalizeLineEndings(SelectedRecord.PublicKey);
         SetStatus("正在编辑：" + SelectedRecord.Name, StatusKind.Info);
     }
 
@@ -212,4 +277,11 @@ public partial class KeysViewModel : ViewModelBase
             KeyRecords.Add(record);
         }
     }
+
+    private static string NormalizeLineEndings(string? value)
+        => string.IsNullOrEmpty(value)
+            ? string.Empty
+            : value.Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace("\r", "\n", StringComparison.Ordinal)
+                .Replace("\n", Environment.NewLine, StringComparison.Ordinal);
 }

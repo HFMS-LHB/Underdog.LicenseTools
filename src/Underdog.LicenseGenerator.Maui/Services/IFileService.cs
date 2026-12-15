@@ -19,4 +19,12 @@ public interface IFileService
     Task ShowAlertAsync(string title, string message);
 
     Task<bool> ConfirmAsync(string title, string message, string accept = "确定", string cancel = "取消");
+
+    Task<string?> PromptAsync(
+        string title,
+        string message,
+        string? initialValue = null,
+        string? placeholder = null,
+        string accept = "确定",
+        string cancel = "取消");
 }

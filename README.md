@@ -352,7 +352,7 @@ dotnet publish src\samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x
 
 ### GitHub Actions 自动发布
 
-推送 `v*` 标签即可触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：先执行单元测试，再并行构建 Android APK 与 Windows MSIX 安装包并发布 GitHub Release，最后通过 NuGet Trusted Publishing（OIDC）自动发布 `Underdog.LicenseCore` 与 `Underdog.LicenseClient` 到 NuGet.org。
+推送 `v*` 标签即可触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：先执行单元测试，再并行构建 Android APK 与 Windows MSIX 安装包并发布 GitHub Release，最后通过 NuGet Trusted Publishing（OIDC）自动发布 `Underdog.LicenseCore`、`Underdog.LicenseClient` 与 `Underdog.LicenseSigning` 到 NuGet.org。
 
 ```powershell
 git tag v3.0.0
@@ -364,7 +364,7 @@ git push origin v3.0.0
 | `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（缓存 keystore 保证覆盖升级） |
 | `UnderdogLicenseTools-<version>-windows-x64.msix` | Windows x64 MSIX 安装包（CI 自签名） |
 | `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（安装 MSIX 前需导入至「本地计算机 → 受信任人」） |
-| `Underdog.LicenseCore` / `Underdog.LicenseClient` | NuGet 包（`net8.0` / `net10.0` / `net11.0`） |
+| `Underdog.LicenseCore` / `Underdog.LicenseClient` / `Underdog.LicenseSigning` | NuGet 包（`net8.0` / `net10.0` / `net11.0`） |
 
 ---
 

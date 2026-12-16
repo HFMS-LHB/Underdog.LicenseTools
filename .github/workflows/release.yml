@@ -200,6 +200,7 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           dotnet pack src/Underdog.LicenseCore/Underdog.LicenseCore.csproj -c Release -p:Version="$ver" -o packages --nologo
           dotnet pack src/Underdog.LicenseClient/Underdog.LicenseClient.csproj -c Release -p:Version="$ver" -o packages --nologo
+          dotnet pack src/Underdog.LicenseSigning/Underdog.LicenseSigning.csproj -c Release -p:Version="$ver" -o packages --nologo
           ls -lh packages
 
       - name: NuGet login (OIDC)

@@ -7,9 +7,15 @@
     <VersionPrefix>3.0.0</VersionPrefix>
     <Title>Underdog.LicenseSigning</Title>
     <Authors>Underdog</Authors>
-    <Description>厂商侧离线授权签发库（v3）：RSA 密钥对生成与 UGL3 全载荷签名授权签发。</Description>
+    <Description>厂商侧离线授权签发库（v3）：RSA 密钥对生成、UGL3 全载荷 RSA-SHA256 授权签发与载荷解析。仅限厂商服务端/发证工具使用，请勿分发给客户。</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/HFMS-LHB/Underdog.LicenseTools</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>c#;license;signing;rsa;underdog</PackageTags>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,6 +24,14 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Underdog.LicenseClient.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      多目标项目在跨目标（outer）评估时默认 None 项为空，README 必须在外层显式加入，
+      否则 dotnet pack 报 NU5039（包中不存在自述文件）。
+    -->
+    <None Include="README.md" Pack="true" PackagePath="README.md" Condition="'$(TargetFramework)' == ''" />
   </ItemGroup>
 
 </Project>

@@ -352,11 +352,26 @@ dotnet publish src\samples\Underdog.LicenseClient.Avalonia -c Release -r linux-x
 
 ### GitHub Actions 自动发布
 
-推送 `v*` 标签即可触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：先执行单元测试，再并行构建 Android APK 与 Windows MSIX 安装包并发布 GitHub Release，最后通过 NuGet Trusted Publishing（OIDC）自动发布 `Underdog.LicenseCore`、`Underdog.LicenseClient` 与 `Underdog.LicenseSigning` 到 NuGet.org。
+[`.github/workflows/release.yml`](.github/workflows/release.yml) 支持按 Tag 前缀分流发布，先执行单元测试，再按标签类型执行对应发布任务：
+
+| Tag 格式 | 示例 | 触发范围 |
+| --- | --- | --- |
+| `app-v*` | `app-v3.0.1` | 仅构建并发布发证工具安装包（Android APK + Windows MSIX/CER 到 GitHub Release），**不推送 NuGet** |
+| `pkg-v*` | `pkg-v3.0.1` | 仅打包并通过 NuGet Trusted Publishing（OIDC）推送 3 个核心 NuGet 包，**不构建 MAUI 安装包** |
+| `v*` | `v3.1.0` | 全量发布：先构建发证工具并创建 GitHub Release，完成后自动推送 3 个 NuGet 包 |
 
 ```powershell
-git tag v3.0.0
-git push origin v3.0.0
+# 仅发布发证工具（不推 NuGet）
+git tag app-v3.0.1
+git push origin app-v3.0.1
+
+# 仅发布 NuGet 核心包（不构建安装包）
+git tag pkg-v3.0.1
+git push origin pkg-v3.0.1
+
+# 全量发布（发证工具 + NuGet）
+git tag v3.1.0
+git push origin v3.1.0
 ```
 
 | 发布产物 | 说明 |

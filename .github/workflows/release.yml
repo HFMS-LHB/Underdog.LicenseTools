@@ -1,9 +1,16 @@
 name: release
 
-# 打 tag 发布正式版；手动触发也能出包（不创建 Release，只留 artifact）
+# 按 tag 前缀分流发布：
+# - app-v*：仅发布发证工具安装包（Android APK + Windows MSIX 到 GitHub Release），不推送 NuGet
+# - pkg-v*：仅打包并推送 3 个核心 NuGet 包，不构建 MAUI 安装包
+# - v*：全量发布（发证工具安装包 + GitHub Release + NuGet 包）
+# - 手动触发（workflow_dispatch）：仅构建安装包 artifact，不创建 Release 也不推送 NuGet
 on:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
+      - 'app-v*'
+      - 'pkg-v*'
   workflow_dispatch:
 
 permissions:
@@ -15,11 +22,56 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
-  # 先跑单元测试，挂了就不出包
+  # 先跑单元测试并解析本次发布计划，测试挂了就不出包
   test:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      build_app: ${{ steps.plan.outputs.build_app }}
+      publish_release: ${{ steps.plan.outputs.publish_release }}
+      publish_nuget: ${{ steps.plan.outputs.publish_nuget }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve release plan
+        id: plan
+        run: |
+          set -euo pipefail
+          case "${GITHUB_REF}" in
+            refs/tags/app-v*)
+              ver="${GITHUB_REF_NAME#app-v}"
+              build_app="true"
+              publish_release="true"
+              publish_nuget="false"
+              ;;
+            refs/tags/pkg-v*)
+              ver="${GITHUB_REF_NAME#pkg-v}"
+              build_app="false"
+              publish_release="false"
+              publish_nuget="true"
+              ;;
+            refs/tags/v*)
+              ver="${GITHUB_REF_NAME#v}"
+              build_app="true"
+              publish_release="true"
+              publish_nuget="true"
+              ;;
+            *)
+              ver="0.0.${GITHUB_RUN_NUMBER}"
+              build_app="true"
+              publish_release="false"
+              publish_nuget="false"
+              ;;
+          esac
+          if [[ -z "${ver}" ]]; then
+            echo "::error::无法从标签解析版本号：${GITHUB_REF_NAME}"
+            exit 1
+          fi
+          echo "version=${ver}" >> "$GITHUB_OUTPUT"
+          echo "build_app=${build_app}" >> "$GITHUB_OUTPUT"
+          echo "publish_release=${publish_release}" >> "$GITHUB_OUTPUT"
+          echo "publish_nuget=${publish_nuget}" >> "$GITHUB_OUTPUT"
+          echo "Release plan: version=${ver}, build_app=${build_app}, publish_release=${publish_release}, publish_nuget=${publish_nuget}"
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -30,6 +82,7 @@ jobs:
   # Android：优先使用 GitHub Secrets 固定 Release Keystore 签名，未配置时回退到缓存 debug keystore；只出 arm64
   android:
     needs: test
+    if: needs.test.outputs.build_app == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,15 +129,6 @@ jobs:
             ~/.android
           key: android-debug-keystore-v1
 
-      - name: Resolve version
-        id: ver
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "display=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "display=0.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Publish arm64 APK
         env:
           ANDROID_SIGNING_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -99,7 +143,7 @@ jobs:
             -p:AndroidPackageFormat=apk
             -p:RuntimeIdentifier=android-arm64
             -p:EmbedAssembliesIntoApk=true
-            -p:ApplicationDisplayVersion=${{ steps.ver.outputs.display }}
+            -p:ApplicationDisplayVersion=${{ needs.test.outputs.version }}
             -p:ApplicationVersion=${{ github.run_number }}
           )
           if [[ "${{ steps.signing.outputs.mode }}" == "release" ]]; then
@@ -127,6 +171,7 @@ jobs:
   # Windows：CI 现场生成自签名证书，出 x64 MSIX + .cer
   windows:
     needs: test
+    if: needs.test.outputs.build_app == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -137,17 +182,6 @@ jobs:
 
       - name: Install MAUI Windows workload
         run: dotnet workload install maui-windows --skip-sign-check
-
-      - name: Resolve version
-        id: ver
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') {
-            $display = $env:GITHUB_REF_NAME -replace '^v', ''
-          } else {
-            $display = "0.0.$($env:GITHUB_RUN_NUMBER)"
-          }
-          "display=$display" >> $env:GITHUB_OUTPUT
 
       # 自签名证书：CN 必须与 Package.appxmanifest 的 Publisher 一致（CN=Underdog）
       - name: Create self-signed certificate
@@ -183,7 +217,7 @@ jobs:
             -p:PackageCertificateThumbprint=$env:PFX_THUMBPRINT `
             -p:PackageCertificateKeyFile="$env:PFX_PATH" `
             -p:PackageCertificatePassword=$env:PFX_PASS `
-            -p:ApplicationDisplayVersion=${{ steps.ver.outputs.display }} `
+            -p:ApplicationDisplayVersion=${{ needs.test.outputs.version }} `
             -p:ApplicationVersion=${{ github.run_number }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -196,10 +230,10 @@ jobs:
             UnderdogLicenseTools.cer
           if-no-files-found: error
 
-  # 打 tag 时把两个平台的产物挂到 GitHub Release
+  # app-v* 或 v* 标签：把两个平台的产物挂到 GitHub Release
   release:
-    needs: [android, windows]
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [test, android, windows]
+    if: needs.test.outputs.publish_release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -211,7 +245,7 @@ jobs:
       - name: Rename artifacts
         run: |
           set -euo pipefail
-          ver="${GITHUB_REF_NAME#v}"
+          ver="${{ needs.test.outputs.version }}"
           mkdir -p out
 
           apk=$(find dist -name '*-Signed.apk' | head -n1)
@@ -227,10 +261,15 @@ jobs:
           files: out/**
           generate_release_notes: true
 
-  # Release 创建成功后，通过 NuGet Trusted Publishing (OIDC) 自动发布 NuGet 包
+  # pkg-v*（仅发包）或 v*（Release 完成后）：通过 NuGet Trusted Publishing (OIDC) 自动发布 NuGet 包
   nuget:
-    needs: release
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [test, release]
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.test.result == 'success' &&
+      needs.test.outputs.publish_nuget == 'true' &&
+      (needs.test.outputs.publish_release != 'true' || needs.release.result == 'success')
     runs-on: ubuntu-latest
     environment: Production
     permissions:
@@ -245,7 +284,7 @@ jobs:
 
       - name: Pack NuGet packages
         run: |
-          ver="${GITHUB_REF_NAME#v}"
+          ver="${{ needs.test.outputs.version }}"
           dotnet pack src/Underdog.LicenseCore/Underdog.LicenseCore.csproj -c Release -p:Version="$ver" -o packages --nologo
           dotnet pack src/Underdog.LicenseClient/Underdog.LicenseClient.csproj -c Release -p:Version="$ver" -o packages --nologo
           dotnet pack src/Underdog.LicenseSigning/Underdog.LicenseSigning.csproj -c Release -p:Version="$ver" -o packages --nologo

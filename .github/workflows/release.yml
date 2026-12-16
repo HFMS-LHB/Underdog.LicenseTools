@@ -205,14 +205,19 @@ jobs:
       - name: Publish x64 MSIX
         shell: pwsh
         run: |
+          $msixDir = Join-Path $env:GITHUB_WORKSPACE 'msix-out'
+          New-Item -ItemType Directory -Force -Path $msixDir | Out-Null
           dotnet publish src/Underdog.LicenseGenerator.Maui/Underdog.LicenseGenerator.Maui.csproj `
             -f net11.0-windows10.0.19041.0 `
             -c Release `
+            -p:RuntimeIdentifier=win-x64 `
             -p:WindowsPackageType=MSIX `
+            -p:WindowsAppSDKSelfContained=true `
             -p:EnableMsixTooling=true `
             -p:GenerateAppxPackageOnBuild=true `
             -p:UapAppxPackageBuildMode=SideloadOnly `
             -p:AppxBundle=Never `
+            -p:AppxPackageDir="$msixDir\" `
             -p:AppxPackageSigningEnabled=true `
             -p:PackageCertificateThumbprint=$env:PFX_THUMBPRINT `
             -p:PackageCertificateKeyFile="$env:PFX_PATH" `
@@ -221,12 +226,38 @@ jobs:
             -p:ApplicationVersion=${{ github.run_number }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+          # 仅选取应用本体 x64 MSIX，排除 Dependencies 目录中的依赖包并校验清单
+          $msix = Get-ChildItem -Path $msixDir -Recurse -File -Filter 'Underdog.LicenseGenerator.Maui*_x64.msix' |
+            Where-Object { $_.FullName -notmatch '[\\/]Dependencies[\\/]' } |
+            Select-Object -First 1
+          if (-not $msix) {
+            Write-Error "未找到应用本体 x64 MSIX 产物：$msixDir"
+            Get-ChildItem -Path $msixDir -Recurse | Select-Object FullName
+            exit 1
+          }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($msix.FullName)
+          try {
+            $sr = New-Object System.IO.StreamReader($zip.GetEntry('AppxManifest.xml').Open())
+            [xml]$manifest = $sr.ReadToEnd()
+            $sr.Close()
+          } finally {
+            $zip.Dispose()
+          }
+          $identity = $manifest.Package.Identity
+          Write-Host "Verified MSIX: $($msix.Name) | Name=$($identity.Name) | Arch=$($identity.ProcessorArchitecture) | Version=$($identity.Version)"
+          if ($identity.Name -ne 'com.underdog.licensetools' -or $identity.ProcessorArchitecture -ne 'x64') {
+            Write-Error "MSIX 清单校验失败：Name=$($identity.Name), Arch=$($identity.ProcessorArchitecture)"
+            exit 1
+          }
+          Copy-Item -Path $msix.FullName -Destination (Join-Path $env:GITHUB_WORKSPACE 'UnderdogLicenseTools.msix') -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
-            **/*.msix
-            **/*.appx
+            UnderdogLicenseTools.msix
             UnderdogLicenseTools.cer
           if-no-files-found: error
 
@@ -249,9 +280,9 @@ jobs:
           mkdir -p out
 
           apk=$(find dist -name '*-Signed.apk' | head -n1)
-          msix=$(find dist \( -name '*.msix' -o -name '*.appx' \) | head -n1)
+          msix="dist/UnderdogLicenseTools.msix"
           test -n "$apk"  && cp "$apk"  "out/UnderdogLicenseTools-${ver}-android-arm64v8.apk"
-          test -n "$msix" && cp "$msix" "out/UnderdogLicenseTools-${ver}-windows-x64.msix"
+          test -f "$msix" && cp "$msix" "out/UnderdogLicenseTools-${ver}-windows-x64.msix"
           [ -f dist/UnderdogLicenseTools.cer ] && cp dist/UnderdogLicenseTools.cer "out/UnderdogLicenseTools-${ver}-windows-x64.cer"
 
           ls -lh out

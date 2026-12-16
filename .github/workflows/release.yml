@@ -27,7 +27,7 @@ jobs:
 
       - run: dotnet test src/Underdog.LicenseClient.Tests/Underdog.LicenseClient.Tests.csproj -c Release --nologo
 
-  # Android：debug 签名，只出 arm64
+  # Android：优先使用 GitHub Secrets 固定 Release Keystore 签名，未配置时回退到缓存 debug keystore；只出 arm64
   android:
     needs: test
     runs-on: ubuntu-latest
@@ -41,8 +41,34 @@ jobs:
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android --skip-sign-check
 
-      # 缓存 debug keystore：否则每次 CI 生成的签名密钥都不同，覆盖安装会失败
+      # 优先使用 GitHub Secrets 中的固定签名密钥，避免 actions/cache 7 天未访问被清理导致无法覆盖安装；
+      # 未配置 ANDROID_KEYSTORE_BASE64 时自动回退到缓存的 debug keystore。
+      - name: Prepare Android signing
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${KEYSTORE_B64}" ]]; then
+            if [[ -z "${STORE_PASS}" || -z "${KEY_ALIAS}" ]]; then
+              echo "::error::已配置 ANDROID_KEYSTORE_BASE64，但缺少 ANDROID_KEYSTORE_PASSWORD 或 ANDROID_KEY_ALIAS。"
+              exit 1
+            fi
+            keystore_path="${RUNNER_TEMP}/android-release.keystore"
+            printf '%s' "${KEYSTORE_B64}" | tr -d '[:space:]' | base64 --decode > "${keystore_path}"
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${keystore_path}" >> "$GITHUB_OUTPUT"
+            echo "使用 GitHub Secrets 中的固定 Release Keystore 签名。"
+          else
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 ANDROID_KEYSTORE_BASE64，回退到缓存 debug keystore 签名（缓存 7 天未访问会被清理，可能导致后续无法覆盖安装）。"
+          fi
+
+      # 兼容回退：未配置固定签名密钥时，缓存 debug keystore
       - name: Cache Android debug keystore
+        if: steps.signing.outputs.mode == 'debug'
         uses: actions/cache@v4
         with:
           path: |
@@ -60,15 +86,37 @@ jobs:
           fi
 
       - name: Publish arm64 APK
-        run: >
-          dotnet publish src/Underdog.LicenseGenerator.Maui/Underdog.LicenseGenerator.Maui.csproj
-          -f net11.0-android
-          -c Release
-          -p:RuntimeIdentifier=android-arm64
-          -p:EmbedAssembliesIntoApk=true
-          -p:AndroidKeyStore=false
-          -p:ApplicationDisplayVersion=${{ steps.ver.outputs.display }}
-          -p:ApplicationVersion=${{ github.run_number }}
+        env:
+          ANDROID_SIGNING_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNING_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          common_args=(
+            src/Underdog.LicenseGenerator.Maui/Underdog.LicenseGenerator.Maui.csproj
+            -f net11.0-android
+            -c Release
+            -p:AndroidPackageFormat=apk
+            -p:RuntimeIdentifier=android-arm64
+            -p:EmbedAssembliesIntoApk=true
+            -p:ApplicationDisplayVersion=${{ steps.ver.outputs.display }}
+            -p:ApplicationVersion=${{ github.run_number }}
+          )
+          if [[ "${{ steps.signing.outputs.mode }}" == "release" ]]; then
+            dotnet publish "${common_args[@]}" \
+              -p:AndroidKeyStore=true \
+              -p:AndroidSigningKeyStore="${{ steps.signing.outputs.keystore_path }}" \
+              -p:AndroidSigningKeyAlias="${ANDROID_SIGNING_KEY_ALIAS}" \
+              -p:AndroidSigningStorePass=env:ANDROID_SIGNING_STORE_PASS \
+              -p:AndroidSigningKeyPass=env:ANDROID_SIGNING_KEY_PASS
+          else
+            dotnet publish "${common_args[@]}" \
+              -p:AndroidKeyStore=false
+          fi
+
+      - name: Clean up temporary keystore
+        if: always() && steps.signing.outputs.mode == 'release'
+        run: rm -f "${{ steps.signing.outputs.keystore_path }}"
 
       - uses: actions/upload-artifact@v4
         with:

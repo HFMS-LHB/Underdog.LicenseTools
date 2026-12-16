@@ -306,7 +306,7 @@ var token = LicenseSigner.IssueLicense(
 - **密钥管理页**：保存多组 `[名称 | 私钥 | 公钥]` 记录，支持一键生成 RSA 密钥对、新增、编辑、**重命名**与删除。
 - **设置与 WebDAV 备份**：
   - 支持跟随系统 / 浅色 / 深色主题切换；
-  - 支持配置 WebDAV 目录测试连接、手动/变更自动备份密钥记录（`license-keys-{windows|android}-{yyyyMMdd-HHmmss}.json`）及**无覆盖合并恢复**（同名同内容自动跳过，同名不同内容自动改名保留，不删除本机记录）。
+  - 支持配置 WebDAV 服务器地址与备份文件夹（留空默认 `UnderdogLicense`）、测试连接、手动/变更自动备份密钥记录（`license-keys-{windows|android}-{yyyyMMdd-HHmmss}.json`）及**无覆盖合并恢复**（同名同内容自动跳过，同名不同内容自动改名保留，不删除本机记录）。
 
 ### 界面预览
 
@@ -361,7 +361,7 @@ git push origin v3.0.0
 
 | 发布产物 | 说明 |
 | --- | --- |
-| `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（缓存 keystore 保证覆盖升级） |
+| `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（优先使用 GitHub Secrets 固定签名密钥，未配置时回退至缓存 debug keystore） |
 | `UnderdogLicenseTools-<version>-windows-x64.msix` | Windows x64 MSIX 安装包（CI 自签名） |
 | `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（安装 MSIX 前需导入至「本地计算机 → 受信任人」） |
 | `Underdog.LicenseCore` / `Underdog.LicenseClient` / `Underdog.LicenseSigning` | NuGet 包（`net8.0` / `net10.0` / `net11.0`） |

@@ -3,8 +3,6 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using Microsoft.Maui.Graphics;
-
 using Underdog.LicenseGenerator.Maui.Models;
 using Underdog.LicenseGenerator.Maui.Services;
 
@@ -20,7 +18,6 @@ public partial class BackupViewModel : ViewModelBase
 
     private const int BackupPageSize = 8;
 
-    private bool _initialized;
     private bool _loadingSettings;
     private int _visibleBackupCount;
     private Timer? _settingsSaveTimer;
@@ -41,10 +38,10 @@ public partial class BackupViewModel : ViewModelBase
         WebDavServerUrl = string.Empty;
         WebDavUserName = string.Empty;
         WebDavPassword = string.Empty;
-        StatusMessage = string.Empty;
-        StatusColor = Colors.Gray;
+        IsPasswordHidden = true;
+        SettingsSavedHint = string.Empty;
         LastBackupText = "尚未备份。";
-        EmptyListText = "点击“刷新”获取云端备份列表。";
+        EmptyListText = "填写 WebDAV 地址后点击“刷新”获取云端备份列表。";
         BackupCountText = string.Empty;
         RemoteBackups = new ObservableCollection<RemoteBackupItem>();
     }
@@ -63,7 +60,14 @@ public partial class BackupViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool WebDavAutoBackup { get; set; }
 
-    public bool IsNotBusy => !IsBusy;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PasswordToggleText))]
+    public partial bool IsPasswordHidden { get; set; }
+
+    public string PasswordToggleText => IsPasswordHidden ? "显示" : "隐藏";
+
+    [ObservableProperty]
+    public partial string SettingsSavedHint { get; set; }
 
     [ObservableProperty]
     public partial string LastBackupText { get; set; }
@@ -78,27 +82,12 @@ public partial class BackupViewModel : ViewModelBase
 
     public string BackupSourceText => "当前设备来源：" + WebDavBackupService.PlatformName;
 
-    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    public async Task RefreshOnAppearingAsync()
     {
-        base.OnPropertyChanged(e);
-        if (e.PropertyName == nameof(IsBusy))
-        {
-            OnPropertyChanged(nameof(IsNotBusy));
-        }
-    }
-
-    public async Task InitializeAsync()
-    {
-        if (_initialized)
-        {
-            return;
-        }
-
-        _initialized = true;
         await LoadSettingsAsync();
         if (WebDavBackupService.IsConfigured(BuildSettings()))
         {
-            await RefreshBackupsAsync();
+            await RefreshBackupsCoreAsync(updateStatus: false);
         }
     }
 
@@ -111,8 +100,19 @@ public partial class BackupViewModel : ViewModelBase
     partial void OnWebDavAutoBackupChanged(bool value) => ScheduleSettingsSave();
 
     [RelayCommand]
+    private void TogglePasswordVisibility()
+    {
+        IsPasswordHidden = !IsPasswordHidden;
+    }
+
+    [RelayCommand]
     private async Task TestConnectionAsync()
     {
+        if (IsBusy)
+        {
+            return;
+        }
+
         var settings = BuildSettings();
         if (!WebDavBackupService.IsConfigured(settings))
         {
@@ -121,9 +121,10 @@ public partial class BackupViewModel : ViewModelBase
         }
 
         await _settingsStore.SaveAsync(settings);
+        SettingsSavedHint = "✓ 配置已保存";
 
         IsBusy = true;
-        SetStatus("正在测试连接…", StatusKind.Info);
+        SetStatus("正在测试连接…", StatusKind.Info, autoDismiss: false);
         try
         {
             var result = await _backup.TestConnectionAsync(settings);
@@ -174,7 +175,7 @@ public partial class BackupViewModel : ViewModelBase
         }
 
         IsBusy = true;
-        SetStatus("正在备份…", StatusKind.Info);
+        SetStatus("正在上传密钥备份…", StatusKind.Info, autoDismiss: false);
         WebDavBackupResult? result = null;
         try
         {
@@ -222,7 +223,7 @@ public partial class BackupViewModel : ViewModelBase
             RemoteBackups.Clear();
             BackupCountText = string.Empty;
             OnPropertyChanged(nameof(HasMoreBackups));
-            EmptyListText = "填写 WebDAV 地址并保存后即可查看云端备份。";
+            EmptyListText = "填写 WebDAV 地址后即可查看云端备份。";
             return;
         }
 
@@ -307,7 +308,7 @@ public partial class BackupViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            SetStatus("正在下载 " + item.FileName + "…", StatusKind.Info);
+            SetStatus("正在下载 " + item.FileName + "…", StatusKind.Info, autoDismiss: false);
             var download = await _backup.DownloadBackupAsync(settings, item.Entry);
             if (!download.Success || download.Document == null)
             {
@@ -323,12 +324,12 @@ public partial class BackupViewModel : ViewModelBase
                 $"新增 {merge.Added} 条，跳过 {merge.Skipped} 条完全相同记录，重命名 {merge.Renamed} 条同名但内容不同的记录。";
             if (merge.RenamedDetails.Count > 0)
             {
-                summary += "\n\n重命名：\n" + string.Join("\n", merge.RenamedDetails.Take(10));
+                summary += "\n\n重命名明细：\n" + string.Join("\n", merge.RenamedDetails.Take(10));
             }
 
             if (merge.Added == 0)
             {
-                SetStatus("没有需要导入的新记录。", StatusKind.Warning);
+                SetStatus("没有需要导入的新记录，本机密钥未改动。", StatusKind.Info);
                 await _files.ShowAlertAsync("恢复备份", summary + "\n\n未修改本机密钥。");
                 return;
             }
@@ -336,7 +337,7 @@ public partial class BackupViewModel : ViewModelBase
             if (!await _files.ConfirmAsync(
                     "恢复备份",
                     summary + "\n\n是否合并到本机密钥？（不会覆盖已有记录）",
-                    "合并",
+                    "合并导入",
                     "取消"))
             {
                 SetStatus("已取消恢复。", StatusKind.Info);
@@ -344,7 +345,7 @@ public partial class BackupViewModel : ViewModelBase
             }
 
             await _keyStore.SaveAsync(merge.Records);
-            SetStatus($"已从 {item.FileName} 恢复：新增 {merge.Added} 条。", StatusKind.Success);
+            SetStatus($"已从 {item.FileName} 合并恢复：新增 {merge.Added} 条记录。", StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -369,8 +370,8 @@ public partial class BackupViewModel : ViewModelBase
         => _allBackups.Count == 0
             ? string.Empty
             : _visibleBackupCount < _allBackups.Count
-                ? $"共 {_allBackups.Count} 个备份，已显示最新 {_visibleBackupCount} 个"
-                : $"共 {_allBackups.Count} 个备份";
+                ? $"共 {_allBackups.Count} 个云端备份，已显示最新 {_visibleBackupCount} 个"
+                : $"共 {_allBackups.Count} 个云端备份";
 
     private async Task LoadSettingsAsync()
     {
@@ -385,11 +386,6 @@ public partial class BackupViewModel : ViewModelBase
             _lastBackupUtc = settings.LastBackupUtc;
             _lastBackupFileName = settings.LastBackupFileName;
             UpdateLastBackupText();
-            SetStatus(
-                WebDavBackupService.IsConfigured(settings)
-                    ? "已加载 WebDAV 设置。"
-                    : "填写 WebDAV 地址后即可备份/恢复。",
-                StatusKind.Info);
         }
         finally
         {
@@ -414,12 +410,26 @@ public partial class BackupViewModel : ViewModelBase
             return;
         }
 
+        SettingsSavedHint = "正在保存配置…";
         _settingsSaveTimer ??= new Timer(
-            _ => _ = _settingsStore.SaveAsync(BuildSettings()),
+            _ => _ = SaveSettingsFromTimerAsync(),
             null,
             Timeout.Infinite,
             Timeout.Infinite);
         _settingsSaveTimer.Change(500, Timeout.Infinite);
+    }
+
+    private async Task SaveSettingsFromTimerAsync()
+    {
+        try
+        {
+            await _settingsStore.SaveAsync(BuildSettings());
+            MainThread.BeginInvokeOnMainThread(() => SettingsSavedHint = "✓ 配置已自动保存");
+        }
+        catch (Exception)
+        {
+            MainThread.BeginInvokeOnMainThread(() => SettingsSavedHint = "⚠ 配置保存失败");
+        }
     }
 
     private async Task RememberBackupAsync(string? fileName)

@@ -3,81 +3,209 @@
     x:Class="Underdog.LicenseGenerator.Maui.Views.MachineCodePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Underdog.LicenseGenerator.Maui.Views.Controls"
     xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
     x:DataType="vm:MachineCodeViewModel"
-    Title="机器码"
-    BackgroundColor="{AppThemeBinding Light=#F3F4F6, Dark=#111827}">
+    Title="本机机器码">
 
-    <ScrollView>
-        <VerticalStackLayout Padding="16,16,16,28" Spacing="12">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView Grid.Row="0">
+            <Grid
+                x:Name="MachineGrid"
+                ColumnDefinitions="*"
+                ColumnSpacing="16"
+                HorizontalOptions="Fill"
+                MaximumWidthRequest="1360"
+                Padding="18,16,18,24"
+                RowDefinitions="Auto,Auto"
+                RowSpacing="16">
 
-            <Label
-                Text="Windows 端可读取本机硬件并生成机器码；Android 端请使用客户 Windows 机器码。"
-                Style="{StaticResource Hint}" />
+                <!--  左侧：硬件组合与匹配规则  -->
+                <Border
+                    x:Name="ConfigPanel"
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    Style="{StaticResource Card}"
+                    VerticalOptions="Start">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Style="{StaticResource SectionTitle}" Text="本机硬件采集组合" />
+                                <Label Style="{StaticResource Hint}" Text="勾选参与生成 UGM3 机器码的硬件项，实时显示本机采集状态。" />
+                            </VerticalStackLayout>
+                            <Button
+                                Grid.Column="1"
+                                Command="{Binding RefreshHardwareCommand}"
+                                IsEnabled="{Binding IsNotBusy}"
+                                Style="{StaticResource SecondaryButton}"
+                                Text="重新读取"
+                                VerticalOptions="Center" />
+                        </Grid>
 
-            <Label
-                Text="{Binding StatusMessage}"
-                TextColor="{Binding StatusColor}"
-                FontSize="13" />
+                        <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                            <Button
+                                Margin="0,0,8,4"
+                                Command="{Binding SelectRecommendedCommand}"
+                                Style="{StaticResource ChipButton}"
+                                Text="推荐稳定组合" />
+                            <Button
+                                Margin="0,0,0,4"
+                                Command="{Binding SelectAllCommand}"
+                                Style="{StaticResource ChipButton}"
+                                Text="全选" />
+                        </FlexLayout>
 
-            <!-- 硬件组合 -->
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="硬件组合" Style="{StaticResource SectionTitle}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding HardwareItems}" Spacing="2">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:HardwareOptionItem">
-                                <HorizontalStackLayout Spacing="8">
-                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                                    <Label Text="{Binding Label}" VerticalOptions="Center" />
-                                </HorizontalStackLayout>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding HardwareItems}" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HardwareOptionItem">
+                                    <Border
+                                        Padding="10,6"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
+                                        Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
+                                        StrokeShape="RoundRectangle 8"
+                                        StrokeThickness="1">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalOptions="Center" />
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label FontAttributes="Bold" FontSize="13" Text="{Binding Label}" />
+                                                <Label
+                                                    FontSize="11"
+                                                    LineBreakMode="TailTruncation"
+                                                    MaxLines="1"
+                                                    Style="{StaticResource Hint}"
+                                                    Text="{Binding StatusSummary}">
+                                                    <Label.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAvailable}" TargetType="Label" Value="False">
+                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                            </VerticalStackLayout>
+                                            <Label
+                                                Grid.Column="2"
+                                                FontSize="11"
+                                                Style="{StaticResource SuccessText}"
+                                                Text="可用"
+                                                VerticalOptions="Center">
+                                                <Label.Triggers>
+                                                    <DataTrigger Binding="{Binding IsAvailable}" TargetType="Label" Value="False">
+                                                        <Setter Property="Text" Value="不可用" />
+                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Style="{StaticResource FieldLabel}" Text="硬件匹配容错规则" />
+                            <Border Style="{StaticResource InputContainer}">
+                                <Picker
+                                    ItemDisplayBinding="{Binding Text, x:DataType=vm:MatchRequirementOption}"
+                                    ItemsSource="{Binding MatchRequirements}"
+                                    SelectedItem="{Binding SelectedMatchRequirement, Mode=TwoWay}" />
+                            </Border>
+                            <Label Style="{StaticResource Hint}" Text="{Binding SelectionRuleSummary}" />
+                        </VerticalStackLayout>
+
+                        <Button
+                            Command="{Binding GenerateSerialNoCommand}"
+                            HeightRequest="42"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Text="生成本机机器码" />
                     </VerticalStackLayout>
-                    <Label Text="匹配要求" Style="{StaticResource Hint}" />
-                    <Picker
-                        ItemsSource="{Binding MatchRequirements}"
-                        ItemDisplayBinding="{Binding Text}"
-                        SelectedItem="{Binding SelectedMatchRequirement, Mode=TwoWay}" />
-                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
-                        <Button Text="推荐组合" Command="{Binding SelectRecommendedCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
-                        <Button Text="全选" Command="{Binding SelectAllCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
-                        <Button Text="读取本机硬件" Command="{Binding RefreshHardwareCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" IsEnabled="{Binding IsSupported}" />
-                    </FlexLayout>
-                </VerticalStackLayout>
-            </Border>
+                </Border>
 
-            <!-- 机器码 -->
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="机器码" Style="{StaticResource SectionTitle}" />
-                    <Editor
-                        Text="{Binding Workspace.SerialNo, Mode=TwoWay}"
-                        Placeholder="生成或打开机器码后显示..."
-                        HeightRequest="96"
-                        Style="{StaticResource CodeEditor}"
-                        IsSpellCheckEnabled="False"
-                        IsTextPredictionEnabled="False" />
-                    <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="End">
-                        <Button Text="生成机器码" Command="{Binding GenerateSerialNoCommand}" IsEnabled="{Binding IsSupported}" Margin="0,4,8,4" />
-                        <Button Text="打开机器码文件" Command="{Binding OpenSerialNoCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
-                        <Button Text="复制机器码" Command="{Binding CopySerialNoCommand}" Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" />
-                    </FlexLayout>
-                </VerticalStackLayout>
-            </Border>
+                <!--  右侧：机器码结果 + 机器码解析 + 可折叠本机完整诊断  -->
+                <VerticalStackLayout
+                    x:Name="ResultPanel"
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    Spacing="14"
+                    VerticalOptions="Start">
 
-            <!-- 硬件详情 -->
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="本机硬件详情" Style="{StaticResource SectionTitle}" />
-                    <Editor
-                        Text="{Binding HardwareInfoText}"
-                        IsReadOnly="True"
-                        HeightRequest="160"
-                        Style="{StaticResource CodeEditor}" />
-                </VerticalStackLayout>
-            </Border>
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Style="{StaticResource SectionTitle}" Text="机器码（UGM3）" />
+                            <Label Style="{StaticResource Hint}" Text="生成或打开的机器码会自动同步到“授权签发”页。" />
 
-        </VerticalStackLayout>
-    </ScrollView>
+                            <Border Style="{StaticResource InputContainer}">
+                                <Editor
+                                    HeightRequest="112"
+                                    Placeholder="点击左侧“生成本机机器码”或打开已有机器码文件..."
+                                    Style="{StaticResource CodeEditor}"
+                                    Text="{Binding Workspace.SerialNo, Mode=TwoWay}" />
+                            </Border>
+
+                            <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                                <Button
+                                    Margin="0,0,8,6"
+                                    Command="{Binding GoToIssueLicenseCommand}"
+                                    IsEnabled="{Binding HasSerialNo}"
+                                    Text="用此机器码去签发 →" />
+                                <Button
+                                    Margin="0,0,8,6"
+                                    Command="{Binding CopySerialNoCommand}"
+                                    IsEnabled="{Binding HasSerialNo}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="复制机器码" />
+                                <Button
+                                    Margin="0,0,0,6"
+                                    Command="{Binding OpenSerialNoCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="打开机器码文件" />
+                            </FlexLayout>
+
+                            <VerticalStackLayout
+                                IsVisible="{Binding HasParsedMachineCode}"
+                                Spacing="6">
+                                <Label Style="{StaticResource FieldLabel}" Text="当前机器码解析结果" />
+                                <Border Style="{StaticResource InputContainer}">
+                                    <Editor
+                                        HeightRequest="136"
+                                        IsReadOnly="True"
+                                        Style="{StaticResource CodeEditor}"
+                                        Text="{Binding ParsedMachineCodeText}" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!--  可折叠的本机完整硬件诊断（与机器码解析彻底分离）  -->
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Style="{StaticResource SectionTitle}" Text="本机硬件完整诊断" VerticalOptions="Center" />
+                                <Button
+                                    Grid.Column="1"
+                                    Command="{Binding ToggleDiagnosticCommand}"
+                                    Style="{StaticResource GhostButton}"
+                                    Text="{Binding DiagnosticToggleText}" />
+                            </Grid>
+
+                            <Border
+                                IsVisible="{Binding IsDiagnosticExpanded}"
+                                Style="{StaticResource InputContainer}">
+                                <Editor
+                                    HeightRequest="180"
+                                    IsReadOnly="True"
+                                    Style="{StaticResource CodeEditor}"
+                                    Text="{Binding LocalHardwareInfoText}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+            </Grid>
+        </ScrollView>
+
+        <controls:StatusBanner
+            Grid.Row="1"
+            DismissCommand="{Binding ClearStatusCommand}"
+            Kind="{Binding StatusKind}"
+            Message="{Binding StatusMessage}" />
+    </Grid>
 </ContentPage>

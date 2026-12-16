@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using Underdog.LicenseGenerator.Maui.Services;
 using Underdog.LicenseClient;
+using Underdog.LicenseGenerator.Maui.Services;
 
 #if WINDOWS
 using Client = Underdog.LicenseClient.LicenseClient;
@@ -15,7 +16,7 @@ using Client = Underdog.LicenseClient.LicenseClient;
 namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
 /// <summary>
-/// 机器码页：Windows 端读取本机硬件并生成机器码；Android 端不采集硬件，只提示使用客户机器码。
+/// 本机机器码页（Windows 桌面端）：读取本机硬件并生成 UGM3 机器码，支持一键带入授权签发页。
 /// </summary>
 public partial class MachineCodeViewModel : ViewModelBase
 {
@@ -29,6 +30,11 @@ public partial class MachineCodeViewModel : ViewModelBase
         HardwareItems = new ObservableCollection<HardwareOptionItem>(
             HardwareComponentCatalog.All.Select(d => new HardwareOptionItem(d, d.IsDefault)));
 
+        foreach (var item in HardwareItems)
+        {
+            item.PropertyChanged += OnHardwareItemPropertyChanged;
+        }
+
         MatchRequirements = new ObservableCollection<MatchRequirementOption>
         {
             new(-1, "自动 N-1 容错（推荐）"),
@@ -38,7 +44,13 @@ public partial class MachineCodeViewModel : ViewModelBase
         };
 
         SelectedMatchRequirement = MatchRequirements[0];
-        HardwareInfoText = string.Empty;
+        LocalHardwareInfoText = string.Empty;
+        ParsedMachineCodeText = string.Empty;
+        SelectionRuleSummary = string.Empty;
+
+        Workspace.PropertyChanged += OnWorkspacePropertyChanged;
+        UpdateSelectionRuleSummary();
+        UpdateParsedSummary();
     }
 
     public LicenseWorkspace Workspace { get; }
@@ -53,19 +65,78 @@ public partial class MachineCodeViewModel : ViewModelBase
     public partial MatchRequirementOption? SelectedMatchRequirement { get; set; }
 
     [ObservableProperty]
-    public partial string HardwareInfoText { get; set; }
+    public partial string SelectionRuleSummary { get; set; }
+
+    [ObservableProperty]
+    public partial string LocalHardwareInfoText { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasParsedMachineCode))]
+    public partial string ParsedMachineCodeText { get; set; }
+
+    public bool HasParsedMachineCode => !string.IsNullOrWhiteSpace(ParsedMachineCodeText);
+
+    public bool HasSerialNo => !string.IsNullOrWhiteSpace(Workspace.SerialNo);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DiagnosticToggleText))]
+    public partial bool IsDiagnosticExpanded { get; set; }
+
+    public string DiagnosticToggleText => IsDiagnosticExpanded
+        ? "收起完整硬件诊断 ▲"
+        : "展开完整硬件诊断 ▼";
 
     public HardwareComponent SelectedComponents
         => HardwareItems
             .Where(item => item.IsSelected)
             .Aggregate(HardwareComponent.None, (current, item) => current | item.Component);
 
+    partial void OnSelectedMatchRequirementChanged(MatchRequirementOption? value)
+    {
+        UpdateSelectionRuleSummary();
+    }
+
+    private void OnHardwareItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(HardwareOptionItem.IsSelected) or nameof(HardwareOptionItem.IsAvailable))
+        {
+            UpdateSelectionRuleSummary();
+        }
+    }
+
+    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LicenseWorkspace.SerialNo))
+        {
+            OnPropertyChanged(nameof(HasSerialNo));
+            UpdateParsedSummary();
+        }
+    }
+
     public async Task InitializeAsync()
     {
-        if (IsSupported && HardwareInfoText.Length == 0)
+        if (IsSupported && LocalHardwareInfoText.Length == 0)
         {
             await RefreshHardwareAsync();
         }
+    }
+
+    [RelayCommand]
+    private void ToggleDiagnostic()
+    {
+        IsDiagnosticExpanded = !IsDiagnosticExpanded;
+    }
+
+    [RelayCommand]
+    private async Task GoToIssueLicenseAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Workspace.SerialNo))
+        {
+            SetStatus("请先生成或打开一条机器码。", StatusKind.Warning);
+            return;
+        }
+
+        await AppShell.NavigateToSectionAsync("license");
     }
 
     [RelayCommand]
@@ -95,9 +166,9 @@ public partial class MachineCodeViewModel : ViewModelBase
 
             Workspace.SerialNo = serialNo;
             var detail = LicenseCore.GetSerialNoDetail(serialNo);
-            HardwareInfoText = detail?.ToDisplayString() ?? "机器码解析失败。";
+            ParsedMachineCodeText = detail?.ToDisplayString() ?? "机器码解析失败。";
             SetStatus(
-                $"机器码已生成，参与硬件 {detail?.Components.Count ?? 0} 项。",
+                $"机器码已生成（参与硬件 {detail?.Components.Count ?? 0} 项），并已同步至“授权签发”页。",
                 StatusKind.Success);
         }
         catch (Exception ex)
@@ -109,7 +180,7 @@ public partial class MachineCodeViewModel : ViewModelBase
             IsBusy = false;
         }
 #else
-        SetStatus("Android 端不支持采集本机硬件；请使用客户 Windows 机器码。", StatusKind.Warning);
+        SetStatus("当前平台不支持采集本机硬件。", StatusKind.Warning);
         await Task.CompletedTask;
 #endif
     }
@@ -131,16 +202,39 @@ public partial class MachineCodeViewModel : ViewModelBase
                 () => Client.GetMachineInfo(
                     new HardwareOptions { Components = HardwareComponent.All }));
 
+            foreach (var option in HardwareItems)
+            {
+                var found = all.FirstOrDefault(v => v.Component == option.Component);
+                if (found == null)
+                {
+                    option.IsAvailable = false;
+                    option.StatusSummary = "未采集到数据";
+                }
+                else if (found.IsAvailable)
+                {
+                    option.IsAvailable = true;
+                    option.StatusSummary = TruncateValue(found.Value, 32);
+                }
+                else
+                {
+                    option.IsAvailable = false;
+                    option.StatusSummary = string.IsNullOrWhiteSpace(found.Error)
+                        ? "不可用"
+                        : "不可用：" + TruncateValue(found.Error, 28);
+                }
+            }
+
             if (all.Count == 0 || all.All(item => !item.IsAvailable))
             {
-                HardwareInfoText = "没有采集到硬件信息。";
-                SetStatus("读取硬件失败。", StatusKind.Error);
+                LocalHardwareInfoText = "没有采集到硬件信息。";
+                SetStatus("读取本机硬件失败。", StatusKind.Error);
                 return;
             }
 
-            HardwareInfoText = FormatHardwareInfo(all);
+            LocalHardwareInfoText = FormatHardwareInfo(all);
+            UpdateSelectionRuleSummary();
             SetStatus(
-                $"已读取 {all.Count(item => item.IsAvailable)}/{all.Count} 项硬件。",
+                $"已读取 {all.Count(item => item.IsAvailable)}/{all.Count} 项可用硬件。",
                 StatusKind.Success);
         }
         catch (Exception ex)
@@ -152,7 +246,7 @@ public partial class MachineCodeViewModel : ViewModelBase
             IsBusy = false;
         }
 #else
-        SetStatus("Android 端不支持采集本机硬件；请使用客户 Windows 机器码。", StatusKind.Warning);
+        SetStatus("当前平台不支持采集本机硬件。", StatusKind.Warning);
         await Task.CompletedTask;
 #endif
     }
@@ -172,7 +266,7 @@ public partial class MachineCodeViewModel : ViewModelBase
             Workspace.SerialNo = serialNo;
 
             var detail = LicenseCore.GetSerialNoDetail(serialNo);
-            HardwareInfoText = detail?.ToDisplayString() ?? "无法解析机器码。";
+            ParsedMachineCodeText = detail?.ToDisplayString() ?? "无法解析该机器码（需 UGM3. 格式）。";
             SetStatus(
                 detail == null
                     ? "机器码格式无法识别。"
@@ -195,7 +289,7 @@ public partial class MachineCodeViewModel : ViewModelBase
         }
 
         await _files.CopyTextAsync(Workspace.SerialNo);
-        SetStatus("机器码已复制到剪贴板。", StatusKind.Info);
+        SetStatus("机器码已复制到剪贴板。", StatusKind.Success);
     }
 
     [RelayCommand]
@@ -206,7 +300,7 @@ public partial class MachineCodeViewModel : ViewModelBase
             item.IsSelected = item.IsDefault;
         }
 
-        SetStatus("已选择推荐的稳定硬件组合。", StatusKind.Info);
+        SetStatus("已重置为推荐的稳定硬件组合。", StatusKind.Info);
     }
 
     [RelayCommand]
@@ -218,6 +312,42 @@ public partial class MachineCodeViewModel : ViewModelBase
         }
 
         SetStatus("已选择全部硬件项。", StatusKind.Info);
+    }
+
+    private void UpdateSelectionRuleSummary()
+    {
+        var selected = HardwareItems.Where(i => i.IsSelected).ToList();
+        var availableSelected = selected.Count(i => i.IsAvailable);
+        if (selected.Count == 0)
+        {
+            SelectionRuleSummary = "请至少勾选 1 项硬件。";
+            return;
+        }
+
+        var ruleVal = SelectedMatchRequirement?.Value ?? -1;
+        var effectiveCount = ruleVal < 0
+            ? (availableSelected >= 3 ? availableSelected - 1 : availableSelected)
+            : (ruleVal == 0 || ruleVal >= availableSelected ? availableSelected : ruleVal);
+
+        var unavailableCount = selected.Count - availableSelected;
+        var warn = unavailableCount > 0 ? $"（其中 {unavailableCount} 项当前不可用将自动跳过）" : string.Empty;
+        SelectionRuleSummary = $"已勾选 {selected.Count} 项（可用 {availableSelected} 项），生成后将要求至少匹配 {effectiveCount} 项{warn}。";
+    }
+
+    private void UpdateParsedSummary()
+    {
+        var firstLine = (Workspace.SerialNo ?? string.Empty)
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault()
+            ?.Trim();
+        if (string.IsNullOrWhiteSpace(firstLine))
+        {
+            ParsedMachineCodeText = string.Empty;
+            return;
+        }
+
+        var detail = LicenseCore.GetSerialNoDetail(firstLine);
+        ParsedMachineCodeText = detail?.ToDisplayString() ?? string.Empty;
     }
 
     private HardwareOptions? BuildOptions()
@@ -232,7 +362,7 @@ public partial class MachineCodeViewModel : ViewModelBase
         return new HardwareOptions
         {
             Components = components,
-            RequiredMatchCount = SelectedMatchRequirement?.Value ?? 0,
+            RequiredMatchCount = SelectedMatchRequirement?.Value ?? -1,
         };
     }
 
@@ -258,4 +388,9 @@ public partial class MachineCodeViewModel : ViewModelBase
 
         return string.Join(Environment.NewLine, lines);
     }
+
+    private static string TruncateValue(string? text, int maxLength)
+        => string.IsNullOrEmpty(text)
+            ? string.Empty
+            : (text.Length <= maxLength ? text : text[..(maxLength - 1)] + "…");
 }

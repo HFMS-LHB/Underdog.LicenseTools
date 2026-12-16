@@ -4,14 +4,74 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     Title="码上授权"
-    FlyoutBehavior="Flyout">
+    FlyoutWidth="220">
 
     <Shell.FlyoutHeader>
-        <Grid Padding="16,28,16,12" RowDefinitions="Auto,Auto">
-            <Label Text="码上授权" FontSize="24" FontAttributes="Bold" />
-            <Label Grid.Row="1" Text="授权工具" FontSize="12"
-                   TextColor="{AppThemeBinding Light=#6B7280, Dark=#9CA3AF}" />
-        </Grid>
+        <VerticalStackLayout Padding="18,22,18,16" Spacing="4">
+            <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                <Border
+                    BackgroundColor="{StaticResource BrandNavy}"
+                    HeightRequest="34"
+                    StrokeShape="RoundRectangle 8"
+                    StrokeThickness="0"
+                    WidthRequest="34">
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="16"
+                        HorizontalOptions="Center"
+                        Text="码"
+                        TextColor="{StaticResource BrandAccentDark}"
+                        VerticalOptions="Center" />
+                </Border>
+                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="18"
+                        Text="码上授权" />
+                    <Label
+                        FontSize="11"
+                        Style="{StaticResource Hint}"
+                        Text="v3 离线授权工作台" />
+                </VerticalStackLayout>
+            </HorizontalStackLayout>
+            <BoxView Margin="0,12,0,0" HeightRequest="1" />
+        </VerticalStackLayout>
     </Shell.FlyoutHeader>
+
+    <Shell.ItemTemplate>
+        <DataTemplate x:DataType="BaseShellItem">
+            <Grid Padding="12,3">
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal">
+                            <VisualState.Setters>
+                                <Setter TargetName="ItemContainer" Property="Border.BackgroundColor" Value="Transparent" />
+                                <Setter TargetName="ItemTitle" Property="Label.FontAttributes" Value="None" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Selected">
+                            <VisualState.Setters>
+                                <Setter TargetName="ItemContainer" Property="Border.BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                <Setter TargetName="ItemTitle" Property="Label.TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                <Setter TargetName="ItemTitle" Property="Label.FontAttributes" Value="Bold" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <Border
+                    x:Name="ItemContainer"
+                    Padding="12,10"
+                    BackgroundColor="Transparent"
+                    StrokeShape="RoundRectangle 8"
+                    StrokeThickness="0">
+                    <Label
+                        x:Name="ItemTitle"
+                        FontSize="14"
+                        Text="{Binding Title}"
+                        VerticalOptions="Center" />
+                </Border>
+            </Grid>
+        </DataTemplate>
+    </Shell.ItemTemplate>
 
 </Shell>

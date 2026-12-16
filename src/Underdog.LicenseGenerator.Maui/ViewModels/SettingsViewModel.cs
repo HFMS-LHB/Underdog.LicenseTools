@@ -1,37 +1,73 @@
-using System.Collections.ObjectModel;
-using System.Linq;
-
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 using Underdog.LicenseGenerator.Maui.Services;
 
 namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
-public sealed record ThemeOption(string Value, string Label);
-
 public sealed partial class SettingsViewModel : ObservableObject
 {
-    public SettingsViewModel()
-    {
-        ThemeOptions = new ObservableCollection<ThemeOption>
-        {
-            new(ThemeService.System, "跟随系统"),
-            new(ThemeService.Light, "浅色"),
-            new(ThemeService.Dark, "深色"),
-        };
+    private readonly IWebDavSettingsStore _webDavSettingsStore;
 
-        var current = ThemeService.Load();
-        SelectedTheme = ThemeOptions.FirstOrDefault(option => option.Value == current) ?? ThemeOptions[0];
+    public SettingsViewModel(IWebDavSettingsStore webDavSettingsStore)
+    {
+        _webDavSettingsStore = webDavSettingsStore;
+        CurrentTheme = ThemeService.Load();
+        WebDavSummaryText = "密钥记录保存在本机；可备份到 WebDAV 或从云端合并恢复。";
     }
 
-    public ObservableCollection<ThemeOption> ThemeOptions { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSystemTheme))]
+    [NotifyPropertyChangedFor(nameof(IsLightTheme))]
+    [NotifyPropertyChangedFor(nameof(IsDarkTheme))]
+    public partial string CurrentTheme { get; set; }
+
+    public bool IsSystemTheme => CurrentTheme == ThemeService.System;
+
+    public bool IsLightTheme => CurrentTheme == ThemeService.Light;
+
+    public bool IsDarkTheme => CurrentTheme == ThemeService.Dark;
 
     [ObservableProperty]
-    public partial ThemeOption SelectedTheme { get; set; }
+    public partial string WebDavSummaryText { get; set; }
 
-    partial void OnSelectedThemeChanged(ThemeOption value)
+    public bool ShowAboutCard => !OperatingSystem.IsWindows();
+
+    [RelayCommand]
+    private void SelectTheme(string? theme)
     {
-        ThemeService.Save(value.Value);
-        ThemeService.Apply(value.Value);
+        var resolved = theme switch
+        {
+            ThemeService.Light => ThemeService.Light,
+            ThemeService.Dark => ThemeService.Dark,
+            _ => ThemeService.System,
+        };
+
+        CurrentTheme = resolved;
+        ThemeService.Save(resolved);
+        ThemeService.Apply(resolved);
+    }
+
+    public async Task RefreshSummaryAsync()
+    {
+        try
+        {
+            var settings = await _webDavSettingsStore.LoadAsync();
+            if (!WebDavBackupService.IsConfigured(settings))
+            {
+                WebDavSummaryText = "尚未配置 WebDAV 服务器；点击进入设置地址与凭据。";
+                return;
+            }
+
+            var autoText = settings.AutoBackupEnabled ? "自动备份已开启" : "手动备份";
+            var lastText = settings.LastBackupUtc is { } time
+                ? $"上次备份：{time.ToLocalTime():yyyy-MM-dd HH:mm}"
+                : "尚未执行过备份";
+            WebDavSummaryText = $"已配置 WebDAV · {autoText} · {lastText}";
+        }
+        catch (Exception)
+        {
+            WebDavSummaryText = "密钥记录保存在本机；可备份到 WebDAV 或从云端合并恢复。";
+        }
     }
 }

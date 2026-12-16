@@ -11,6 +11,7 @@ public partial class LicenseWorkspace : ObservableObject
         SerialNo = string.Empty;
         PublicKey = string.Empty;
         PrivateKey = string.Empty;
+        ActiveKeyName = string.Empty;
         LicenseCode = string.Empty;
         StartDate = DateTime.Today;
         EndDate = DateTime.Today.AddYears(1);
@@ -31,6 +32,12 @@ public partial class LicenseWorkspace : ObservableObject
 
     [ObservableProperty]
     public partial string PrivateKey { get; set; }
+
+    [ObservableProperty]
+    public partial Guid? ActiveKeyId { get; set; }
+
+    [ObservableProperty]
+    public partial string ActiveKeyName { get; set; }
 
     [ObservableProperty]
     public partial string LicenseCode { get; set; }

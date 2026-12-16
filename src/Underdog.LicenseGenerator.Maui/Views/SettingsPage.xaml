@@ -7,105 +7,119 @@
     x:DataType="vm:SettingsViewModel"
     Title="设置">
 
-    <ScrollView>
+    <Grid RowDefinitions="Auto,*">
+
         <VerticalStackLayout
-            HorizontalOptions="Fill"
-            MaximumWidthRequest="760"
-            Padding="18,16,18,28"
-            Spacing="14">
+            Grid.Row="0"
+            IsVisible="{OnPlatform Default=False, WinUI=True}"
+            Spacing="0">
+            <Border Style="{StaticResource PageHeaderBar}">
+                <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                    <Label Style="{StaticResource PageTitle}" Text="设置" VerticalOptions="Center" />
+                    <Label Style="{StaticResource Hint}" Text="外观主题与 WebDAV 云端数据管理" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </Border>
+            <BoxView HeightRequest="1" />
+        </VerticalStackLayout>
 
-            <Label Style="{StaticResource Hint}" Text="外观主题、WebDAV 云端备份与应用信息。" />
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout
+                HorizontalOptions="Start"
+                MaximumWidthRequest="760"
+                Padding="20,16,20,28"
+                Spacing="14">
 
-            <!--  外观主题（三段式高亮切换）  -->
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Style="{StaticResource SectionTitle}" Text="外观主题" />
-                    <Label Style="{StaticResource Hint}" Text="选择浅色、深色，或跟随操作系统自动切换，立即生效。" />
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
-                        <Button
-                            Command="{Binding SelectThemeCommand}"
-                            CommandParameter="system"
-                            Style="{StaticResource ChipButton}"
-                            Text="跟随系统">
-                            <Button.Triggers>
-                                <DataTrigger Binding="{Binding IsSystemTheme}" TargetType="Button" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                    <Setter Property="BorderWidth" Value="1.5" />
-                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
-                                    <Setter Property="FontAttributes" Value="Bold" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
+                <!--  外观主题  -->
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Style="{StaticResource SectionTitle}" Text="外观主题" />
+                        <Label Style="{StaticResource Hint}" Text="选择浅色、深色，或跟随系统自动切换，立即生效。" />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                            <Button
+                                Command="{Binding SelectThemeCommand}"
+                                CommandParameter="system"
+                                Style="{StaticResource ChipButton}"
+                                Text="跟随系统">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding IsSystemTheme}" TargetType="Button" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                        <Setter Property="BorderWidth" Value="1.5" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
 
+                            <Button
+                                Grid.Column="1"
+                                Command="{Binding SelectThemeCommand}"
+                                CommandParameter="light"
+                                Style="{StaticResource ChipButton}"
+                                Text="浅色">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding IsLightTheme}" TargetType="Button" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                        <Setter Property="BorderWidth" Value="1.5" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+
+                            <Button
+                                Grid.Column="2"
+                                Command="{Binding SelectThemeCommand}"
+                                CommandParameter="dark"
+                                Style="{StaticResource ChipButton}"
+                                Text="深色">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding IsDarkTheme}" TargetType="Button" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                        <Setter Property="BorderWidth" Value="1.5" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--  WebDAV 备份与恢复  -->
+                <Border Style="{StaticResource Card}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Style="{StaticResource SectionTitle}" Text="WebDAV 备份与恢复" />
+                            <Label Style="{StaticResource Hint}" Text="{Binding WebDavSummaryText}" />
+                        </VerticalStackLayout>
                         <Button
                             Grid.Column="1"
-                            Command="{Binding SelectThemeCommand}"
-                            CommandParameter="light"
-                            Style="{StaticResource ChipButton}"
-                            Text="浅色">
-                            <Button.Triggers>
-                                <DataTrigger Binding="{Binding IsLightTheme}" TargetType="Button" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                    <Setter Property="BorderWidth" Value="1.5" />
-                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
-                                    <Setter Property="FontAttributes" Value="Bold" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
-
-                        <Button
-                            Grid.Column="2"
-                            Command="{Binding SelectThemeCommand}"
-                            CommandParameter="dark"
-                            Style="{StaticResource ChipButton}"
-                            Text="深色">
-                            <Button.Triggers>
-                                <DataTrigger Binding="{Binding IsDarkTheme}" TargetType="Button" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                    <Setter Property="BorderWidth" Value="1.5" />
-                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
-                                    <Setter Property="FontAttributes" Value="Bold" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
+                            Clicked="OnBackupClicked"
+                            Text="配置与管理 →"
+                            VerticalOptions="Center" />
                     </Grid>
-                </VerticalStackLayout>
-            </Border>
+                </Border>
 
-            <!--  数据管理（WebDAV 备份与恢复）  -->
-            <Border Style="{StaticResource Card}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <VerticalStackLayout Spacing="4" VerticalOptions="Center">
-                        <Label Style="{StaticResource SectionTitle}" Text="WebDAV 备份与恢复" />
-                        <Label Style="{StaticResource Hint}" Text="{Binding WebDavSummaryText}" />
-                    </VerticalStackLayout>
-                    <Button
-                        Grid.Column="1"
-                        Clicked="OnBackupClicked"
-                        Text="配置与管理 →"
-                        VerticalOptions="Center" />
-                </Grid>
-            </Border>
+                <!--  移动端关于入口  -->
+                <Border IsVisible="{Binding ShowAboutCard}" Style="{StaticResource Card}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Style="{StaticResource SectionTitle}" Text="关于码上授权" />
+                            <Label Style="{StaticResource Hint}" Text="查看版本号、运行时环境、v3 授权架构与安全说明。" />
+                        </VerticalStackLayout>
+                        <Button
+                            Grid.Column="1"
+                            Clicked="OnAboutClicked"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="查看 →"
+                            VerticalOptions="Center" />
+                    </Grid>
+                </Border>
 
-            <!--  关于入口（移动端底部无“关于”标签时从此处进入）  -->
-            <Border IsVisible="{Binding ShowAboutCard}" Style="{StaticResource Card}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <VerticalStackLayout Spacing="4" VerticalOptions="Center">
-                        <Label Style="{StaticResource SectionTitle}" Text="关于码上授权" />
-                        <Label Style="{StaticResource Hint}" Text="查看版本号、运行时环境、v3 授权架构与安全说明。" />
-                    </VerticalStackLayout>
-                    <Button
-                        Grid.Column="1"
-                        Clicked="OnAboutClicked"
-                        Style="{StaticResource SecondaryButton}"
-                        Text="查看 →"
-                        VerticalOptions="Center" />
-                </Grid>
-            </Border>
-
-        </VerticalStackLayout>
-    </ScrollView>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
 </ContentPage>

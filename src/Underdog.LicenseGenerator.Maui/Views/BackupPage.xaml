@@ -14,10 +14,9 @@
             <VerticalStackLayout
                 HorizontalOptions="Fill"
                 MaximumWidthRequest="1360"
-                Padding="18,16,18,24"
+                Padding="20,16,20,24"
                 Spacing="14">
 
-                <!--  安全警示  -->
                 <Border Style="{StaticResource WarningCallout}">
                     <Label
                         Style="{StaticResource WarningText}"
@@ -51,37 +50,31 @@
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Style="{StaticResource FieldLabel}" Text="服务器目录 URL" />
-                                <Border Style="{StaticResource InputContainer}">
-                                    <Entry
-                                        Keyboard="Url"
-                                        Placeholder="https://dav.example.com/backup/"
-                                        Text="{Binding WebDavServerUrl, Mode=TwoWay}" />
-                                </Border>
+                                <Entry
+                                    Keyboard="Url"
+                                    Placeholder="https://dav.example.com/backup/"
+                                    Text="{Binding WebDavServerUrl, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Style="{StaticResource FieldLabel}" Text="用户名（可留空）" />
-                                <Border Style="{StaticResource InputContainer}">
-                                    <Entry Placeholder="WebDAV 用户名" Text="{Binding WebDavUserName, Mode=TwoWay}" />
-                                </Border>
+                                <Entry Placeholder="WebDAV 用户名" Text="{Binding WebDavUserName, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Style="{StaticResource FieldLabel}" Text="密码" />
-                                <Border Style="{StaticResource InputContainer}">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                        <Entry
-                                            IsPassword="{Binding IsPasswordHidden}"
-                                            Placeholder="WebDAV 密码"
-                                            Text="{Binding WebDavPassword, Mode=TwoWay}" />
-                                        <Button
-                                            Grid.Column="1"
-                                            Command="{Binding TogglePasswordVisibilityCommand}"
-                                            Style="{StaticResource GhostButton}"
-                                            Text="{Binding PasswordToggleText}"
-                                            VerticalOptions="Center" />
-                                    </Grid>
-                                </Border>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Entry
+                                        IsPassword="{Binding IsPasswordHidden}"
+                                        Placeholder="WebDAV 密码"
+                                        Text="{Binding WebDavPassword, Mode=TwoWay}" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{Binding TogglePasswordVisibilityCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="{Binding PasswordToggleText}"
+                                        VerticalOptions="Center" />
+                                </Grid>
                             </VerticalStackLayout>
 
                             <Border Style="{StaticResource SubCard}">
@@ -99,12 +92,12 @@
 
                             <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                 <Button
-                                    Margin="0,0,8,6"
+                                    Margin="0,0,8,4"
                                     Command="{Binding BackupNowCommand}"
                                     IsEnabled="{Binding IsNotBusy}"
                                     Text="立即备份到云端" />
                                 <Button
-                                    Margin="0,0,8,6"
+                                    Margin="0,0,0,4"
                                     Command="{Binding TestConnectionCommand}"
                                     IsEnabled="{Binding IsNotBusy}"
                                     Style="{StaticResource SecondaryButton}"
@@ -162,7 +155,7 @@
                                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                                                     <Label
                                                         FontAttributes="Bold"
-                                                        FontSize="12"
+                                                        FontSize="12.5"
                                                         LineBreakMode="MiddleTruncation"
                                                         MaxLines="1"
                                                         Text="{Binding FileName}" />

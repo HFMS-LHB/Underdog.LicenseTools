@@ -4,7 +4,7 @@ namespace Underdog.LicenseGenerator.Maui.Views;
 
 public partial class MachineCodePage : ContentPage
 {
-    private const double DualColumnBreakpoint = 900;
+    private const double DualColumnBreakpoint = 860;
     private readonly MachineCodeViewModel _viewModel;
     private bool? _isDualColumn;
 
@@ -44,35 +44,43 @@ public partial class MachineCodePage : ContentPage
         _isDualColumn = useDual;
         if (useDual)
         {
+            if (ConfigColumn.Children.Contains(ResultColumn))
+            {
+                ConfigColumn.Children.Remove(ResultColumn);
+            }
+
+            ConfigColumn.Padding = new Thickness(20, 16, 12, 24);
+            ResultColumn.Padding = new Thickness(8, 16, 20, 24);
+            ResultScrollView.Content = ResultColumn;
+            ResultScrollView.IsVisible = true;
             MachineGrid.ColumnDefinitions = new ColumnDefinitionCollection
             {
-                new ColumnDefinition(new GridLength(1.1, GridUnitType.Star)),
+                new ColumnDefinition(new GridLength(1.08, GridUnitType.Star)),
                 new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
             };
-            MachineGrid.RowDefinitions = new RowDefinitionCollection
-            {
-                new RowDefinition(GridLength.Auto),
-            };
-            Grid.SetRow(ConfigPanel, 0);
-            Grid.SetColumn(ConfigPanel, 0);
-            Grid.SetRow(ResultPanel, 0);
-            Grid.SetColumn(ResultPanel, 1);
+            Grid.SetColumn(ConfigScrollView, 0);
+            Grid.SetColumn(ResultScrollView, 1);
         }
         else
         {
+            ResultScrollView.IsVisible = false;
+            if (ResultScrollView.Content == ResultColumn)
+            {
+                ResultScrollView.Content = null;
+            }
+
+            ResultColumn.Padding = new Thickness(0);
+            ConfigColumn.Padding = new Thickness(16, 14, 16, 24);
+            if (!ConfigColumn.Children.Contains(ResultColumn))
+            {
+                ConfigColumn.Children.Add(ResultColumn);
+            }
+
             MachineGrid.ColumnDefinitions = new ColumnDefinitionCollection
             {
                 new ColumnDefinition(GridLength.Star),
             };
-            MachineGrid.RowDefinitions = new RowDefinitionCollection
-            {
-                new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Auto),
-            };
-            Grid.SetRow(ConfigPanel, 0);
-            Grid.SetColumn(ConfigPanel, 0);
-            Grid.SetRow(ResultPanel, 1);
-            Grid.SetColumn(ResultPanel, 0);
+            Grid.SetColumn(ConfigScrollView, 0);
         }
     }
 }

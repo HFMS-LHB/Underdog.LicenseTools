@@ -4,8 +4,8 @@ namespace Underdog.LicenseGenerator.Maui.Views;
 
 public partial class LicensePage : ContentPage
 {
-    private const double DesktopDualColumnBreakpoint = 920;
-    private const double ThreeColumnMetaBreakpoint = 560;
+    private const double DesktopDualColumnBreakpoint = 880;
+    private const double ThreeColumnMetaBreakpoint = 520;
 
     private readonly LicenseViewModel _viewModel;
     private bool? _isDualColumn;
@@ -45,40 +45,50 @@ public partial class LicensePage : ContentPage
             _isDualColumn = useDual;
             if (useDual)
             {
+                // 桌面双栏：左栏与右栏各自独立滚动，右侧签发检查单和生成按钮始终停靠在视口内。
+                if (LeftColumn.Children.Contains(RightColumn))
+                {
+                    LeftColumn.Children.Remove(RightColumn);
+                }
+
+                RightColumn.Padding = new Thickness(12, 16, 20, 24);
+                LeftColumn.Padding = new Thickness(20, 16, 16, 24);
+                RightScrollView.Content = RightColumn;
+                RightScrollView.IsVisible = true;
                 WorkspaceGrid.ColumnDefinitions = new ColumnDefinitionCollection
                 {
-                    new ColumnDefinition(new GridLength(1.45, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1.42, GridUnitType.Star)),
                     new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
                 };
-                WorkspaceGrid.RowDefinitions = new RowDefinitionCollection
-                {
-                    new RowDefinition(GridLength.Auto),
-                };
-                Grid.SetRow(LeftColumn, 0);
-                Grid.SetColumn(LeftColumn, 0);
-                Grid.SetRow(RightColumn, 0);
-                Grid.SetColumn(RightColumn, 1);
+                Grid.SetColumn(LeftScrollView, 0);
+                Grid.SetColumn(RightScrollView, 1);
             }
             else
             {
+                // 窄屏/移动端：合并进单个 ScrollView 顺畅上下滚动。
+                RightScrollView.IsVisible = false;
+                if (RightScrollView.Content == RightColumn)
+                {
+                    RightScrollView.Content = null;
+                }
+
+                RightColumn.Padding = new Thickness(0, 0, 0, 0);
+                LeftColumn.Padding = new Thickness(16, 14, 16, 24);
+                if (!LeftColumn.Children.Contains(RightColumn))
+                {
+                    LeftColumn.Children.Add(RightColumn);
+                }
+
                 WorkspaceGrid.ColumnDefinitions = new ColumnDefinitionCollection
                 {
                     new ColumnDefinition(GridLength.Star),
                 };
-                WorkspaceGrid.RowDefinitions = new RowDefinitionCollection
-                {
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Auto),
-                };
-                Grid.SetRow(LeftColumn, 0);
-                Grid.SetColumn(LeftColumn, 0);
-                Grid.SetRow(RightColumn, 1);
-                Grid.SetColumn(RightColumn, 0);
+                Grid.SetColumn(LeftScrollView, 0);
             }
         }
 
-        // 左栏内部“范围/类型/预警天数”在宽布局三列并排，窄屏自动切 2+1 防截断。
-        var effectiveFormWidth = useDual ? width * 0.58 : width;
+        // 左栏内部“范围/类型/预警天数”在宽布局三列并排，窄屏切 2+1。
+        var effectiveFormWidth = useDual ? width * 0.56 : width;
         var useThreeCol = effectiveFormWidth >= ThreeColumnMetaBreakpoint;
         if (_isThreeColMeta != useThreeCol)
         {

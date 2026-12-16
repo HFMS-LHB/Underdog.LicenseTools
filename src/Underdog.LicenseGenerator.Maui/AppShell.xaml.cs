@@ -15,13 +15,20 @@ public partial class AppShell : Shell
 
         if (OperatingSystem.IsWindows())
         {
-            // Windows 桌面端采用常驻侧边导航，减少切页点击成本。
+            // Windows 桌面端采用常驻侧边导航 + WinUI 原生单层选中态与 Fluent 图标；
+            // 一级页面隐藏默认大号 Shell NavBar，改用紧凑一致的页面顶栏。
             FlyoutBehavior = FlyoutBehavior.Locked;
-            Items.Add(CreateFlyoutItem("授权签发", "license", licensePage));
-            Items.Add(CreateFlyoutItem("密钥管理", "keys", keysPage));
-            Items.Add(CreateFlyoutItem("本机机器码", "machine", machineCodePage));
-            Items.Add(CreateFlyoutItem("设置", "settings", settingsPage));
-            Items.Add(CreateFlyoutItem("关于", "about", aboutPage));
+            SetNavBarIsVisible(licensePage, false);
+            SetNavBarIsVisible(keysPage, false);
+            SetNavBarIsVisible(machineCodePage, false);
+            SetNavBarIsVisible(settingsPage, false);
+            SetNavBarIsVisible(aboutPage, false);
+
+            Items.Add(CreateFlyoutItem("授权签发", "license", "\uE8A5", licensePage));
+            Items.Add(CreateFlyoutItem("密钥管理", "keys", "\uE8D7", keysPage));
+            Items.Add(CreateFlyoutItem("本机机器码", "machine", "\uE7F4", machineCodePage));
+            Items.Add(CreateFlyoutItem("设置", "settings", "\uE713", settingsPage));
+            Items.Add(CreateFlyoutItem("关于", "about", "\uE946", aboutPage));
         }
         else
         {
@@ -45,12 +52,13 @@ public partial class AppShell : Shell
         return Current.GoToAsync($"//{route}");
     }
 
-    private static FlyoutItem CreateFlyoutItem(string title, string route, Page page)
+    private static FlyoutItem CreateFlyoutItem(string title, string route, string glyph, Page page)
     {
         var item = new FlyoutItem
         {
             Title = title,
             Route = route + "_root",
+            StyleId = glyph,
         };
         item.Items.Add(CreateShellSection(title, route, page));
         return item;

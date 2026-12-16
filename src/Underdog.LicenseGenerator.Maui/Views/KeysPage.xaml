@@ -9,55 +9,76 @@
     x:DataType="vm:KeysViewModel"
     Title="密钥管理">
 
-    <Grid RowDefinitions="*,Auto">
-        <ScrollView Grid.Row="0">
-            <VerticalStackLayout
-                HorizontalOptions="Fill"
-                MaximumWidthRequest="1360"
-                Padding="18,16,18,24"
-                Spacing="14">
+    <Grid RowDefinitions="Auto,*,Auto">
 
-                <!--  安全提示（清晰、非阻断）  -->
-                <Border Style="{StaticResource WarningCallout}">
-                    <Label
-                        Style="{StaticResource WarningText}"
-                        Text="⚠ 安全提示：当前版本将 RSA 私钥明文保存在应用私有数据目录，请勿在不受控设备上长期存放生产私钥；建议通过“设置 → 备份与恢复”做好可信 WebDAV 备份。" />
-                </Border>
+        <!--  Windows 桌面顶栏  -->
+        <VerticalStackLayout
+            Grid.Row="0"
+            IsVisible="{OnPlatform Default=False, WinUI=True}"
+            Spacing="0">
+            <Border Style="{StaticResource PageHeaderBar}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                        <Label Style="{StaticResource PageTitle}" Text="密钥管理" VerticalOptions="Center" />
+                        <Label Style="{StaticResource Hint}" Text="{Binding KeyCountText}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                        <Button
+                            Command="{Binding NewKeyCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="+ 新建密钥" />
+                        <Button
+                            Command="{Binding GenerateKeyPairCommand}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Text="生成新密钥对" />
+                    </HorizontalStackLayout>
+                </Grid>
+            </Border>
+            <BoxView HeightRequest="1" />
+        </VerticalStackLayout>
 
-                <Grid
-                    x:Name="KeysGrid"
-                    ColumnDefinitions="*"
-                    ColumnSpacing="16"
-                    RowDefinitions="Auto,Auto"
-                    RowSpacing="16">
+        <!--  主体：桌面双栏独立滚动，窄屏单列  -->
+        <Grid
+            x:Name="KeysGrid"
+            Grid.Row="1"
+            ColumnDefinitions="*"
+            ColumnSpacing="0"
+            RowDefinitions="*">
 
-                    <!--  左侧：密钥记录卡片列表  -->
-                    <Border
-                        x:Name="ListPanel"
-                        Grid.Row="0"
-                        Grid.Column="0"
-                        Style="{StaticResource Card}"
-                        VerticalOptions="Start">
-                        <VerticalStackLayout Spacing="12">
+            <ScrollView x:Name="ListScrollView" Grid.Row="0" Grid.Column="0">
+                <VerticalStackLayout
+                    x:Name="ListColumn"
+                    Padding="20,16,12,24"
+                    Spacing="12">
+
+                    <Border Style="{StaticResource WarningCallout}">
+                        <Label
+                            Style="{StaticResource WarningText}"
+                            Text="⚠ 私钥明文存于本机应用数据目录，请勿在不受控设备长期保存生产私钥。" />
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="10">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
                                     <Label Style="{StaticResource SectionTitle}" Text="已保存密钥" />
                                     <Label Style="{StaticResource Hint}" Text="{Binding KeyCountText}" />
                                 </VerticalStackLayout>
                                 <Button
                                     Grid.Column="1"
                                     Command="{Binding NewKeyCommand}"
+                                    IsVisible="{OnPlatform Default=True, WinUI=False}"
                                     Style="{StaticResource SecondaryButton}"
-                                    Text="+ 新建密钥"
+                                    Text="+ 新建"
                                     VerticalOptions="Center" />
                             </Grid>
 
                             <Border
                                 IsVisible="{Binding HasAnyRecords, Converter={StaticResource InvertedBoolConverter}}"
                                 Style="{StaticResource SubCard}">
-                                <VerticalStackLayout Spacing="6">
+                                <VerticalStackLayout Spacing="4">
                                     <Label FontAttributes="Bold" FontSize="13" Text="还没有密钥记录" />
-                                    <Label Style="{StaticResource Hint}" Text="点击右侧“生成密钥对”快速创建一组 2048 位 RSA 密钥，或手动粘贴已有 PEM。" />
+                                    <Label Style="{StaticResource Hint}" Text="点击“生成新密钥对”快速创建 2048 位 RSA 密钥，或手动粘贴已有 PEM。" />
                                 </VerticalStackLayout>
                             </Border>
 
@@ -71,7 +92,7 @@
                                             Padding="12,10"
                                             BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
                                             Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
-                                            StrokeShape="RoundRectangle 10"
+                                            StrokeShape="RoundRectangle 8"
                                             StrokeThickness="1">
                                             <Border.Triggers>
                                                 <DataTrigger Binding="{Binding IsSelected}" TargetType="Border" Value="True">
@@ -90,7 +111,7 @@
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                                     <Label
                                                         FontAttributes="Bold"
-                                                        FontSize="14"
+                                                        FontSize="13.5"
                                                         LineBreakMode="TailTruncation"
                                                         MaxLines="1"
                                                         Text="{Binding Name}"
@@ -104,18 +125,14 @@
                                                         StrokeShape="RoundRectangle 10"
                                                         StrokeThickness="1"
                                                         VerticalOptions="Center">
-                                                        <Label
-                                                            FontAttributes="Bold"
-                                                            FontSize="10"
-                                                            Style="{StaticResource SuccessText}"
-                                                            Text="当前签发中" />
+                                                        <Label FontAttributes="Bold" FontSize="10" Style="{StaticResource SuccessText}" Text="签发中" />
                                                     </Border>
                                                 </Grid>
 
                                                 <HorizontalStackLayout Spacing="8">
-                                                    <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding PrivateBadgeText}" />
-                                                    <Label FontSize="11" Style="{StaticResource Hint}" Text="·" />
-                                                    <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding PublicBadgeText}" />
+                                                    <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding PrivateBadgeText}" />
+                                                    <Label FontSize="11.5" Style="{StaticResource Hint}" Text="·" />
+                                                    <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding PublicBadgeText}" />
                                                 </HorizontalStackLayout>
 
                                                 <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
@@ -140,14 +157,16 @@
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
+                </VerticalStackLayout>
+            </ScrollView>
 
-                    <!--  右侧：密钥详情与编辑表单  -->
-                    <Border
-                        x:Name="EditorPanel"
-                        Grid.Row="1"
-                        Grid.Column="0"
-                        Style="{StaticResource Card}"
-                        VerticalOptions="Start">
+            <ScrollView x:Name="EditorScrollView" Grid.Row="0" Grid.Column="1" IsVisible="False">
+                <VerticalStackLayout
+                    x:Name="EditorColumn"
+                    Padding="8,16,20,24"
+                    Spacing="12">
+
+                    <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
@@ -164,26 +183,24 @@
                                             <Label FontAttributes="Bold" FontSize="10" Style="{StaticResource WarningText}" Text="未保存" />
                                         </Border>
                                     </HorizontalStackLayout>
-                                    <Label Style="{StaticResource Hint}" Text="修改后点击下方“保存密钥”持久化；支持仅保存私钥或公钥。" />
+                                    <Label Style="{StaticResource Hint}" Text="修改后点击“保存密钥”生效；支持仅存私钥或公钥。" />
                                 </VerticalStackLayout>
 
                                 <Button
                                     Grid.Column="1"
                                     Command="{Binding GenerateKeyPairCommand}"
                                     IsEnabled="{Binding IsNotBusy}"
+                                    IsVisible="{OnPlatform Default=True, WinUI=False}"
                                     Style="{StaticResource SecondaryButton}"
-                                    Text="生成新密钥对"
+                                    Text="生成密钥对"
                                     VerticalOptions="Center" />
                             </Grid>
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Style="{StaticResource FieldLabel}" Text="密钥名称" />
-                                <Border Style="{StaticResource InputContainer}">
-                                    <Entry Placeholder="例如：客户A-2026" Text="{Binding KeyName, Mode=TwoWay}" />
-                                </Border>
+                                <Entry Placeholder="例如：客户A-2026" Text="{Binding KeyName, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
-                            <!--  私钥（已有记录默认掩码折叠）  -->
                             <VerticalStackLayout Spacing="6">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <Label Style="{StaticResource FieldLabel}" Text="私钥（PKCS#8 PEM · 签发授权用）" VerticalOptions="Center" />
@@ -200,18 +217,14 @@
                                     <Label Style="{StaticResource Hint}" Text="{Binding PrivateKeyMaskSummary}" />
                                 </Border>
 
-                                <Border
+                                <Editor
+                                    HeightRequest="140"
                                     IsVisible="{Binding IsPrivateKeyRevealed}"
-                                    Style="{StaticResource InputContainer}">
-                                    <Editor
-                                        HeightRequest="136"
-                                        Placeholder="-----BEGIN PRIVATE KEY-----"
-                                        Style="{StaticResource CodeEditor}"
-                                        Text="{Binding KeyPrivate, Mode=TwoWay}" />
-                                </Border>
+                                    Placeholder="-----BEGIN PRIVATE KEY-----"
+                                    Style="{StaticResource CodeEditor}"
+                                    Text="{Binding KeyPrivate, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
-                            <!--  公钥（附一键复制，方便集成到客户端）  -->
                             <VerticalStackLayout Spacing="6">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <Label Style="{StaticResource FieldLabel}" Text="公钥（PEM · 嵌入客户端 / 校验授权用）" VerticalOptions="Center" />
@@ -223,25 +236,22 @@
                                         Text="一键复制公钥" />
                                 </Grid>
 
-                                <Border Style="{StaticResource InputContainer}">
-                                    <Editor
-                                        HeightRequest="112"
-                                        Placeholder="-----BEGIN PUBLIC KEY-----"
-                                        Style="{StaticResource CodeEditor}"
-                                        Text="{Binding KeyPublic, Mode=TwoWay}" />
-                                </Border>
+                                <Editor
+                                    HeightRequest="116"
+                                    Placeholder="-----BEGIN PUBLIC KEY-----"
+                                    Style="{StaticResource CodeEditor}"
+                                    Text="{Binding KeyPublic, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
-                            <!--  操作栏：主按钮 + 快捷联动 + 红色危险删除  -->
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                     <Button
-                                        Margin="0,0,8,6"
+                                        Margin="0,0,8,4"
                                         Command="{Binding SaveKeyCommand}"
                                         IsEnabled="{Binding IsNotBusy}"
                                         Text="保存密钥" />
                                     <Button
-                                        Margin="0,0,8,6"
+                                        Margin="0,0,8,4"
                                         Command="{Binding UseForSigningCommand}"
                                         IsEnabled="{Binding HasSelectedRecord}"
                                         Style="{StaticResource SecondaryButton}"
@@ -258,13 +268,13 @@
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
+                </VerticalStackLayout>
+            </ScrollView>
 
-                </Grid>
-            </VerticalStackLayout>
-        </ScrollView>
+        </Grid>
 
         <controls:StatusBanner
-            Grid.Row="1"
+            Grid.Row="2"
             DismissCommand="{Binding ClearStatusCommand}"
             Kind="{Binding StatusKind}"
             Message="{Binding StatusMessage}" />

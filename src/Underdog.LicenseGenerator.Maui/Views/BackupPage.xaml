@@ -49,11 +49,23 @@
                             </Grid>
 
                             <VerticalStackLayout Spacing="4">
-                                <Label Style="{StaticResource FieldLabel}" Text="服务器目录 URL" />
+                                <Label Style="{StaticResource FieldLabel}" Text="服务器地址" />
                                 <Entry
                                     Keyboard="Url"
-                                    Placeholder="https://dav.example.com/backup/"
+                                    Placeholder="https://dav.example.com/dav/"
                                     Text="{Binding WebDavServerUrl, Mode=TwoWay}" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabel}" Text="备份文件夹（留空默认 UnderdogLicense）" />
+                                <Entry
+                                    Placeholder="UnderdogLicense"
+                                    Text="{Binding WebDavBackupFolder, Mode=TwoWay}" />
+                                <Label
+                                    IsVisible="{Binding BackupTargetPreviewText, Converter={StaticResource StringNotEmptyConverter}}"
+                                    LineBreakMode="CharacterWrap"
+                                    Style="{StaticResource Hint}"
+                                    Text="{Binding BackupTargetPreviewText}" />
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="4">

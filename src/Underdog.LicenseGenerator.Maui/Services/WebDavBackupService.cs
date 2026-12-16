@@ -81,7 +81,14 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(records);
 
-        if (!TryBuildBaseUri(settings.ServerUrl, out var baseUri, out var error))
+        if (!TryBuildTargetUris(
+                settings.ServerUrl,
+                settings.BackupFolder,
+                out var serverUri,
+                out var backupUri,
+                out var folderSegments,
+                out _,
+                out var error))
         {
             return new WebDavBackupResult(false, error);
         }
@@ -98,22 +105,20 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
             var fileName = $"{BackupFilePrefix}{PlatformName}-{now:yyyyMMdd-HHmmss}{BackupFileSuffix}";
             var payload = BuildPayload(records, now);
 
-            var mkcol = await SendAsync(new HttpMethod("MKCOL"), baseUri, settings, content: null, cancellationToken);
-            if (mkcol.StatusCode == HttpStatusCode.Conflict)
+            var ensureError = await EnsureBackupDirectoryAsync(
+                serverUri,
+                backupUri,
+                folderSegments,
+                settings,
+                cancellationToken);
+            if (ensureError != null)
             {
-                return new WebDavBackupResult(
-                    false,
-                    $"备份目录不存在，且无法自动创建（HTTP 409）。请先在 WebDAV 上创建目录：{baseUri}");
+                return ensureError;
             }
 
-            if (!IsSuccess(mkcol) && mkcol.StatusCode != HttpStatusCode.MethodNotAllowed)
-            {
-                return new WebDavBackupResult(false, FormatError("创建备份目录失败", mkcol));
-            }
-
-            var target = new Uri(baseUri, fileName);
+            var target = new Uri(backupUri, fileName);
             using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-            var put = await SendAsync(HttpMethod.Put, target, settings, content, cancellationToken);
+            using var put = await SendAsync(HttpMethod.Put, target, settings, content, cancellationToken);
             if (!IsSuccess(put))
             {
                 return new WebDavBackupResult(false, FormatError("上传备份失败", put), fileName, target);
@@ -145,25 +150,37 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (!TryBuildBaseUri(settings.ServerUrl, out var baseUri, out var error))
+        if (!TryBuildTargetUris(
+                settings.ServerUrl,
+                settings.BackupFolder,
+                out var serverUri,
+                out var backupUri,
+                out _,
+                out var folderDisplay,
+                out var error))
         {
             return new WebDavTestResult(false, error);
         }
 
         try
         {
-            using var body = new StringContent(PropFindBody, Encoding.UTF8, "application/xml");
-            var request = BuildRequest(new HttpMethod("PROPFIND"), baseUri, settings, body);
-            request.Headers.TryAddWithoutValidation("Depth", "0");
+            using var response = await SendPropFindAsync(backupUri, "0", settings, cancellationToken);
+            if (IsSuccess(response))
+            {
+                return new WebDavTestResult(true, $"连接成功，备份目录（{folderDisplay}）可访问。");
+            }
 
-            using var response = await _httpClient.SendAsync(
-                request,
-                HttpCompletionOption.ResponseContentRead,
-                cancellationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                using var serverResponse = await SendPropFindAsync(serverUri, "0", settings, cancellationToken);
+                return IsSuccess(serverResponse)
+                    ? new WebDavTestResult(
+                        true,
+                        $"连接成功，服务器可访问（备份文件夹“{folderDisplay}”尚未创建，首次备份时会自动创建）。")
+                    : new WebDavTestResult(false, FormatError("连接测试失败", serverResponse));
+            }
 
-            return IsSuccess(response)
-                ? new WebDavTestResult(true, "连接成功，WebDAV 目录可访问。")
-                : new WebDavTestResult(false, FormatError("连接测试失败", response));
+            return new WebDavTestResult(false, FormatError("连接测试失败", response));
         }
         catch (OperationCanceledException)
         {
@@ -185,21 +202,37 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (!TryBuildBaseUri(settings.ServerUrl, out var baseUri, out var error))
+        if (!TryBuildTargetUris(
+                settings.ServerUrl,
+                settings.BackupFolder,
+                out var serverUri,
+                out var backupUri,
+                out _,
+                out var folderDisplay,
+                out var error))
         {
             return new WebDavListResult(false, error, Array.Empty<WebDavBackupEntry>());
         }
 
         try
         {
-            using var body = new StringContent(PropFindBody, Encoding.UTF8, "application/xml");
-            var request = BuildRequest(new HttpMethod("PROPFIND"), baseUri, settings, body);
-            request.Headers.TryAddWithoutValidation("Depth", "1");
+            using var response = await SendPropFindAsync(backupUri, "1", settings, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                using var serverResponse = await SendPropFindAsync(serverUri, "0", settings, cancellationToken);
+                if (IsSuccess(serverResponse))
+                {
+                    return new WebDavListResult(
+                        true,
+                        $"备份文件夹“{folderDisplay}”尚未创建，暂无云端备份。",
+                        Array.Empty<WebDavBackupEntry>());
+                }
 
-            using var response = await _httpClient.SendAsync(
-                request,
-                HttpCompletionOption.ResponseContentRead,
-                cancellationToken);
+                return new WebDavListResult(
+                    false,
+                    FormatError("获取备份列表失败", serverResponse),
+                    Array.Empty<WebDavBackupEntry>());
+            }
 
             if (!IsSuccess(response))
             {
@@ -210,7 +243,7 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
             }
 
             var xml = await response.Content.ReadAsStringAsync(cancellationToken);
-            var entries = ParsePropFind(xml, baseUri)
+            var entries = ParsePropFind(xml, backupUri)
                 .OrderByDescending(entry => entry.LastModified ?? DateTimeOffset.MinValue)
                 .ThenByDescending(entry => entry.FileName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -392,6 +425,78 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
         }
     }
 
+    private async Task<WebDavBackupResult?> EnsureBackupDirectoryAsync(
+        Uri serverUri,
+        Uri backupUri,
+        IReadOnlyList<string> folderSegments,
+        WebDavSettings settings,
+        CancellationToken cancellationToken)
+    {
+        using var mkcol = await SendAsync(
+            new HttpMethod("MKCOL"),
+            backupUri,
+            settings,
+            content: null,
+            cancellationToken);
+
+        if (IsSuccess(mkcol) || mkcol.StatusCode == HttpStatusCode.MethodNotAllowed)
+        {
+            return null;
+        }
+
+        if (mkcol.StatusCode == HttpStatusCode.Conflict && folderSegments.Count > 1)
+        {
+            var current = serverUri;
+            foreach (var segment in folderSegments)
+            {
+                current = new Uri(current, Uri.EscapeDataString(segment) + "/");
+                using var step = await SendAsync(
+                    new HttpMethod("MKCOL"),
+                    current,
+                    settings,
+                    content: null,
+                    cancellationToken);
+
+                if (IsSuccess(step) || step.StatusCode == HttpStatusCode.MethodNotAllowed)
+                {
+                    continue;
+                }
+
+                if (step.StatusCode == HttpStatusCode.Conflict)
+                {
+                    return new WebDavBackupResult(
+                        false,
+                        $"备份目录不存在，且无法自动创建（HTTP 409）。请先确认 WebDAV 服务器目录存在：{current}");
+                }
+
+                return new WebDavBackupResult(false, FormatError("创建备份目录失败", step));
+            }
+
+            return null;
+        }
+
+        if (mkcol.StatusCode == HttpStatusCode.Conflict)
+        {
+            return new WebDavBackupResult(
+                false,
+                $"备份目录不存在，且无法自动创建（HTTP 409）。请先确认 WebDAV 服务器目录存在：{backupUri}");
+        }
+
+        return new WebDavBackupResult(false, FormatError("创建备份目录失败", mkcol));
+    }
+
+    private async Task<HttpResponseMessage> SendPropFindAsync(
+        Uri uri,
+        string depth,
+        WebDavSettings settings,
+        CancellationToken cancellationToken)
+    {
+        using var body = new StringContent(PropFindBody, Encoding.UTF8, "application/xml");
+        var request = BuildRequest(new HttpMethod("PROPFIND"), uri, settings, body);
+        request.Headers.TryAddWithoutValidation("Depth", depth);
+        return await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
+    }
+
     private async Task<HttpResponseMessage> SendAsync(
         HttpMethod method,
         Uri uri,
@@ -424,29 +529,100 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
         return request;
     }
 
-    private static bool TryBuildBaseUri(string? value, out Uri baseUri, out string error)
+    public static bool TryBuildBackupDirectoryUri(
+        string? serverUrl,
+        string? backupFolder,
+        out Uri backupUri,
+        out string error)
+        => TryBuildTargetUris(serverUrl, backupFolder, out _, out backupUri, out _, out _, out error);
+
+    private static bool TryBuildTargetUris(
+        string? serverUrl,
+        string? backupFolder,
+        out Uri serverUri,
+        out Uri backupUri,
+        out IReadOnlyList<string> folderSegments,
+        out string folderDisplay,
+        out string error)
     {
-        baseUri = null!;
+        serverUri = null!;
+        backupUri = null!;
+        folderSegments = Array.Empty<string>();
+        folderDisplay = WebDavSettings.DefaultBackupFolder;
         error = string.Empty;
 
-        if (string.IsNullOrWhiteSpace(value))
+        if (string.IsNullOrWhiteSpace(serverUrl))
         {
-            error = "请先填写 WebDAV 地址。";
+            error = "请先填写 WebDAV 服务器地址。";
             return false;
         }
 
-        if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var parsed)
+        if (!Uri.TryCreate(serverUrl.Trim(), UriKind.Absolute, out var parsed)
             || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
         {
             error = "WebDAV 地址必须是 http/https 绝对地址。";
             return false;
         }
 
+        if (!TryParseFolderSegments(backupFolder, out var segments, out error))
+        {
+            return false;
+        }
+
         var builder = new UriBuilder(parsed)
         {
             Path = parsed.AbsolutePath.TrimEnd('/') + "/",
+            Query = string.Empty,
+            Fragment = string.Empty,
         };
-        baseUri = builder.Uri;
+        serverUri = builder.Uri;
+
+        var current = serverUri;
+        foreach (var segment in segments)
+        {
+            current = new Uri(current, Uri.EscapeDataString(segment) + "/");
+        }
+
+        backupUri = current;
+        folderSegments = segments;
+        folderDisplay = string.Join('/', segments);
+        return true;
+    }
+
+    private static bool TryParseFolderSegments(string? backupFolder, out List<string> segments, out string error)
+    {
+        segments = new List<string>();
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(backupFolder))
+        {
+            segments.Add(WebDavSettings.DefaultBackupFolder);
+            return true;
+        }
+
+        var normalized = backupFolder.Trim().Replace('\\', '/');
+        foreach (var rawSegment in normalized.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var segment = rawSegment.Trim();
+            if (string.IsNullOrEmpty(segment))
+            {
+                continue;
+            }
+
+            if (segment is "." or "..")
+            {
+                error = "备份文件夹路径不能包含 . 或 ..。";
+                return false;
+            }
+
+            segments.Add(segment);
+        }
+
+        if (segments.Count == 0)
+        {
+            segments.Add(WebDavSettings.DefaultBackupFolder);
+        }
+
         return true;
     }
 

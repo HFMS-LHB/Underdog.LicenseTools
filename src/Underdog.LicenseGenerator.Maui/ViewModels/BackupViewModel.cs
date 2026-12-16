@@ -36,6 +36,7 @@ public partial class BackupViewModel : ViewModelBase
         _files = files;
 
         WebDavServerUrl = string.Empty;
+        WebDavBackupFolder = string.Empty;
         WebDavUserName = string.Empty;
         WebDavPassword = string.Empty;
         IsPasswordHidden = true;
@@ -49,7 +50,12 @@ public partial class BackupViewModel : ViewModelBase
     public ObservableCollection<RemoteBackupItem> RemoteBackups { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BackupTargetPreviewText))]
     public partial string WebDavServerUrl { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BackupTargetPreviewText))]
+    public partial string WebDavBackupFolder { get; set; }
 
     [ObservableProperty]
     public partial string WebDavUserName { get; set; }
@@ -82,6 +88,25 @@ public partial class BackupViewModel : ViewModelBase
 
     public string BackupSourceText => "当前设备来源：" + WebDavBackupService.PlatformName;
 
+    public string BackupTargetPreviewText
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(WebDavServerUrl))
+            {
+                return string.Empty;
+            }
+
+            return WebDavBackupService.TryBuildBackupDirectoryUri(
+                    WebDavServerUrl,
+                    WebDavBackupFolder,
+                    out var backupUri,
+                    out var error)
+                ? $"实际备份目录：{backupUri}"
+                : $"⚠ {error}";
+        }
+    }
+
     public async Task RefreshOnAppearingAsync()
     {
         await LoadSettingsAsync();
@@ -92,6 +117,8 @@ public partial class BackupViewModel : ViewModelBase
     }
 
     partial void OnWebDavServerUrlChanged(string value) => ScheduleSettingsSave();
+
+    partial void OnWebDavBackupFolderChanged(string value) => ScheduleSettingsSave();
 
     partial void OnWebDavUserNameChanged(string value) => ScheduleSettingsSave();
 
@@ -254,7 +281,9 @@ public partial class BackupViewModel : ViewModelBase
 
             _visibleBackupCount = Math.Min(BackupPageSize, _allBackups.Count);
             RefreshVisibleBackups();
-            EmptyListText = _allBackups.Count == 0 ? "云端还没有备份文件。" : string.Empty;
+            EmptyListText = _allBackups.Count == 0
+                ? (string.IsNullOrWhiteSpace(list.Message) ? "云端还没有备份文件。" : list.Message)
+                : string.Empty;
             BackupCountText = BuildBackupCountText();
             OnPropertyChanged(nameof(HasMoreBackups));
             if (updateStatus)
@@ -380,6 +409,7 @@ public partial class BackupViewModel : ViewModelBase
         try
         {
             WebDavServerUrl = settings.ServerUrl;
+            WebDavBackupFolder = settings.BackupFolder ?? string.Empty;
             WebDavUserName = settings.UserName;
             WebDavPassword = settings.Password;
             WebDavAutoBackup = settings.AutoBackupEnabled;
@@ -396,6 +426,7 @@ public partial class BackupViewModel : ViewModelBase
     private WebDavSettings BuildSettings() => new()
     {
         ServerUrl = WebDavServerUrl.Trim(),
+        BackupFolder = WebDavBackupFolder.Trim(),
         UserName = WebDavUserName.Trim(),
         Password = WebDavPassword,
         AutoBackupEnabled = WebDavAutoBackup,

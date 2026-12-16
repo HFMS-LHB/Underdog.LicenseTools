@@ -6,8 +6,13 @@ namespace Underdog.LicenseGenerator.Maui.Models;
 /// </summary>
 public sealed class WebDavSettings
 {
-    /// <summary>备份目录 URL，例如 https://dav.example.com/backup/。</summary>
+    public const string DefaultBackupFolder = "UnderdogLicense";
+
+    /// <summary>WebDAV 服务器地址，例如 https://dav.example.com/dav/。</summary>
     public string ServerUrl { get; set; } = string.Empty;
+
+    /// <summary>备份文件夹（支持多级相对路径），为空时默认使用 UnderdogLicense。</summary>
+    public string BackupFolder { get; set; } = string.Empty;
 
     public string UserName { get; set; } = string.Empty;
 

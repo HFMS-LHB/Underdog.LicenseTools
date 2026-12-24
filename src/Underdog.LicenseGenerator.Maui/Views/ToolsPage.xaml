@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Underdog.LicenseGenerator.Maui.Views.ToolsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Underdog.LicenseGenerator.Maui.Views.Controls"
+    xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
+    x:DataType="vm:ToolsViewModel"
+    Title="辅助工具">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!--  Windows 桌面顶栏  -->
+        <VerticalStackLayout
+            Grid.Row="0"
+            IsVisible="{OnPlatform Default=False, WinUI=True}"
+            Spacing="0">
+            <Border Style="{StaticResource PageHeaderBar}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Label Style="{StaticResource PageTitle}" Text="辅助工具" VerticalOptions="Center" />
+                    <HorizontalStackLayout
+                        Grid.Column="1"
+                        IsVisible="{Binding IsVerifyTab}"
+                        Spacing="8"
+                        VerticalOptions="Center">
+                        <Button
+                            Command="{Binding OpenLicenseFileCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="打开授权文件" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout
+                        Grid.Column="1"
+                        IsVisible="{Binding IsMachineTab}"
+                        Spacing="8"
+                        VerticalOptions="Center">
+                        <Button
+                            Command="{Binding MachineCode.RefreshHardwareCommand}"
+                            IsEnabled="{Binding MachineCode.IsNotBusy}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="重新读取硬件" />
+                        <Button
+                            Command="{Binding MachineCode.OpenSerialNoCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="打开机器码文件" />
+                    </HorizontalStackLayout>
+                </Grid>
+            </Border>
+            <BoxView HeightRequest="1" />
+        </VerticalStackLayout>
+
+        <!--  Windows 双 Tab 切换条（Android 仅校验模式，无需显示切换条）  -->
+        <Border
+            Grid.Row="1"
+            IsVisible="{Binding ShowMachineCodeTab}"
+            Padding="20,10"
+            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+            StrokeShape="Rectangle"
+            StrokeThickness="0">
+            <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                <Button
+                    Command="{Binding SwitchTabCommand}"
+                    CommandParameter="verify"
+                    Style="{StaticResource ChipButton}"
+                    Text="授权校验与反解">
+                    <Button.Triggers>
+                        <DataTrigger Binding="{Binding IsVerifyTab}" TargetType="Button" Value="True">
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                            <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
+                            <Setter Property="FontAttributes" Value="Bold" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+                <Button
+                    Command="{Binding SwitchTabCommand}"
+                    CommandParameter="machine"
+                    Style="{StaticResource ChipButton}"
+                    Text="本机机器码">
+                    <Button.Triggers>
+                        <DataTrigger Binding="{Binding IsMachineTab}" TargetType="Button" Value="True">
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                            <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
+                            <Setter Property="FontAttributes" Value="Bold" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+            </HorizontalStackLayout>
+        </Border>
+
+        <!--  Tab 1：外部授权校验与反解（独立沙箱，绝不污染签发表单）  -->
+        <ScrollView Grid.Row="2" IsVisible="{Binding IsVerifyTab}">
+            <VerticalStackLayout
+                HorizontalOptions="Start"
+                MaximumWidthRequest="920"
+                Padding="20,16,20,28"
+                Spacing="14">
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Style="{StaticResource SectionTitle}" Text="外部授权校验与反解" VerticalOptions="Center" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                <Button
+                                    Command="{Binding OpenLicenseFileCommand}"
+                                    IsVisible="{OnPlatform Default=True, WinUI=False}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="打开文件" />
+                                <Button
+                                    Command="{Binding ClearVerifyCommand}"
+                                    IsVisible="{Binding HasVerifyLicenseText}"
+                                    Style="{StaticResource GhostButton}"
+                                    Text="清空" />
+                            </HorizontalStackLayout>
+                        </Grid>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Style="{StaticResource FieldLabel}" Text="授权码" />
+                            <Editor
+                                HeightRequest="120"
+                                Placeholder="粘贴授权码，或点击打开授权文件"
+                                Style="{StaticResource CodeEditor}"
+                                Text="{Binding VerifyLicenseText, Mode=TwoWay}" />
+                        </VerticalStackLayout>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabel}" Text="验签公钥" />
+                                <Picker
+                                    HorizontalOptions="Fill"
+                                    ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:KeyPickerOption}"
+                                    ItemsSource="{Binding VerifyKeyOptions}"
+                                    SelectedItem="{Binding SelectedVerifyKeyOption, Mode=TwoWay}" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Style="{StaticResource FieldLabel}" Text="对照机器码（可选）" />
+                                <Entry
+                                    Placeholder="留空则不校验硬件匹配"
+                                    Text="{Binding VerifyTargetMachineCode, Mode=TwoWay}" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Button
+                            Command="{Binding ToggleAdvancedPublicKeyCommand}"
+                            HorizontalOptions="Start"
+                            Style="{StaticResource GhostButton}"
+                            Text="{Binding AdvancedPublicKeyToggleText}" />
+
+                        <Editor
+                            HeightRequest="84"
+                            IsVisible="{Binding IsAdvancedPublicKeyExpanded}"
+                            Placeholder="-----BEGIN PUBLIC KEY-----"
+                            Style="{StaticResource CodeEditor}"
+                            Text="{Binding VerifyPublicKeyOverride, Mode=TwoWay}" />
+
+                        <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                            <Button
+                                Margin="0,0,8,4"
+                                Command="{Binding VerifyExternalLicenseCommand}"
+                                IsEnabled="{Binding HasVerifyLicenseText}"
+                                Text="开始校验" />
+                            <Button
+                                Margin="0,0,0,4"
+                                Command="{Binding BringIntoIssuanceCommand}"
+                                IsEnabled="{Binding HasVerifyLicenseText}"
+                                Style="{StaticResource SecondaryButton}"
+                                Text="带入签发页 →" />
+                        </FlexLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border IsVisible="{Binding HasVerifyReport}" Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label
+                                FontAttributes="Bold"
+                                FontSize="13.5"
+                                Text="{Binding VerifySummaryText}"
+                                TextColor="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}"
+                                VerticalOptions="Center">
+                                <Label.Triggers>
+                                    <DataTrigger Binding="{Binding VerifyPassed}" TargetType="Label" Value="True">
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                            <Button
+                                Grid.Column="1"
+                                Command="{Binding CopyVerifyReportCommand}"
+                                Style="{StaticResource GhostButton}"
+                                Text="复制报告" />
+                        </Grid>
+
+                        <Editor
+                            HeightRequest="220"
+                            IsReadOnly="True"
+                            Style="{StaticResource CodeEditor}"
+                            Text="{Binding VerifyReportText}" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!--  Tab 2：本机机器码（仅 Windows，使用独立 LocalSerialNo）  -->
+        <Grid
+            x:Name="MachineGrid"
+            Grid.Row="2"
+            ColumnDefinitions="*"
+            ColumnSpacing="0"
+            IsVisible="{Binding IsMachineTab}"
+            RowDefinitions="*">
+
+            <ScrollView x:Name="ConfigScrollView" Grid.Row="0" Grid.Column="0">
+                <VerticalStackLayout
+                    x:Name="ConfigColumn"
+                    Padding="20,16,12,24"
+                    Spacing="12">
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Style="{StaticResource SectionTitle}" Text="参与硬件组合" VerticalOptions="Center" />
+                                <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                    <Button Command="{Binding MachineCode.SelectRecommendedCommand}" Style="{StaticResource ChipButton}" Text="推荐组合" />
+                                    <Button Command="{Binding MachineCode.SelectAllCommand}" Style="{StaticResource ChipButton}" Text="全选" />
+                                </HorizontalStackLayout>
+                            </Grid>
+
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding MachineCode.HardwareItems}" Spacing="6">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:HardwareOptionItem">
+                                        <Border
+                                            Padding="10,6"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
+                                            Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
+                                            StrokeShape="RoundRectangle 8"
+                                            StrokeThickness="1">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalOptions="Center" />
+                                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                                    <Label FontAttributes="Bold" FontSize="13" Text="{Binding Label}" />
+                                                    <Label
+                                                        FontSize="11.5"
+                                                        LineBreakMode="TailTruncation"
+                                                        MaxLines="1"
+                                                        Style="{StaticResource Hint}"
+                                                        Text="{Binding StatusSummary}">
+                                                        <Label.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAvailable}" TargetType="Label" Value="False">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
+                                                            </DataTrigger>
+                                                        </Label.Triggers>
+                                                    </Label>
+                                                </VerticalStackLayout>
+                                                <Label
+                                                    Grid.Column="2"
+                                                    FontSize="11.5"
+                                                    Style="{StaticResource SuccessText}"
+                                                    Text="可用"
+                                                    VerticalOptions="Center">
+                                                    <Label.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAvailable}" TargetType="Label" Value="False">
+                                                            <Setter Property="Text" Value="不可用" />
+                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabel}" Text="硬件匹配容错规则" />
+                                <Picker
+                                    HorizontalOptions="Fill"
+                                    ItemDisplayBinding="{Binding Text, x:DataType=vm:MatchRequirementOption}"
+                                    ItemsSource="{Binding MachineCode.MatchRequirements}"
+                                    SelectedItem="{Binding MachineCode.SelectedMatchRequirement, Mode=TwoWay}" />
+                                <Label Style="{StaticResource Hint}" Text="{Binding MachineCode.SelectionRuleSummary}" />
+                            </VerticalStackLayout>
+
+                            <Button
+                                Command="{Binding MachineCode.GenerateSerialNoCommand}"
+                                HeightRequest="42"
+                                IsEnabled="{Binding MachineCode.IsNotBusy}"
+                                Text="生成本机机器码" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <ScrollView x:Name="ResultScrollView" Grid.Row="0" Grid.Column="1" IsVisible="False">
+                <VerticalStackLayout
+                    x:Name="ResultColumn"
+                    Padding="8,16,20,24"
+                    Spacing="12">
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Style="{StaticResource SectionTitle}" Text="本机机器码" />
+                            <Editor
+                                HeightRequest="116"
+                                Placeholder="生成或打开后在此显示"
+                                Style="{StaticResource CodeEditor}"
+                                Text="{Binding MachineCode.LocalSerialNo, Mode=TwoWay}" />
+
+                            <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                                <Button
+                                    Margin="0,0,8,4"
+                                    Command="{Binding MachineCode.GoToIssueLicenseCommand}"
+                                    IsEnabled="{Binding MachineCode.HasSerialNo}"
+                                    Text="用此机器码去签发 →" />
+                                <Button
+                                    Margin="0,0,0,4"
+                                    Command="{Binding MachineCode.CopySerialNoCommand}"
+                                    IsEnabled="{Binding MachineCode.HasSerialNo}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="复制机器码" />
+                            </FlexLayout>
+
+                            <VerticalStackLayout IsVisible="{Binding MachineCode.HasParsedMachineCode}" Spacing="4">
+                                <Label Style="{StaticResource FieldLabel}" Text="机器码解析结果" />
+                                <Editor
+                                    HeightRequest="140"
+                                    IsReadOnly="True"
+                                    Style="{StaticResource CodeEditor}"
+                                    Text="{Binding MachineCode.ParsedMachineCodeText}" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Style="{StaticResource SectionTitle}" Text="本机硬件诊断" VerticalOptions="Center" />
+                                <Button
+                                    Grid.Column="1"
+                                    Command="{Binding MachineCode.ToggleDiagnosticCommand}"
+                                    Style="{StaticResource GhostButton}"
+                                    Text="{Binding MachineCode.DiagnosticToggleText}" />
+                            </Grid>
+
+                            <Editor
+                                HeightRequest="180"
+                                IsReadOnly="True"
+                                IsVisible="{Binding MachineCode.IsDiagnosticExpanded}"
+                                Style="{StaticResource CodeEditor}"
+                                Text="{Binding MachineCode.LocalHardwareInfoText}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+
+        <!--  根据当前 Tab 显示对应状态条  -->
+        <controls:StatusBanner
+            Grid.Row="3"
+            DismissCommand="{Binding ClearStatusCommand}"
+            IsVisible="{Binding IsVerifyTab}"
+            Kind="{Binding StatusKind}"
+            Message="{Binding StatusMessage}" />
+        <controls:StatusBanner
+            Grid.Row="3"
+            DismissCommand="{Binding MachineCode.ClearStatusCommand}"
+            IsVisible="{Binding IsMachineTab}"
+            Kind="{Binding MachineCode.StatusKind}"
+            Message="{Binding MachineCode.StatusMessage}" />
+    </Grid>
+</ContentPage>

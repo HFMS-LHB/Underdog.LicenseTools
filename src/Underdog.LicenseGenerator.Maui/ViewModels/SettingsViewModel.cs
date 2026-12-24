@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Maui.ApplicationModel;
 
 using Underdog.LicenseGenerator.Maui.Services;
 
@@ -31,7 +32,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string WebDavSummaryText { get; set; }
 
-    public bool ShowAboutCard => !OperatingSystem.IsWindows();
+    public bool ShowToolsCard => !OperatingSystem.IsWindows();
+
+    public string VersionText => "v" + AppInfo.Current.VersionString;
+
+    public string BuildText => "Build " + AppInfo.Current.BuildString;
 
     [RelayCommand]
     private void SelectTheme(string? theme)

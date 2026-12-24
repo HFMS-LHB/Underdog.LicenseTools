@@ -29,15 +29,9 @@ public partial class SettingsPage : ContentPage
         await Navigation.PushAsync(page);
     }
 
-    private async void OnAboutClicked(object? sender, EventArgs e)
+    private async void OnToolsClicked(object? sender, EventArgs e)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            await AppShell.NavigateToSectionAsync("about");
-            return;
-        }
-
-        var aboutVm = _services.GetRequiredService<AboutViewModel>();
-        await Navigation.PushAsync(new AboutPage(aboutVm));
+        var toolsVm = _services.GetRequiredService<ToolsViewModel>();
+        await Navigation.PushAsync(new ToolsPage(toolsVm));
     }
 }

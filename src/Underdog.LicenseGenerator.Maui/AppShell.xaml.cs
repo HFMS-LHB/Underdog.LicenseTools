@@ -9,36 +9,32 @@ public partial class AppShell : Shell
         LedgerPage ledgerPage,
         DirectoryPage directoryPage,
         KeysPage keysPage,
-        MachineCodePage machineCodePage,
-        SettingsPage settingsPage,
-        AboutPage aboutPage)
+        ToolsPage toolsPage,
+        SettingsPage settingsPage)
     {
         InitializeComponent();
 
         if (OperatingSystem.IsWindows())
         {
-            // Windows 桌面端采用常驻侧边导航 + WinUI 原生单层选中态与 Fluent 图标；
-            // 一级页面隐藏默认大号 Shell NavBar，改用紧凑一致的页面顶栏。
+            // Windows 桌面端常驻侧边导航（6 个清晰一级入口，“关于”已并入设置）
             FlyoutBehavior = FlyoutBehavior.Locked;
             SetNavBarIsVisible(licensePage, false);
             SetNavBarIsVisible(ledgerPage, false);
             SetNavBarIsVisible(directoryPage, false);
             SetNavBarIsVisible(keysPage, false);
-            SetNavBarIsVisible(machineCodePage, false);
+            SetNavBarIsVisible(toolsPage, false);
             SetNavBarIsVisible(settingsPage, false);
-            SetNavBarIsVisible(aboutPage, false);
 
             Items.Add(CreateFlyoutItem("授权签发", "license", "\uE8A5", licensePage));
             Items.Add(CreateFlyoutItem("签发台账", "ledger", "\uE81C", ledgerPage));
             Items.Add(CreateFlyoutItem("客户与方案", "directory", "\uE77B", directoryPage));
             Items.Add(CreateFlyoutItem("密钥管理", "keys", "\uE8D7", keysPage));
-            Items.Add(CreateFlyoutItem("本机机器码", "machine", "\uE7F4", machineCodePage));
+            Items.Add(CreateFlyoutItem("辅助工具", "tools", "\uE90F", toolsPage));
             Items.Add(CreateFlyoutItem("设置", "settings", "\uE713", settingsPage));
-            Items.Add(CreateFlyoutItem("关于", "about", "\uE946", aboutPage));
         }
         else
         {
-            // Android 移动端采用底部主导航，单手高频切换；“关于”由设置页进入。
+            // Android 移动端底部主导航；外部校验与备份由设置页进入。
             FlyoutBehavior = FlyoutBehavior.Disabled;
             var tabBar = new TabBar();
             tabBar.Items.Add(CreateShellSection("授权", "license", licensePage));

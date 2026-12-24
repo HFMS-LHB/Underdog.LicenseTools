@@ -54,18 +54,17 @@ public static class MauiProgram
         builder.Services.AddSingleton<DirectoryViewModel>();
         builder.Services.AddSingleton<KeysViewModel>();
         builder.Services.AddSingleton<MachineCodeViewModel>();
+        builder.Services.AddSingleton<ToolsViewModel>();
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<BackupViewModel>();
-        builder.Services.AddSingleton<AboutViewModel>();
 
         builder.Services.AddSingleton<LicensePage>();
         builder.Services.AddSingleton<LedgerPage>();
         builder.Services.AddSingleton<DirectoryPage>();
         builder.Services.AddSingleton<KeysPage>();
-        builder.Services.AddSingleton<MachineCodePage>();
+        builder.Services.AddSingleton<ToolsPage>();
         builder.Services.AddSingleton<SettingsPage>();
         builder.Services.AddTransient<BackupPage>();
-        builder.Services.AddSingleton<AboutPage>();
         builder.Services.AddSingleton<AppShell>();
 
 #if DEBUG

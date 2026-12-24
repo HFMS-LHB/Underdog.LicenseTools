@@ -24,6 +24,7 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
     private readonly ICustomerRepository _customerRepository;
     private readonly ILedgerRepository _ledgerRepository;
     private readonly IFileService _files;
+    private readonly LicenseWorkspace _workspace;
     private readonly List<RemoteBackupItem> _allBackups = new();
 
     private const int BackupPageSize = 8;
@@ -45,7 +46,8 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
         IProductProfileRepository profileRepository,
         ICustomerRepository customerRepository,
         ILedgerRepository ledgerRepository,
-        IFileService files)
+        IFileService files,
+        LicenseWorkspace workspace)
     {
         _initializer = initializer;
         _backup = backup;
@@ -56,6 +58,7 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
         _customerRepository = customerRepository;
         _ledgerRepository = ledgerRepository;
         _files = files;
+        _workspace = workspace;
 
         WebDavServerUrl = string.Empty;
         WebDavBackupFolder = string.Empty;
@@ -592,6 +595,7 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
                 await _ledgerRepository.MergeAllAsync(merge.Merged.Batches, merge.Merged.Records);
             }
 
+            _workspace.NotifyDataChanged();
             SetStatus($"合并恢复完成（变更 {merge.TotalChanges} 项）", StatusKind.Success);
         }
         catch (Exception ex)
@@ -641,6 +645,7 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
         }
 
         await _keyStore.SaveAsync(merge.Records);
+        _workspace.NotifyDataChanged();
         SetStatus($"已合并恢复，新增 {merge.Added} 条密钥", StatusKind.Success);
     }
 

@@ -4,7 +4,7 @@ using Underdog.LicenseGenerator.Core.Services;
 namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
 /// <summary>
-/// 表格导入列映射中的单条 Claim 映射行（将某列表头映射到指定 Claim Key）。
+/// 表格导入列映射中的单条参数映射行。
 /// </summary>
 public partial class TabularClaimColumnMappingItem : ObservableObject
 {
@@ -54,7 +54,7 @@ public partial class TabularClaimColumnMappingItem : ObservableObject
 }
 
 /// <summary>
-/// 表格批量导入预览列表中的单行设备项。
+/// 表格批量导入预览列表中的单行设备项（直接展示合并后的最终生效参数及校验状态）。
 /// </summary>
 public partial class TabularPreviewRowItem : ObservableObject
 {
@@ -68,23 +68,33 @@ public partial class TabularPreviewRowItem : ObservableObject
 
         RowBadgeText = $"第 {row.SourceRowNumber} 行";
         TitleText = string.IsNullOrWhiteSpace(row.TargetLabel)
-            ? (string.IsNullOrWhiteSpace(row.MachineCode) ? "（无标签 / 空机器码）" : row.MachineCode[..Math.Min(22, row.MachineCode.Length)] + "…")
+            ? (string.IsNullOrWhiteSpace(row.MachineCode) ? "（空机器码）" : row.MachineCode[..Math.Min(22, row.MachineCode.Length)] + "…")
             : row.TargetLabel;
         StatusBadgeText = row.Status switch
         {
             TabularImportRowStatus.Ready => "就绪",
             TabularImportRowStatus.SkippedEmptyMachineCode => "空码跳过",
             TabularImportRowStatus.DuplicateMachineCode => "重复跳过",
+            TabularImportRowStatus.InvalidClaims => "参数有误",
             _ => "格式无效",
         };
-        DetailText = row.ClaimOverrides.Count > 0
-            ? $"{row.StatusMessage} · {string.Join(" · ", row.ClaimOverrides.Select(kv => $"{kv.Key}={kv.Value}"))}"
-            : row.StatusMessage;
+
+        if (row.Status == TabularImportRowStatus.Ready)
+        {
+            var effective = row.EffectiveClaims ?? row.ClaimOverrides;
+            DetailText = effective.Count > 0
+                ? string.Join(" · ", effective.Select(kv => $"{kv.Key}={kv.Value}"))
+                : row.StatusMessage;
+        }
+        else
+        {
+            DetailText = row.StatusMessage;
+        }
     }
 
     public TabularImportPreviewRow Row { get; }
     public bool IsReady => Row.Status == TabularImportRowStatus.Ready;
-    public bool IsInvalid => Row.Status == TabularImportRowStatus.InvalidMachineCode;
+    public bool IsInvalid => Row.Status is TabularImportRowStatus.InvalidMachineCode or TabularImportRowStatus.InvalidClaims;
     public bool IsSkipped => Row.Status is TabularImportRowStatus.SkippedEmptyMachineCode or TabularImportRowStatus.DuplicateMachineCode;
 
     public string RowBadgeText { get; }
@@ -96,4 +106,39 @@ public partial class TabularPreviewRowItem : ObservableObject
     public partial bool IsSelected { get; set; }
 
     partial void OnIsSelectedChanged(bool value) => _onSelectionChanged();
+}
+
+/// <summary>
+/// 批量续期清单中的单台设备展示项：每台独立保留原始客户、参数与顺延日期。
+/// </summary>
+public partial class RenewalDeviceListItem : ObservableObject
+{
+    public RenewalDeviceListItem(RenewalDevicePlan plan)
+    {
+        Plan = plan;
+        var label = string.IsNullOrWhiteSpace(plan.TargetLabel)
+            ? plan.MachineCode[..Math.Min(22, plan.MachineCode.Length)] + "…"
+            : plan.TargetLabel;
+        var customer = string.IsNullOrWhiteSpace(plan.CustomerName) ? "未命名客户" : plan.CustomerName;
+        TitleText = $"{customer} · {label}";
+        ClaimsText = plan.OriginalClaims.Count == 0
+            ? "无扩展参数"
+            : string.Join(" · ", plan.OriginalClaims.Select(kv => $"{kv.Key}={kv.Value}"));
+        RefreshDates(isPermanent: false);
+    }
+
+    public RenewalDevicePlan Plan { get; }
+    public string TitleText { get; }
+    public string ClaimsText { get; }
+
+    [ObservableProperty]
+    public partial string DateChangeText { get; set; } = string.Empty;
+
+    public void RefreshDates(bool isPermanent)
+    {
+        var prior = Plan.PriorEndDate.HasValue ? Plan.PriorEndDate.Value.ToString("yyyy-MM-dd") : "无";
+        DateChangeText = isPermanent
+            ? $"原到期 {prior} → 永久正式"
+            : $"原到期 {prior} → {Plan.NewStartDate:yyyy-MM-dd} ~ {Plan.NewEndDate:yyyy-MM-dd}";
+    }
 }

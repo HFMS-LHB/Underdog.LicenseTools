@@ -5,11 +5,9 @@ namespace Underdog.LicenseGenerator.Maui.Views;
 public partial class LicensePage : ContentPage
 {
     private const double DesktopDualColumnBreakpoint = 880;
-    private const double ThreeColumnMetaBreakpoint = 520;
 
     private readonly LicenseViewModel _viewModel;
     private bool? _isDualColumn;
-    private bool? _isThreeColMeta;
 
     public LicensePage(LicenseViewModel viewModel)
     {
@@ -24,8 +22,7 @@ public partial class LicensePage : ContentPage
         base.OnAppearing();
         ApplyResponsiveLayout(Width);
         await _viewModel.InitializeAsync();
-        await _viewModel.RefreshKeyRecordsAsync();
-        await _viewModel.RefreshDirectoryContextAsync();
+        await _viewModel.SyncWorkspaceOnAppearingAsync();
     }
 
     private void OnPageSizeChanged(object? sender, EventArgs e)
@@ -46,7 +43,6 @@ public partial class LicensePage : ContentPage
             _isDualColumn = useDual;
             if (useDual)
             {
-                // 桌面双栏：左栏与右栏各自独立滚动，右侧签发检查单和生成按钮始终停靠在视口内。
                 if (LeftColumn.Children.Contains(RightColumn))
                 {
                     LeftColumn.Children.Remove(RightColumn);
@@ -66,7 +62,6 @@ public partial class LicensePage : ContentPage
             }
             else
             {
-                // 窄屏/移动端：合并进单个 ScrollView 顺畅上下滚动。
                 RightScrollView.IsVisible = false;
                 if (RightScrollView.Content == RightColumn)
                 {
@@ -85,46 +80,6 @@ public partial class LicensePage : ContentPage
                     new ColumnDefinition(GridLength.Star),
                 };
                 Grid.SetColumn(LeftScrollView, 0);
-            }
-        }
-
-        // 左栏内部“范围/类型/预警天数”在宽布局三列并排，窄屏切 2+1。
-        var effectiveFormWidth = useDual ? width * 0.56 : width;
-        var useThreeCol = effectiveFormWidth >= ThreeColumnMetaBreakpoint;
-        if (_isThreeColMeta != useThreeCol)
-        {
-            _isThreeColMeta = useThreeCol;
-            if (useThreeCol)
-            {
-                MetaGrid.ColumnDefinitions = new ColumnDefinitionCollection
-                {
-                    new ColumnDefinition(GridLength.Star),
-                    new ColumnDefinition(GridLength.Star),
-                    new ColumnDefinition(GridLength.Star),
-                };
-                MetaGrid.RowDefinitions = new RowDefinitionCollection
-                {
-                    new RowDefinition(GridLength.Auto),
-                };
-                Grid.SetRow(WarnDaysCell, 0);
-                Grid.SetColumn(WarnDaysCell, 2);
-                Grid.SetColumnSpan(WarnDaysCell, 1);
-            }
-            else
-            {
-                MetaGrid.ColumnDefinitions = new ColumnDefinitionCollection
-                {
-                    new ColumnDefinition(GridLength.Star),
-                    new ColumnDefinition(GridLength.Star),
-                };
-                MetaGrid.RowDefinitions = new RowDefinitionCollection
-                {
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Auto),
-                };
-                Grid.SetRow(WarnDaysCell, 1);
-                Grid.SetColumn(WarnDaysCell, 0);
-                Grid.SetColumnSpan(WarnDaysCell, 2);
             }
         }
     }

@@ -10,7 +10,8 @@ public enum TabularImportRowStatus
     Ready,
     SkippedEmptyMachineCode,
     DuplicateMachineCode,
-    InvalidMachineCode
+    InvalidMachineCode,
+    InvalidClaims
 }
 
 public sealed record TabularSourceRow(int RowNumber, IReadOnlyDictionary<string, string> Cells);
@@ -31,7 +32,8 @@ public sealed record TabularImportPreviewRow(
     Dictionary<string, string> ClaimOverrides,
     TabularImportRowStatus Status,
     string StatusMessage,
-    bool IsSelectedByDefault);
+    bool IsSelectedByDefault,
+    Dictionary<string, string>? EffectiveClaims = null);
 
 public sealed record SuggestedImportMapping(
     ImportMappingPreset Mapping,
@@ -226,7 +228,8 @@ public static class TabularBatchImportService
     public static IReadOnlyList<TabularImportPreviewRow> BuildPreviewRows(
         TabularFileData table,
         ImportMappingPreset mapping,
-        ScopePreset? scopePreset = null)
+        ScopePreset? scopePreset = null,
+        IDictionary<string, string>? baseFormClaims = null)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(mapping);
@@ -261,7 +264,7 @@ public static class TabularBatchImportService
                     string.Empty,
                     overrides,
                     TabularImportRowStatus.SkippedEmptyMachineCode,
-                    "空机器码（如未激活设备），默认跳过",
+                    "空机器码，自动跳过",
                     IsSelectedByDefault: false));
                 continue;
             }
@@ -276,7 +279,7 @@ public static class TabularBatchImportService
                     string.Empty,
                     overrides,
                     TabularImportRowStatus.InvalidMachineCode,
-                    "机器码格式无效（需以 UGM3. 开头）",
+                    "机器码格式无效",
                     IsSelectedByDefault: false));
                 continue;
             }
@@ -291,12 +294,48 @@ public static class TabularBatchImportService
                     hash,
                     overrides,
                     TabularImportRowStatus.DuplicateMachineCode,
-                    $"与第 {firstRowNo} 行机器码重复，默认跳过",
+                    $"与第 {firstRowNo} 行重复，自动跳过",
                     IsSelectedByDefault: false));
                 continue;
             }
 
             seenMachineCodes[code] = row.RowNumber;
+
+            // 合并公共表单兜底参数 + 表格单行覆写，在预览阶段直接执行完整参数校验
+            var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (baseFormClaims != null)
+            {
+                foreach (var kv in baseFormClaims)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
+                    {
+                        merged[kv.Key.Trim()] = kv.Value.Trim();
+                    }
+                }
+            }
+
+            foreach (var kv in overrides)
+            {
+                merged[kv.Key] = kv.Value;
+            }
+
+            var validation = ClaimsSchemaEngine.ValidateAndBuild(scopePreset, merged);
+            if (!validation.IsValid)
+            {
+                var firstError = validation.Errors[0].Message;
+                results.Add(new TabularImportPreviewRow(
+                    row.RowNumber,
+                    label,
+                    code,
+                    hash,
+                    overrides,
+                    TabularImportRowStatus.InvalidClaims,
+                    firstError,
+                    IsSelectedByDefault: false,
+                    EffectiveClaims: merged));
+                continue;
+            }
+
             results.Add(new TabularImportPreviewRow(
                 row.RowNumber,
                 label,
@@ -304,10 +343,9 @@ public static class TabularBatchImportService
                 hash,
                 overrides,
                 TabularImportRowStatus.Ready,
-                overrides.Count > 0
-                    ? $"就绪 · 行覆写 {overrides.Count} 项 Claims"
-                    : $"就绪 · 硬件 {detail.Components.Count} 项",
-                IsSelectedByDefault: true));
+                $"硬件 {detail.Components.Count} 项",
+                IsSelectedByDefault: true,
+                EffectiveClaims: validation.Claims));
         }
 
         return results;

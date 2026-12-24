@@ -44,16 +44,22 @@ public partial class MachineCodeViewModel : ViewModelBase
         };
 
         SelectedMatchRequirement = MatchRequirements[0];
+        LocalSerialNo = string.Empty;
         LocalHardwareInfoText = string.Empty;
         ParsedMachineCodeText = string.Empty;
         SelectionRuleSummary = string.Empty;
 
-        Workspace.PropertyChanged += OnWorkspacePropertyChanged;
         UpdateSelectionRuleSummary();
         UpdateParsedSummary();
     }
 
     public LicenseWorkspace Workspace { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSerialNo))]
+    public partial string LocalSerialNo { get; set; }
+
+    partial void OnLocalSerialNoChanged(string value) => UpdateParsedSummary();
 
     public bool IsSupported => OperatingSystem.IsWindows();
 
@@ -76,7 +82,7 @@ public partial class MachineCodeViewModel : ViewModelBase
 
     public bool HasParsedMachineCode => !string.IsNullOrWhiteSpace(ParsedMachineCodeText);
 
-    public bool HasSerialNo => !string.IsNullOrWhiteSpace(Workspace.SerialNo);
+    public bool HasSerialNo => !string.IsNullOrWhiteSpace(LocalSerialNo);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DiagnosticToggleText))]
@@ -104,15 +110,6 @@ public partial class MachineCodeViewModel : ViewModelBase
         }
     }
 
-    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(LicenseWorkspace.SerialNo))
-        {
-            OnPropertyChanged(nameof(HasSerialNo));
-            UpdateParsedSummary();
-        }
-    }
-
     public async Task InitializeAsync()
     {
         if (IsSupported && LocalHardwareInfoText.Length == 0)
@@ -130,12 +127,13 @@ public partial class MachineCodeViewModel : ViewModelBase
     [RelayCommand]
     private async Task GoToIssueLicenseAsync()
     {
-        if (string.IsNullOrWhiteSpace(Workspace.SerialNo))
+        if (string.IsNullOrWhiteSpace(LocalSerialNo))
         {
-            SetStatus("请先生成或打开一条机器码。", StatusKind.Warning);
+            SetStatus("请先生成或打开一条机器码", StatusKind.Warning);
             return;
         }
 
+        Workspace.PendingMachineCodeFromTool = LocalSerialNo.Trim();
         await AppShell.NavigateToSectionAsync("license");
     }
 
@@ -164,10 +162,10 @@ public partial class MachineCodeViewModel : ViewModelBase
                 return;
             }
 
-            Workspace.SerialNo = serialNo;
+            LocalSerialNo = serialNo;
             var detail = LicenseCore.GetSerialNoDetail(serialNo);
             ParsedMachineCodeText = detail?.ToDisplayString() ?? "机器码解析失败。";
-            SetStatus("已生成并同步至授权签发页", StatusKind.Success);
+            SetStatus("已生成本机机器码", StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -261,7 +259,7 @@ public partial class MachineCodeViewModel : ViewModelBase
         try
         {
             var serialNo = text.Trim();
-            Workspace.SerialNo = serialNo;
+            LocalSerialNo = serialNo;
 
             var detail = LicenseCore.GetSerialNoDetail(serialNo);
             ParsedMachineCodeText = detail?.ToDisplayString() ?? "机器码格式无效，请检查文件。";
@@ -280,14 +278,14 @@ public partial class MachineCodeViewModel : ViewModelBase
     [RelayCommand]
     private async Task CopySerialNoAsync()
     {
-        if (string.IsNullOrEmpty(Workspace.SerialNo))
+        if (string.IsNullOrEmpty(LocalSerialNo))
         {
-            SetStatus("没有可复制的机器码。", StatusKind.Warning);
+            SetStatus("没有可复制的机器码", StatusKind.Warning);
             return;
         }
 
-        await _files.CopyTextAsync(Workspace.SerialNo);
-        SetStatus("机器码已复制到剪贴板。", StatusKind.Success);
+        await _files.CopyTextAsync(LocalSerialNo);
+        SetStatus("已复制机器码", StatusKind.Success);
     }
 
     [RelayCommand]
@@ -334,7 +332,7 @@ public partial class MachineCodeViewModel : ViewModelBase
 
     private void UpdateParsedSummary()
     {
-        var firstLine = (Workspace.SerialNo ?? string.Empty)
+        var firstLine = (LocalSerialNo ?? string.Empty)
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .FirstOrDefault()
             ?.Trim();

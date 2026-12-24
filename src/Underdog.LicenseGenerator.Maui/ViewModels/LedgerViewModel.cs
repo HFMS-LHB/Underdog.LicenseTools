@@ -240,6 +240,28 @@ public partial class LedgerViewModel : ViewModelBase
         {
             _allRecords = (await _ledgerStore.LoadRecordsAsync()).ToList();
             RebuildFilterPickers();
+
+            // 响应从“客户与方案”页点击“查看台账”带来的客户定向筛选
+            if (!string.IsNullOrWhiteSpace(_workspace.PendingLedgerFilterCustomerName))
+            {
+                var targetCustomer = _workspace.PendingLedgerFilterCustomerName.Trim();
+                _workspace.PendingLedgerFilterCustomerName = null;
+                var matchedCust = CustomerFilterOptions.FirstOrDefault(o =>
+                    string.Equals(o.Key, targetCustomer, StringComparison.OrdinalIgnoreCase));
+                _suppressFilterReload = true;
+                try
+                {
+                    SelectedProductFilter = ProductFilterOptions.FirstOrDefault();
+                    SelectedCustomerFilter = matchedCust ?? CustomerFilterOptions.FirstOrDefault();
+                    SearchText = matchedCust == null ? targetCustomer : string.Empty;
+                    ExpiryFilter = "all";
+                }
+                finally
+                {
+                    _suppressFilterReload = false;
+                }
+            }
+
             RebuildVisibleItems();
         }
         catch (Exception ex)
@@ -403,16 +425,17 @@ public partial class LedgerViewModel : ViewModelBase
         {
             IsBusy = true;
             await _ledgerStore.DeleteRecordAsync(target.Id);
+            _workspace.NotifyDataChanged();
             _allRecords.RemoveAll(r => r.Id == target.Id);
             RebuildFilterPickers();
             RebuildVisibleItems();
-            var msg = "已删除该条签发记录。";
+            var msg = "已删除该条签发记录";
             SetStatus(msg, StatusKind.Success);
 
             var backupRes = await _backupCoordinator.AutoBackupIfEnabledAsync();
             if (backupRes is { Success: false })
             {
-                SetStatus($"{msg} 但 WebDAV 自动备份失败：{backupRes.Message}", StatusKind.Warning, autoDismiss: false);
+                SetStatus($"{msg}，但自动备份失败：{backupRes.Message}", StatusKind.Warning, autoDismiss: false);
             }
         }
         catch (Exception ex)
@@ -427,8 +450,10 @@ public partial class LedgerViewModel : ViewModelBase
 
     private async Task RenewRecordsAsync(IReadOnlyList<IssuanceRecord> records)
     {
-        if (records.Count == 0)
+        var check = RenewalBatchPlanner.ValidateSelection(records);
+        if (!check.IsValid)
         {
+            SetStatus(check.Error ?? "所选设备无法批量续期", StatusKind.Warning);
             return;
         }
 
@@ -484,12 +509,8 @@ public partial class LedgerViewModel : ViewModelBase
 
         var filteredRecords = _allRecords.Where(MatchesBaseFilters).ToList();
 
-        // 计算全局设备最新状态统计（用于顶部徽标提示）
+        // 统计与当前筛选条件和视图保持完全一致，所见即所得
         var latestAllDevices = LedgerAnalyticsService.BuildLatestDeviceSnapshots(_allRecords, nowUtc);
-        var expiringTotal = latestAllDevices.Count(s => s.ExpiryState == LedgerExpiryState.ExpiringSoon);
-        var expiredTotal = latestAllDevices.Count(s => s.ExpiryState == LedgerExpiryState.Expired);
-        ExpiringChipText = expiringTotal > 0 ? $"即将到期 ({expiringTotal})" : "即将到期";
-        ExpiredChipText = expiredTotal > 0 ? $"已过期 ({expiredTotal})" : "已过期";
         HeaderSummaryText = $"{_allRecords.Count} 条记录 · {latestAllDevices.Count} 台设备";
 
         VisibleItems.Clear();
@@ -497,6 +518,11 @@ public partial class LedgerViewModel : ViewModelBase
         if (IsDeviceView)
         {
             var snapshots = LedgerAnalyticsService.BuildLatestDeviceSnapshots(filteredRecords, nowUtc);
+            var expiringCount = snapshots.Count(s => s.ExpiryState == LedgerExpiryState.ExpiringSoon);
+            var expiredCount = snapshots.Count(s => s.ExpiryState == LedgerExpiryState.Expired);
+            ExpiringChipText = expiringCount > 0 ? $"即将到期 ({expiringCount})" : "即将到期";
+            ExpiredChipText = expiredCount > 0 ? $"已过期 ({expiredCount})" : "已过期";
+
             foreach (var snap in snapshots)
             {
                 if (!MatchesExpiryFilter(snap.ExpiryState))
@@ -514,9 +540,16 @@ public partial class LedgerViewModel : ViewModelBase
         }
         else
         {
-            foreach (var rec in filteredRecords)
+            var evaluated = filteredRecords
+                .Select(rec => (Record: rec, Eval: LedgerAnalyticsService.EvaluateExpiry(rec, nowUtc)))
+                .ToList();
+            var expiringCount = evaluated.Count(x => x.Eval.State == LedgerExpiryState.ExpiringSoon);
+            var expiredCount = evaluated.Count(x => x.Eval.State == LedgerExpiryState.Expired);
+            ExpiringChipText = expiringCount > 0 ? $"即将到期 ({expiringCount})" : "即将到期";
+            ExpiredChipText = expiredCount > 0 ? $"已过期 ({expiredCount})" : "已过期";
+
+            foreach (var (rec, (state, remaining)) in evaluated)
             {
-                var (state, remaining) = LedgerAnalyticsService.EvaluateExpiry(rec, nowUtc);
                 if (!MatchesExpiryFilter(state))
                 {
                     continue;
@@ -611,11 +644,5 @@ public partial class LedgerViewModel : ViewModelBase
         OnPropertyChanged(nameof(CheckedDeviceCount));
         OnPropertyChanged(nameof(HasCheckedDevices));
         OnPropertyChanged(nameof(BatchRenewButtonText));
-    }
-
-    private static string SanitizeFileName(string name)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        return new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
     }
 }

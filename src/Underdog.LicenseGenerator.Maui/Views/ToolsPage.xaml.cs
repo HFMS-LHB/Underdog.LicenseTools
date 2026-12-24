@@ -2,13 +2,13 @@ using Underdog.LicenseGenerator.Maui.ViewModels;
 
 namespace Underdog.LicenseGenerator.Maui.Views;
 
-public partial class MachineCodePage : ContentPage
+public partial class ToolsPage : ContentPage
 {
     private const double DualColumnBreakpoint = 860;
-    private readonly MachineCodeViewModel _viewModel;
+    private readonly ToolsViewModel _viewModel;
     private bool? _isDualColumn;
 
-    public MachineCodePage(MachineCodeViewModel viewModel)
+    public ToolsPage(ToolsViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;

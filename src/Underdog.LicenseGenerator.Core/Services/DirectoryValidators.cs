@@ -39,20 +39,21 @@ public static class DirectoryValidators
     public static EntityValidationResult ValidateProductProfile(
         ProductProfile profile,
         IEnumerable<ProductProfile> existingProfiles,
-        Guid? editingId = null)
+        Guid? editingId = null,
+        bool requireAtLeastOneScope = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
         var name = (profile.Name ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(name))
         {
-            return new EntityValidationResult(false, "请填写产品方案名称。");
+            return new EntityValidationResult(false, "请填写产品方案名称");
         }
 
         var code = (profile.ProductCode ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(code))
         {
-            return new EntityValidationResult(false, "请填写产品标识（ProductCode）。");
+            return new EntityValidationResult(false, "请填写产品标识");
         }
 
         if (existingProfiles.Any(p =>
@@ -60,7 +61,12 @@ public static class DirectoryValidators
             && p.Id != editingId
             && string.Equals(p.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
         {
-            return new EntityValidationResult(false, $"已存在同名产品方案「{name}」，请换用其他名称。");
+            return new EntityValidationResult(false, $"已存在同名产品方案「{name}」");
+        }
+
+        if (requireAtLeastOneScope && (profile.ScopePresets == null || profile.ScopePresets.Count == 0))
+        {
+            return new EntityValidationResult(false, "请至少启用一个适用场景");
         }
 
         if (profile.ScopePresets != null)
@@ -72,9 +78,12 @@ public static class DirectoryValidators
                     continue;
                 }
 
+                // 保证策略与默认授权类型一致
+                preset.DefaultLicenseType = preset.GetEffectiveDefaultLicenseType();
+
                 if (preset.DefaultWarnDays < 0 || preset.DefaultWarnDays > 3650)
                 {
-                    return new EntityValidationResult(false, $"作用域「{scopeKey}」的默认预警天数需在 0–3650 之间。");
+                    return new EntityValidationResult(false, $"场景「{scopeKey}」的预警天数需在 0–3650 之间");
                 }
 
                 var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -83,12 +92,12 @@ public static class DirectoryValidators
                     var key = (field.Key ?? string.Empty).Trim();
                     if (string.IsNullOrEmpty(key))
                     {
-                        return new EntityValidationResult(false, $"作用域「{scopeKey}」存在键名为空的 Claim 字段定义。");
+                        return new EntityValidationResult(false, $"场景「{scopeKey}」存在未填写参数名的字段");
                     }
 
                     if (!seenKeys.Add(key))
                     {
-                        return new EntityValidationResult(false, $"作用域「{scopeKey}」中 Claim 键名「{key}」重复定义。");
+                        return new EntityValidationResult(false, $"场景「{scopeKey}」中参数「{key}」重复定义");
                     }
 
                     if (!string.IsNullOrWhiteSpace(field.RegexPattern))
@@ -99,13 +108,13 @@ public static class DirectoryValidators
                         }
                         catch (ArgumentException ex)
                         {
-                            return new EntityValidationResult(false, $"字段「{key}」的正则表达式无效：{ex.Message}");
+                            return new EntityValidationResult(false, $"参数「{key}」的校验规则无效：{ex.Message}");
                         }
                     }
 
                     if (field.MinValue.HasValue && field.MaxValue.HasValue && field.MinValue.Value > field.MaxValue.Value)
                     {
-                        return new EntityValidationResult(false, $"字段「{key}」的最小值不能大于最大值。");
+                        return new EntityValidationResult(false, $"参数「{key}」的最小值不能大于最大值");
                     }
                 }
             }

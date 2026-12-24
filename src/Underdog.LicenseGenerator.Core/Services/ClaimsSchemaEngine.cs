@@ -12,8 +12,9 @@ public sealed record ClaimsBuildResult(
     IReadOnlyList<ClaimValidationError> Errors);
 
 /// <summary>
-/// 扩展 Claims 四层优先级合并与严格 Schema 校验引擎。
-/// 优先级（低 → 高）：方案默认值 &lt; 客户默认值（按 Scope Schema 过滤） &lt; 表格单行覆写 &lt; 本次表单手填。
+/// 扩展参数四层优先级合并与严格规则校验引擎。
+/// 表单场景优先级（低 → 高）：方案默认值 &lt; 客户默认值（按方案场景过滤） &lt; 覆写层 3 &lt; 覆写层 4。
+/// 在批量表格导入时，公共表单值作为兜底基础层，表格单行非空列覆写其上。
 /// </summary>
 public static class ClaimsSchemaEngine
 {
@@ -47,8 +48,8 @@ public static class ClaimsSchemaEngine
             }
         }
 
-        // Layer 2: 客户档案默认 Claims
-        // 有产品方案 Schema 时，仅自动回填当前 Scope 声明的 Key，杜绝跨 Scope 污染。
+        // Layer 2: 客户档案默认参数
+        // 选定了产品方案场景（scopePreset != null）时，严格仅回填该场景已声明的字段（即使场景字段为空也不回填无关参数），杜绝跨产品/跨场景污染。
         if (customerDefaults != null)
         {
             foreach (var kv in customerDefaults)
@@ -59,7 +60,7 @@ public static class ClaimsSchemaEngine
                 }
 
                 var key = kv.Key.Trim();
-                if (schemaKeys.Count > 0 && !schemaKeys.Contains(key))
+                if (scopePreset != null && !schemaKeys.Contains(key))
                 {
                     continue;
                 }
@@ -83,7 +84,8 @@ public static class ClaimsSchemaEngine
 
     public static ClaimsBuildResult ValidateAndBuild(
         ScopePreset? scopePreset,
-        IEnumerable<KeyValuePair<string, string>> entries)
+        IEnumerable<KeyValuePair<string, string>> entries,
+        ISet<string>? skipRequiredKeys = null)
     {
         var errors = new List<ClaimValidationError>();
         var rawMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -109,14 +111,14 @@ public static class ClaimsSchemaEngine
             {
                 if (!string.IsNullOrEmpty(value))
                 {
-                    errors.Add(new ClaimValidationError(string.Empty, $"存在未填写键名的值「{value}」。"));
+                    errors.Add(new ClaimValidationError(string.Empty, $"存在未填写参数名的值「{value}」。"));
                 }
                 continue;
             }
 
             if (rawMap.ContainsKey(key))
             {
-                errors.Add(new ClaimValidationError(key, $"扩展 Claim「{key}」存在重复定义（不区分大小写）。"));
+                errors.Add(new ClaimValidationError(key, $"扩展参数「{key}」存在重复定义（不区分大小写）。"));
                 continue;
             }
 
@@ -135,12 +137,13 @@ public static class ClaimsSchemaEngine
 
             if (string.IsNullOrEmpty(value))
             {
-                if (field.IsRequired)
+                var skippedByTableColumn = skipRequiredKeys != null && skipRequiredKeys.Contains(canonicalKey);
+                if (field.IsRequired && !skippedByTableColumn)
                 {
                     errors.Add(new ClaimValidationError(canonicalKey, $"「{label}」为必填扩展字段，不能为空。"));
                 }
 
-                continue; // 非必填留空，合法省略不写入 payload
+                continue; // 非必填或由表格列逐行提供，公共表单层不阻断
             }
 
             var normalizedValue = ValidateSchemaValue(field, label, value, errors);
@@ -170,13 +173,14 @@ public static class ClaimsSchemaEngine
     }
 
     /// <summary>
-    /// 严格解析纯文本 <c>key=value</c> 扩展 Claims：缺等号、空键、重复键全部返回带真实行号的错误，绝不静默吞掉。
+    /// 严格解析纯文本 <c>key=value</c> 扩展参数：缺等号、空键、重复键全部返回带真实行号的错误，绝不静默吞掉。
     /// 键有效但值为空的行（如 <c>model=</c>）默认标记为警告或省略（按 <paramref name="rejectEmptyValues"/> 控制）。
     /// </summary>
     public static ClaimsBuildResult ParseRawClaimsStrict(
         string? rawText,
         ScopePreset? scopePreset = null,
-        bool rejectEmptyValues = false)
+        bool rejectEmptyValues = false,
+        ISet<string>? skipRequiredKeys = null)
     {
         var errors = new List<ClaimValidationError>();
         var pairs = new List<KeyValuePair<string, string>>();
@@ -234,7 +238,7 @@ public static class ClaimsSchemaEngine
             return new ClaimsBuildResult(false, new Dictionary<string, string>(StringComparer.Ordinal), errors);
         }
 
-        return ValidateAndBuild(scopePreset, pairs);
+        return ValidateAndBuild(scopePreset, pairs, skipRequiredKeys);
     }
 
     private static string? ValidateSchemaValue(

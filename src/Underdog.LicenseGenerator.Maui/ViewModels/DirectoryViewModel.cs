@@ -9,16 +9,44 @@ using Underdog.LicenseGenerator.Maui.Services;
 
 namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
-public sealed record KeyPickerOption(Guid? KeyId, string DisplayName);
+public sealed record KeyPickerOption(Guid? KeyId, string DisplayName, bool IsMissing = false);
 
 public sealed record ClaimValueTypeOption(ClaimValueType Value, string Label);
 
+public sealed record ScopeLicensePolicyOption(string Policy, string DefaultLicenseType, string Label);
+
+public sealed record KnownClaimKeyItem(string Key, string DisplayText);
+
+public sealed class SavedImportMappingItem
+{
+    public SavedImportMappingItem(ImportMappingPreset preset)
+    {
+        Preset = preset;
+        Title = string.IsNullOrWhiteSpace(preset.Name) ? "表格列映射" : preset.Name;
+        var scopeLabel = preset.Scope switch
+        {
+            LicenseScopes.Server => "C/S 服务端",
+            LicenseScopes.Device => "C/S 设备端",
+            _ => "单机软件",
+        };
+        var extraCols = preset.ClaimColumns?.Count ?? 0;
+        Subtitle = $"{scopeLabel} · 机器码列：{preset.MachineCodeColumn}" + (extraCols > 0 ? $" · {extraCols} 项参数列" : string.Empty);
+    }
+
+    public ImportMappingPreset Preset { get; }
+    public string Title { get; }
+    public string Subtitle { get; }
+}
+
 public partial class EditableClaimPair : ObservableObject
 {
-    public EditableClaimPair(string key = "", string value = "")
+    private readonly Action? _onChanged;
+
+    public EditableClaimPair(string key = "", string value = "", Action? onChanged = null)
     {
         Key = key;
         Value = value;
+        _onChanged = onChanged;
     }
 
     [ObservableProperty]
@@ -26,10 +54,16 @@ public partial class EditableClaimPair : ObservableObject
 
     [ObservableProperty]
     public partial string Value { get; set; }
+
+    partial void OnKeyChanged(string value) => _onChanged?.Invoke();
+    partial void OnValueChanged(string value) => _onChanged?.Invoke();
 }
 
 public partial class EditableClaimSchemaRow : ObservableObject
 {
+    private readonly Action? _onChanged;
+    private bool _initializing;
+
     public static ClaimValueTypeOption[] AllValueTypes { get; } =
     [
         new(ClaimValueType.String, "文本"),
@@ -39,8 +73,10 @@ public partial class EditableClaimSchemaRow : ObservableObject
         new(ClaimValueType.Boolean, "是/否"),
     ];
 
-    public EditableClaimSchemaRow()
+    public EditableClaimSchemaRow(Action? onChanged = null)
     {
+        _onChanged = onChanged;
+        _initializing = true;
         Key = string.Empty;
         Label = string.Empty;
         Description = string.Empty;
@@ -52,25 +88,26 @@ public partial class EditableClaimSchemaRow : ObservableObject
         MaxLengthText = string.Empty;
         MinValueText = string.Empty;
         MaxValueText = string.Empty;
+        _initializing = false;
     }
 
-    public static EditableClaimSchemaRow FromSchema(ClaimFieldSchema schema)
+    public static EditableClaimSchemaRow FromSchema(ClaimFieldSchema schema, Action? onChanged = null)
     {
-        var row = new EditableClaimSchemaRow
-        {
-            Key = schema.Key ?? string.Empty,
-            Label = schema.Label ?? string.Empty,
-            Description = schema.Description ?? string.Empty,
-            SelectedValueType = AllValueTypes.FirstOrDefault(o => o.Value == schema.ValueType) ?? AllValueTypes[0],
-            IsRequired = schema.IsRequired,
-            DefaultValue = schema.DefaultValue ?? string.Empty,
-            EnumOptionsText = schema.EnumOptions != null ? string.Join(", ", schema.EnumOptions) : string.Empty,
-            ReservedValuesText = schema.ReservedValues != null ? string.Join(", ", schema.ReservedValues) : string.Empty,
-            RegexPattern = schema.RegexPattern ?? string.Empty,
-            MaxLengthText = schema.MaxLength?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-            MinValueText = schema.MinValue?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-            MaxValueText = schema.MaxValue?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-        };
+        var row = new EditableClaimSchemaRow(onChanged);
+        row._initializing = true;
+        row.Key = schema.Key ?? string.Empty;
+        row.Label = schema.Label ?? string.Empty;
+        row.Description = schema.Description ?? string.Empty;
+        row.SelectedValueType = AllValueTypes.FirstOrDefault(o => o.Value == schema.ValueType) ?? AllValueTypes[0];
+        row.IsRequired = schema.IsRequired;
+        row.DefaultValue = schema.DefaultValue ?? string.Empty;
+        row.EnumOptionsText = schema.EnumOptions != null ? string.Join(", ", schema.EnumOptions) : string.Empty;
+        row.ReservedValuesText = schema.ReservedValues != null ? string.Join(", ", schema.ReservedValues) : string.Empty;
+        row.RegexPattern = schema.RegexPattern ?? string.Empty;
+        row.MaxLengthText = schema.MaxLength?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        row.MinValueText = schema.MinValue?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        row.MaxValueText = schema.MaxValue?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        row._initializing = false;
         return row;
     }
 
@@ -143,6 +180,27 @@ public partial class EditableClaimSchemaRow : ObservableObject
 
     public string AdvancedToggleText => IsAdvancedExpanded ? "收起约束 ▲" : "展开约束 ▼";
 
+    partial void OnKeyChanged(string value) => NotifyChanged();
+    partial void OnLabelChanged(string value) => NotifyChanged();
+    partial void OnDescriptionChanged(string value) => NotifyChanged();
+    partial void OnSelectedValueTypeChanged(ClaimValueTypeOption value) => NotifyChanged();
+    partial void OnIsRequiredChanged(bool value) => NotifyChanged();
+    partial void OnDefaultValueChanged(string value) => NotifyChanged();
+    partial void OnEnumOptionsTextChanged(string value) => NotifyChanged();
+    partial void OnReservedValuesTextChanged(string value) => NotifyChanged();
+    partial void OnRegexPatternChanged(string value) => NotifyChanged();
+    partial void OnMaxLengthTextChanged(string value) => NotifyChanged();
+    partial void OnMinValueTextChanged(string value) => NotifyChanged();
+    partial void OnMaxValueTextChanged(string value) => NotifyChanged();
+
+    private void NotifyChanged()
+    {
+        if (!_initializing)
+        {
+            _onChanged?.Invoke();
+        }
+    }
+
     [RelayCommand]
     private void ToggleAdvanced() => IsAdvancedExpanded = !IsAdvancedExpanded;
 
@@ -208,11 +266,24 @@ public partial class ProductProfileListItem : ObservableObject
     {
         get
         {
+            var scopes = Profile.ScopePresets.Keys
+                .Select(s => s switch
+                {
+                    LicenseScopes.Server => "服务端",
+                    LicenseScopes.Device => "设备端",
+                    _ => "单机",
+                })
+                .ToList();
+            if (scopes.Count == 0)
+            {
+                return "未启用场景";
+            }
+
             var fieldCount = Profile.ScopePresets.Values.Sum(p => p.Claims?.Count ?? 0);
-            var scopeCount = Profile.ScopePresets.Count(kv => (kv.Value.Claims?.Count ?? 0) > 0);
+            var scopeText = string.Join(" / ", scopes);
             return fieldCount == 0
-                ? "未配置参数"
-                : $"{scopeCount} 个场景 · {fieldCount} 个参数";
+                ? $"场景：{scopeText}"
+                : $"场景：{scopeText} · {fieldCount} 个参数";
         }
     }
 
@@ -254,10 +325,12 @@ public partial class DirectoryViewModel : ViewModelBase
         _files = files;
         _workspace = workspace;
 
-        LicenseTypeOptions =
+        LicensePolicyOptions =
         [
-            new(LicenseTypes.Official, "正式授权"),
-            new(LicenseTypes.Trial, "试用授权"),
+            new(LicenseTypePolicies.AllowAny, LicenseTypes.Official, "不限（默认正式）"),
+            new(LicenseTypePolicies.AllowAny, LicenseTypes.Trial, "不限（默认试用）"),
+            new(LicenseTypePolicies.OfficialOnly, LicenseTypes.Official, "仅限正式授权"),
+            new(LicenseTypePolicies.TrialOnly, LicenseTypes.Trial, "仅限试用授权"),
         ];
 
         ActiveTab = "customers";
@@ -269,20 +342,24 @@ public partial class DirectoryViewModel : ViewModelBase
         ProfileName = string.Empty;
         ProfileProductCode = string.Empty;
         ProfileNotes = string.Empty;
-        EditingScope = LicenseScopes.Device;
-        EditingScopeLicenseTypeOption = LicenseTypeOptions[0];
+        EditingScope = LicenseScopes.Standalone;
+        IsStandaloneEnabled = true;
+        IsServerEnabled = false;
+        IsDeviceEnabled = false;
+        EditingScopeLicensePolicyOption = LicensePolicyOptions[0];
         EditingScopeWarnDaysText = "15";
     }
 
-    public NamedOption[] LicenseTypeOptions { get; }
+    public ScopeLicensePolicyOption[] LicensePolicyOptions { get; }
 
     public ObservableCollection<CustomerListItem> CustomerItems { get; } = new();
     public ObservableCollection<EditableClaimPair> CustomerDefaultClaims { get; } = new();
-    public ObservableCollection<string> KnownClaimKeys { get; } = new();
+    public ObservableCollection<KnownClaimKeyItem> KnownClaimItems { get; } = new();
 
     public ObservableCollection<ProductProfileListItem> ProfileItems { get; } = new();
     public ObservableCollection<KeyPickerOption> AvailableKeys { get; } = new();
     public ObservableCollection<EditableClaimSchemaRow> EditingScopeClaims { get; } = new();
+    public ObservableCollection<SavedImportMappingItem> SavedImportMappings { get; } = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCustomersTab))]
@@ -309,7 +386,7 @@ public partial class DirectoryViewModel : ViewModelBase
 
     public bool HasSelectedCustomer => SelectedCustomerItem != null;
     public bool HasAnyCustomers => CustomerItems.Count > 0;
-    public bool HasKnownClaimKeys => KnownClaimKeys.Count > 0;
+    public bool HasKnownClaimItems => KnownClaimItems.Count > 0;
 
     public string CustomerEditorTitle => _editingCustomerId.HasValue
         ? $"编辑客户：{(string.IsNullOrWhiteSpace(CustomerName) ? "未命名" : CustomerName)}"
@@ -343,6 +420,7 @@ public partial class DirectoryViewModel : ViewModelBase
 
     public bool HasSelectedProfile => SelectedProfileItem != null;
     public bool HasAnyProfiles => ProfileItems.Count > 0;
+    public bool HasSavedImportMappings => SavedImportMappings.Count > 0;
 
     public string ProfileEditorTitle => _editingProfileId.HasValue
         ? $"编辑方案：{(string.IsNullOrWhiteSpace(ProfileName) ? "未命名" : ProfileName)}"
@@ -362,17 +440,34 @@ public partial class DirectoryViewModel : ViewModelBase
     public partial string ProfileNotes { get; set; }
 
     [ObservableProperty]
+    public partial bool IsStandaloneEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsServerEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDeviceEnabled { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEditingStandaloneScope))]
     [NotifyPropertyChangedFor(nameof(IsEditingServerScope))]
     [NotifyPropertyChangedFor(nameof(IsEditingDeviceScope))]
+    [NotifyPropertyChangedFor(nameof(EditingScopeTitleText))]
     public partial string EditingScope { get; set; }
 
     public bool IsEditingStandaloneScope => string.Equals(EditingScope, LicenseScopes.Standalone, StringComparison.OrdinalIgnoreCase);
     public bool IsEditingServerScope => string.Equals(EditingScope, LicenseScopes.Server, StringComparison.OrdinalIgnoreCase);
     public bool IsEditingDeviceScope => string.Equals(EditingScope, LicenseScopes.Device, StringComparison.OrdinalIgnoreCase);
 
+    public string EditingScopeTitleText => EditingScope switch
+    {
+        LicenseScopes.Server => "当前配置：C/S 服务端",
+        LicenseScopes.Device => "当前配置：C/S 设备端",
+        _ => "当前配置：单机软件",
+    };
+
     [ObservableProperty]
-    public partial NamedOption EditingScopeLicenseTypeOption { get; set; }
+    public partial ScopeLicensePolicyOption EditingScopeLicensePolicyOption { get; set; }
 
     [ObservableProperty]
     public partial string EditingScopeWarnDaysText { get; set; }
@@ -384,8 +479,12 @@ public partial class DirectoryViewModel : ViewModelBase
     partial void OnProfileProductCodeChanged(string value) { if (!_loadingEditor) IsProfileDirty = true; }
     partial void OnSelectedDefaultKeyOptionChanged(KeyPickerOption? value) { if (!_loadingEditor) IsProfileDirty = true; }
     partial void OnProfileNotesChanged(string value) { if (!_loadingEditor) IsProfileDirty = true; }
-    partial void OnEditingScopeLicenseTypeOptionChanged(NamedOption value) { if (!_loadingEditor) IsProfileDirty = true; }
+    partial void OnEditingScopeLicensePolicyOptionChanged(ScopeLicensePolicyOption value) { if (!_loadingEditor) IsProfileDirty = true; }
     partial void OnEditingScopeWarnDaysTextChanged(string value) { if (!_loadingEditor) IsProfileDirty = true; }
+
+    partial void OnIsStandaloneEnabledChanged(bool value) => HandleScopeToggleChanged(LicenseScopes.Standalone, value);
+    partial void OnIsServerEnabledChanged(bool value) => HandleScopeToggleChanged(LicenseScopes.Server, value);
+    partial void OnIsDeviceEnabledChanged(bool value) => HandleScopeToggleChanged(LicenseScopes.Device, value);
 
     public async Task InitializeAsync()
     {
@@ -395,7 +494,6 @@ public partial class DirectoryViewModel : ViewModelBase
             _allProfiles = (await _profileStore.LoadAsync()).ToList();
             _allCustomers = (await _customerStore.LoadAsync()).ToList();
 
-            RebuildKeyOptions();
             RebuildKnownClaimKeys();
             RebuildProfileItems(_editingProfileId);
             ApplyCustomerFilter();
@@ -405,7 +503,18 @@ public partial class DirectoryViewModel : ViewModelBase
                 if (_editingCustomerId.HasValue)
                 {
                     var match = CustomerItems.FirstOrDefault(c => c.Id == _editingCustomerId.Value);
-                    if (match != null) LoadCustomerIntoEditor(match);
+                    if (match != null)
+                    {
+                        LoadCustomerIntoEditor(match);
+                    }
+                    else if (CustomerItems.Count > 0)
+                    {
+                        LoadCustomerIntoEditor(CustomerItems[0]);
+                    }
+                    else
+                    {
+                        ResetCustomerEditor(showStatus: false);
+                    }
                 }
                 else if (CustomerItems.Count > 0)
                 {
@@ -422,7 +531,18 @@ public partial class DirectoryViewModel : ViewModelBase
                 if (_editingProfileId.HasValue)
                 {
                     var match = ProfileItems.FirstOrDefault(p => p.Id == _editingProfileId.Value);
-                    if (match != null) LoadProfileIntoEditor(match);
+                    if (match != null)
+                    {
+                        LoadProfileIntoEditor(match);
+                    }
+                    else if (ProfileItems.Count > 0)
+                    {
+                        LoadProfileIntoEditor(ProfileItems[0]);
+                    }
+                    else
+                    {
+                        ResetProfileEditor(showStatus: false);
+                    }
                 }
                 else if (ProfileItems.Count > 0)
                 {
@@ -433,12 +553,17 @@ public partial class DirectoryViewModel : ViewModelBase
                     ResetProfileEditor(showStatus: false);
                 }
             }
+            else
+            {
+                // 保持正在编辑状态，但仍刷新可选密钥列表和最新保存的表格列映射
+                RebuildKeyOptions(SelectedDefaultKeyOption?.KeyId);
+            }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
         }
         catch (Exception ex)
         {
-            SetStatus("加载客户与方案数据失败：" + ex.Message, StatusKind.Error);
+            SetStatus("加载数据失败：" + ex.Message, StatusKind.Error);
         }
     }
 
@@ -483,26 +608,26 @@ public partial class DirectoryViewModel : ViewModelBase
     [RelayCommand]
     private void AddCustomerClaimRow()
     {
-        CustomerDefaultClaims.Add(new EditableClaimPair());
+        CustomerDefaultClaims.Add(new EditableClaimPair(onChanged: MarkCustomerDirty));
         IsCustomerDirty = true;
     }
 
     [RelayCommand]
-    private void QuickAddKnownClaimKey(string? key)
+    private void QuickAddKnownClaimKey(KnownClaimKeyItem? item)
     {
-        if (string.IsNullOrWhiteSpace(key))
+        if (item == null || string.IsNullOrWhiteSpace(item.Key))
         {
             return;
         }
 
-        var trimmed = key.Trim();
+        var trimmed = item.Key.Trim();
         if (CustomerDefaultClaims.Any(c => string.Equals(c.Key.Trim(), trimmed, StringComparison.OrdinalIgnoreCase)))
         {
-            SetStatus($"当前客户已包含默认 Claim「{trimmed}」。", StatusKind.Info);
+            SetStatus($"已包含参数「{trimmed}」", StatusKind.Info);
             return;
         }
 
-        CustomerDefaultClaims.Add(new EditableClaimPair(trimmed, string.Empty));
+        CustomerDefaultClaims.Add(new EditableClaimPair(trimmed, string.Empty, MarkCustomerDirty));
         IsCustomerDirty = true;
     }
 
@@ -535,13 +660,13 @@ public partial class DirectoryViewModel : ViewModelBase
 
             if (string.IsNullOrEmpty(k))
             {
-                SetStatus($"客户默认 Claims 中存在缺少键名的值「{v}」。", StatusKind.Warning);
+                SetStatus($"存在未填写参数名的值「{v}」", StatusKind.Warning);
                 return;
             }
 
             if (claims.ContainsKey(k))
             {
-                SetStatus($"客户默认 Claims 中键名「{k}」重复定义。", StatusKind.Warning);
+                SetStatus($"参数「{k}」重复定义", StatusKind.Warning);
                 return;
             }
 
@@ -575,11 +700,12 @@ public partial class DirectoryViewModel : ViewModelBase
             var validation = DirectoryValidators.ValidateCustomer(target, _allCustomers, _editingCustomerId);
             if (!validation.IsValid)
             {
-                SetStatus(validation.Error ?? "客户档案校验失败。", StatusKind.Warning);
+                SetStatus(validation.Error ?? "客户信息有误，请核对", StatusKind.Warning);
                 return;
             }
 
             await _customerStore.UpsertAsync(target);
+            _workspace.NotifyDataChanged();
             _allCustomers = (await _customerStore.LoadAsync()).ToList();
             ApplyCustomerFilter(target.Id);
 
@@ -590,13 +716,13 @@ public partial class DirectoryViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
-            var msg = $"客户档案“{target.Name}”已保存。";
+            var msg = $"已保存客户“{target.Name}”";
             SetStatus(msg, StatusKind.Success);
             await TriggerAutoBackupAsync(msg);
         }
         catch (Exception ex)
         {
-            SetStatus("保存客户档案失败：" + ex.Message, StatusKind.Error);
+            SetStatus("保存客户失败：" + ex.Message, StatusKind.Error);
         }
         finally
         {
@@ -614,7 +740,7 @@ public partial class DirectoryViewModel : ViewModelBase
 
         var id = SelectedCustomerItem.Id;
         var name = SelectedCustomerItem.Name;
-        if (!await _files.ConfirmAsync("删除客户档案", $"确定删除客户“{name}”？（不影响历史已签发授权码）", "删除", "取消"))
+        if (!await _files.ConfirmAsync("删除客户", $"确定删除客户“{name}”？\n不影响历史已签发授权。", "删除", "取消"))
         {
             return;
         }
@@ -628,6 +754,7 @@ public partial class DirectoryViewModel : ViewModelBase
                 _workspace.ActiveCustomerId = null;
             }
 
+            _workspace.NotifyDataChanged();
             _allCustomers = (await _customerStore.LoadAsync()).ToList();
             ApplyCustomerFilter();
             if (CustomerItems.Count > 0)
@@ -640,7 +767,7 @@ public partial class DirectoryViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
-            var msg = $"客户档案“{name}”已删除。";
+            var msg = $"已删除客户“{name}”";
             SetStatus(msg, StatusKind.Success);
             await TriggerAutoBackupAsync(msg);
         }
@@ -667,8 +794,23 @@ public partial class DirectoryViewModel : ViewModelBase
         }
 
         _workspace.PendingSelectCustomerId = item.Id;
-        SetStatus($"已选定客户“{item.Name}”，正在前往签发工作台…", StatusKind.Info);
         await AppShell.NavigateToSectionAsync("license");
+    }
+
+    [RelayCommand]
+    private Task ViewSelectedCustomerLedgerAsync()
+        => SelectedCustomerItem != null ? ViewCustomerItemLedgerAsync(SelectedCustomerItem) : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task ViewCustomerItemLedgerAsync(CustomerListItem? item)
+    {
+        if (item == null)
+        {
+            return;
+        }
+
+        _workspace.PendingLedgerFilterCustomerName = item.Name;
+        await AppShell.NavigateToSectionAsync("ledger");
     }
 
     // ==================== 产品方案命令 ====================
@@ -703,12 +845,35 @@ public partial class DirectoryViewModel : ViewModelBase
     [RelayCommand]
     private void SelectEditingScope(string? scope)
     {
-        if (string.IsNullOrWhiteSpace(scope) || string.Equals(EditingScope, scope, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(scope))
         {
             return;
         }
 
-        FlushCurrentScopeToWorkingMap();
+        if (string.Equals(EditingScope, scope, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        // 先校验并保存当前正在编辑的已启用场景，失败则阻止切换避免静默丢数据
+        if (IsScopeEnabled(EditingScope) && !TryFlushCurrentScopeToWorkingMap(out var err))
+        {
+            SetStatus(err ?? "当前场景配置有误，请先修正", StatusKind.Warning);
+            return;
+        }
+
+        // 点选未启用的场景时自动启用并切过去
+        if (!IsScopeEnabled(scope))
+        {
+            SetScopeEnabledFlag(scope, true);
+            if (!_workingScopePresets.ContainsKey(scope))
+            {
+                _workingScopePresets[scope] = CreateDefaultScopePreset();
+            }
+
+            IsProfileDirty = true;
+        }
+
         EditingScope = scope;
         LoadScopeFromWorkingMap(scope);
     }
@@ -716,22 +881,67 @@ public partial class DirectoryViewModel : ViewModelBase
     [RelayCommand]
     private void AddSchemaField()
     {
-        EditingScopeClaims.Add(new EditableClaimSchemaRow());
+        EditingScopeClaims.Add(new EditableClaimSchemaRow(MarkProfileDirty));
         IsProfileDirty = true;
     }
 
     [RelayCommand]
     private void AddSampleIntegerField()
     {
-        var row = new EditableClaimSchemaRow
+        if (!TryEnsureUniqueSampleKey("maxDevices"))
+        {
+            return;
+        }
+
+        var row = EditableClaimSchemaRow.FromSchema(new ClaimFieldSchema
         {
             Key = "maxDevices",
             Label = "最大设备数",
-            Description = "0 或留空表示不限制数量",
-            SelectedValueType = EditableClaimSchemaRow.AllValueTypes.First(t => t.Value == ClaimValueType.Integer),
+            Description = "0 或留空表示不限制",
+            ValueType = ClaimValueType.Integer,
             DefaultValue = "0",
-            MinValueText = "0",
-        };
+            MinValue = 0,
+        }, MarkProfileDirty);
+        EditingScopeClaims.Add(row);
+        IsProfileDirty = true;
+    }
+
+    [RelayCommand]
+    private void AddSampleDeviceModelField()
+    {
+        if (!TryEnsureUniqueSampleKey("deviceModel"))
+        {
+            return;
+        }
+
+        var row = EditableClaimSchemaRow.FromSchema(new ClaimFieldSchema
+        {
+            Key = "deviceModel",
+            Label = "设备型号",
+            Description = "设备硬件型号标识",
+            ValueType = ClaimValueType.String,
+            MaxLength = 64,
+        }, MarkProfileDirty);
+        EditingScopeClaims.Add(row);
+        IsProfileDirty = true;
+    }
+
+    [RelayCommand]
+    private void AddSampleEditionField()
+    {
+        if (!TryEnsureUniqueSampleKey("edition"))
+        {
+            return;
+        }
+
+        var row = EditableClaimSchemaRow.FromSchema(new ClaimFieldSchema
+        {
+            Key = "edition",
+            Label = "授权版本",
+            Description = "如标准版、专业版",
+            ValueType = ClaimValueType.Enum,
+            EnumOptions = ["standard", "pro", "enterprise"],
+        }, MarkProfileDirty);
         EditingScopeClaims.Add(row);
         IsProfileDirty = true;
     }
@@ -739,15 +949,20 @@ public partial class DirectoryViewModel : ViewModelBase
     [RelayCommand]
     private void AddSampleSlugField()
     {
-        var row = new EditableClaimSchemaRow
+        if (!TryEnsureUniqueSampleKey("oemCode"))
+        {
+            return;
+        }
+
+        var row = EditableClaimSchemaRow.FromSchema(new ClaimFieldSchema
         {
             Key = "oemCode",
-            Label = "渠道/品牌标识",
-            Description = "小写字母、数字及 -_. 组合，留空不锁定",
-            SelectedValueType = EditableClaimSchemaRow.AllValueTypes.First(t => t.Value == ClaimValueType.Slug),
-            MaxLengthText = "64",
-            ReservedValuesText = "universal, default",
-        };
+            Label = "渠道标识",
+            Description = "小写字母、数字及 -_. 组合",
+            ValueType = ClaimValueType.Slug,
+            MaxLength = 64,
+            ReservedValues = ["universal", "default"],
+        }, MarkProfileDirty);
         EditingScopeClaims.Add(row);
         IsProfileDirty = true;
     }
@@ -762,6 +977,20 @@ public partial class DirectoryViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void RemoveSavedImportMapping(SavedImportMappingItem? item)
+    {
+        if (item == null)
+        {
+            return;
+        }
+
+        _workingImportMappings.Remove(item.Preset);
+        SavedImportMappings.Remove(item);
+        OnPropertyChanged(nameof(HasSavedImportMappings));
+        IsProfileDirty = true;
+    }
+
+    [RelayCommand]
     private async Task SaveProfileAsync()
     {
         if (IsBusy)
@@ -769,15 +998,44 @@ public partial class DirectoryViewModel : ViewModelBase
             return;
         }
 
-        if (!TryFlushCurrentScopeToWorkingMap(out var scopeErr))
+        if (!IsStandaloneEnabled && !IsServerEnabled && !IsDeviceEnabled)
         {
-            SetStatus(scopeErr ?? "当前作用域配置有误。", StatusKind.Warning);
+            SetStatus("请至少启用一个适用场景", StatusKind.Warning);
+            return;
+        }
+
+        if (IsScopeEnabled(EditingScope) && !TryFlushCurrentScopeToWorkingMap(out var scopeErr))
+        {
+            SetStatus(scopeErr ?? "当前场景配置有误", StatusKind.Warning);
+            return;
+        }
+
+        // 只保留已启用的场景，彻底清除未启用空壳
+        var enabledPresets = new Dictionary<string, ScopePreset>(StringComparer.OrdinalIgnoreCase);
+        foreach (var scope in new[] { LicenseScopes.Standalone, LicenseScopes.Server, LicenseScopes.Device })
+        {
+            if (!IsScopeEnabled(scope))
+            {
+                continue;
+            }
+
+            enabledPresets[scope] = _workingScopePresets.TryGetValue(scope, out var existingPreset)
+                ? existingPreset
+                : CreateDefaultScopePreset();
+        }
+
+        if (SelectedDefaultKeyOption is { IsMissing: true })
+        {
+            SetStatus("原绑定密钥已删除，请重选默认密钥", StatusKind.Warning);
             return;
         }
 
         try
         {
             IsBusy = true;
+            // 读库校验最新版本，避免覆盖签发页刚保存的表格列映射
+            _allProfiles = (await _profileStore.LoadAsync()).ToList();
+
             var now = DateTimeOffset.UtcNow;
             var existing = _editingProfileId.HasValue
                 ? _allProfiles.FirstOrDefault(p => p.Id == _editingProfileId.Value)
@@ -793,19 +1051,24 @@ public partial class DirectoryViewModel : ViewModelBase
             target.ProductCode = ProfileProductCode.Trim();
             target.DefaultKeyId = SelectedDefaultKeyOption?.KeyId;
             target.Notes = ProfileNotes.Trim();
-            target.ScopePresets = CloneScopePresets(_workingScopePresets);
+            target.ScopePresets = CloneScopePresets(enabledPresets);
             target.ImportMappings = _workingImportMappings.ToList();
             target.UpdatedAtUtc = now;
             target.IsDeleted = false;
 
-            var validation = DirectoryValidators.ValidateProductProfile(target, _allProfiles, _editingProfileId);
+            var validation = DirectoryValidators.ValidateProductProfile(
+                target,
+                _allProfiles,
+                _editingProfileId,
+                requireAtLeastOneScope: true);
             if (!validation.IsValid)
             {
-                SetStatus(validation.Error ?? "产品方案校验未通过。", StatusKind.Warning);
+                SetStatus(validation.Error ?? "方案信息有误，请核对", StatusKind.Warning);
                 return;
             }
 
             await _profileStore.UpsertAsync(target);
+            _workspace.NotifyDataChanged();
             _allProfiles = (await _profileStore.LoadAsync()).ToList();
             RebuildKnownClaimKeys();
             RebuildProfileItems(target.Id);
@@ -817,13 +1080,13 @@ public partial class DirectoryViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
-            var msg = $"产品方案“{target.Name}”已保存。";
+            var msg = $"已保存方案“{target.Name}”";
             SetStatus(msg, StatusKind.Success);
             await TriggerAutoBackupAsync(msg);
         }
         catch (Exception ex)
         {
-            SetStatus("保存产品方案失败：" + ex.Message, StatusKind.Error);
+            SetStatus("保存方案失败：" + ex.Message, StatusKind.Error);
         }
         finally
         {
@@ -855,6 +1118,7 @@ public partial class DirectoryViewModel : ViewModelBase
                 _workspace.ActiveProductProfileId = null;
             }
 
+            _workspace.NotifyDataChanged();
             _allProfiles = (await _profileStore.LoadAsync()).ToList();
             RebuildKnownClaimKeys();
             RebuildProfileItems(null);
@@ -868,13 +1132,13 @@ public partial class DirectoryViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
-            var msg = $"产品方案“{name}”已删除。";
+            var msg = $"已删除方案“{name}”";
             SetStatus(msg, StatusKind.Success);
             await TriggerAutoBackupAsync(msg);
         }
         catch (Exception ex)
         {
-            SetStatus("删除产品方案失败：" + ex.Message, StatusKind.Error);
+            SetStatus("删除方案失败：" + ex.Message, StatusKind.Error);
         }
         finally
         {
@@ -937,6 +1201,7 @@ public partial class DirectoryViewModel : ViewModelBase
 
             IsBusy = true;
             await _profileStore.UpsertAsync(result.Profile);
+            _workspace.NotifyDataChanged();
             _allProfiles = (await _profileStore.LoadAsync()).ToList();
             RebuildKnownClaimKeys();
             RebuildProfileItems(result.Profile.Id);
@@ -977,11 +1242,134 @@ public partial class DirectoryViewModel : ViewModelBase
         }
 
         _workspace.PendingSelectProductProfileId = item.Id;
-        SetStatus($"已选定方案“{item.Name}”，正在前往签发工作台…", StatusKind.Info);
         await AppShell.NavigateToSectionAsync("license");
     }
 
     // ==================== 内部辅助 ====================
+
+    private void MarkCustomerDirty()
+    {
+        if (!_loadingEditor)
+        {
+            IsCustomerDirty = true;
+        }
+    }
+
+    private void MarkProfileDirty()
+    {
+        if (!_loadingEditor)
+        {
+            IsProfileDirty = true;
+        }
+    }
+
+    private bool TryEnsureUniqueSampleKey(string key)
+    {
+        if (EditingScopeClaims.Any(c => string.Equals(c.Key.Trim(), key, StringComparison.OrdinalIgnoreCase)))
+        {
+            SetStatus($"当前场景已包含参数「{key}」", StatusKind.Info);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void HandleScopeToggleChanged(string scope, bool enabled)
+    {
+        if (_loadingEditor)
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            if (!_workingScopePresets.ContainsKey(scope))
+            {
+                _workingScopePresets[scope] = CreateDefaultScopePreset();
+            }
+
+            // 开启后直接切过去方便立即配置
+            if (!string.Equals(EditingScope, scope, StringComparison.OrdinalIgnoreCase))
+            {
+                if (IsScopeEnabled(EditingScope))
+                {
+                    TryFlushCurrentScopeToWorkingMap(out _);
+                }
+
+                EditingScope = scope;
+                LoadScopeFromWorkingMap(scope);
+            }
+
+            IsProfileDirty = true;
+            return;
+        }
+
+        // 不允许关闭最后一个已启用场景
+        if (!IsStandaloneEnabled && !IsServerEnabled && !IsDeviceEnabled)
+        {
+            _loadingEditor = true;
+            try
+            {
+                SetScopeEnabledFlag(scope, true);
+            }
+            finally
+            {
+                _loadingEditor = false;
+            }
+
+            SetStatus("至少保留一个适用场景", StatusKind.Warning);
+            return;
+        }
+
+        _workingScopePresets.Remove(scope);
+        IsProfileDirty = true;
+
+        if (string.Equals(EditingScope, scope, StringComparison.OrdinalIgnoreCase))
+        {
+            var next = GetFirstEnabledScope();
+            EditingScope = next;
+            LoadScopeFromWorkingMap(next);
+        }
+    }
+
+    private bool IsScopeEnabled(string scope) => scope switch
+    {
+        LicenseScopes.Server => IsServerEnabled,
+        LicenseScopes.Device => IsDeviceEnabled,
+        _ => IsStandaloneEnabled,
+    };
+
+    private void SetScopeEnabledFlag(string scope, bool value)
+    {
+        switch (scope)
+        {
+            case LicenseScopes.Server:
+                IsServerEnabled = value;
+                break;
+            case LicenseScopes.Device:
+                IsDeviceEnabled = value;
+                break;
+            default:
+                IsStandaloneEnabled = value;
+                break;
+        }
+    }
+
+    private string GetFirstEnabledScope()
+    {
+        if (IsStandaloneEnabled) return LicenseScopes.Standalone;
+        if (IsServerEnabled) return LicenseScopes.Server;
+        if (IsDeviceEnabled) return LicenseScopes.Device;
+        return LicenseScopes.Standalone;
+    }
+
+    private static ScopePreset CreateDefaultScopePreset() => new()
+    {
+        DefaultLicenseType = LicenseTypes.Official,
+        LicenseTypePolicy = LicenseTypePolicies.AllowAny,
+        DefaultWarnDays = 15,
+        Claims = new List<ClaimFieldSchema>(),
+    };
 
     private void ApplyCustomerFilter(Guid? keepSelectedId = null)
     {
@@ -1025,44 +1413,74 @@ public partial class DirectoryViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasAnyProfiles));
     }
 
-    private void RebuildKeyOptions()
+    private void RebuildKeyOptions(Guid? targetKeyId)
     {
-        var currentKeyId = SelectedDefaultKeyOption?.KeyId;
         AvailableKeys.Clear();
-        AvailableKeys.Add(new KeyPickerOption(null, "（不绑定默认密钥）"));
+        AvailableKeys.Add(new KeyPickerOption(null, "不绑定默认密钥"));
         foreach (var k in _allKeys)
         {
             var suffix = string.IsNullOrEmpty(k.PublicKeyFingerprint) ? string.Empty : $" · {k.PublicKeyFingerprint}";
             AvailableKeys.Add(new KeyPickerOption(k.Id, k.Name + suffix));
         }
 
-        SelectedDefaultKeyOption = AvailableKeys.FirstOrDefault(o => o.KeyId == currentKeyId) ?? AvailableKeys[0];
+        if (targetKeyId.HasValue && AvailableKeys.All(o => o.KeyId != targetKeyId.Value))
+        {
+            var missingOpt = new KeyPickerOption(targetKeyId.Value, "⚠ 原绑定密钥已删除（请重选）", IsMissing: true);
+            AvailableKeys.Add(missingOpt);
+            SelectedDefaultKeyOption = missingOpt;
+            return;
+        }
+
+        SelectedDefaultKeyOption = AvailableKeys.FirstOrDefault(o => o.KeyId == targetKeyId) ?? AvailableKeys[0];
     }
 
     private void RebuildKnownClaimKeys()
     {
-        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var keySources = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in _allProfiles)
         {
-            foreach (var preset in p.ScopePresets.Values)
+            foreach (var (scope, preset) in p.ScopePresets)
             {
+                var scopeLabel = scope switch
+                {
+                    LicenseScopes.Server => "服务端",
+                    LicenseScopes.Device => "设备端",
+                    _ => "单机",
+                };
+                var sourceTag = $"{p.Name}/{scopeLabel}";
+
                 foreach (var field in preset.Claims ?? Enumerable.Empty<ClaimFieldSchema>())
                 {
-                    if (!string.IsNullOrWhiteSpace(field.Key))
+                    if (string.IsNullOrWhiteSpace(field.Key))
                     {
-                        keys.Add(field.Key.Trim());
+                        continue;
+                    }
+
+                    var key = field.Key.Trim();
+                    if (!keySources.TryGetValue(key, out var list))
+                    {
+                        list = new List<string>();
+                        keySources[key] = list;
+                    }
+
+                    if (!list.Contains(sourceTag, StringComparer.OrdinalIgnoreCase))
+                    {
+                        list.Add(sourceTag);
                     }
                 }
             }
         }
 
-        KnownClaimKeys.Clear();
-        foreach (var k in keys.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+        KnownClaimItems.Clear();
+        foreach (var kv in keySources.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
         {
-            KnownClaimKeys.Add(k);
+            var sourceDesc = kv.Value.Count <= 2
+                ? string.Join("、", kv.Value)
+                : $"{kv.Value[0]} 等 {kv.Value.Count} 处";
+            KnownClaimItems.Add(new KnownClaimKeyItem(kv.Key, $"+ {kv.Key} ({sourceDesc})"));
         }
 
-        OnPropertyChanged(nameof(HasKnownClaimKeys));
+        OnPropertyChanged(nameof(HasKnownClaimItems));
     }
 
     private void LoadCustomerIntoEditor(CustomerListItem item)
@@ -1081,7 +1499,7 @@ public partial class DirectoryViewModel : ViewModelBase
             CustomerDefaultClaims.Clear();
             foreach (var kv in item.Record.DefaultClaims)
             {
-                CustomerDefaultClaims.Add(new EditableClaimPair(kv.Key, kv.Value));
+                CustomerDefaultClaims.Add(new EditableClaimPair(kv.Key, kv.Value, MarkCustomerDirty));
             }
 
             IsCustomerDirty = false;
@@ -1117,7 +1535,7 @@ public partial class DirectoryViewModel : ViewModelBase
         OnPropertyChanged(nameof(CustomerEditorTitle));
         if (showStatus)
         {
-            SetStatus("已切换为新建客户档案模式。", StatusKind.Info);
+            SetStatus("请填写新客户信息", StatusKind.Info);
         }
     }
 
@@ -1133,14 +1551,29 @@ public partial class DirectoryViewModel : ViewModelBase
             ProfileName = item.Profile.Name;
             ProfileProductCode = item.Profile.ProductCode;
             ProfileNotes = item.Profile.Notes;
-            SelectedDefaultKeyOption = AvailableKeys.FirstOrDefault(o => o.KeyId == item.Profile.DefaultKeyId) ?? AvailableKeys[0];
+            RebuildKeyOptions(item.Profile.DefaultKeyId);
 
             _workingScopePresets = CloneScopePresets(item.Profile.ScopePresets);
             _workingImportMappings = item.Profile.ImportMappings?.ToList() ?? new();
+            RebuildSavedImportMappings();
 
-            var initialScope = _workingScopePresets.Keys.FirstOrDefault() ?? LicenseScopes.Device;
-            EditingScope = initialScope;
-            LoadScopeFromWorkingMap(initialScope);
+            IsStandaloneEnabled = _workingScopePresets.ContainsKey(LicenseScopes.Standalone);
+            IsServerEnabled = _workingScopePresets.ContainsKey(LicenseScopes.Server);
+            IsDeviceEnabled = _workingScopePresets.ContainsKey(LicenseScopes.Device);
+
+            // 兼容极端旧数据（零场景时兜底启用单机）
+            if (!IsStandaloneEnabled && !IsServerEnabled && !IsDeviceEnabled)
+            {
+                IsStandaloneEnabled = true;
+                _workingScopePresets[LicenseScopes.Standalone] = CreateDefaultScopePreset();
+            }
+
+            // 优先定位到有参数字段的首个已启用场景，避免落入空页
+            var preferredScope = _workingScopePresets
+                .FirstOrDefault(kv => (kv.Value.Claims?.Count ?? 0) > 0).Key
+                ?? GetFirstEnabledScope();
+            EditingScope = preferredScope;
+            LoadScopeFromWorkingMap(preferredScope);
 
             IsProfileDirty = false;
         }
@@ -1164,11 +1597,19 @@ public partial class DirectoryViewModel : ViewModelBase
             ProfileName = string.Empty;
             ProfileProductCode = string.Empty;
             ProfileNotes = string.Empty;
-            SelectedDefaultKeyOption = AvailableKeys.FirstOrDefault();
+            RebuildKeyOptions(null);
 
-            _workingScopePresets = new Dictionary<string, ScopePreset>(StringComparer.OrdinalIgnoreCase);
+            _workingScopePresets = new Dictionary<string, ScopePreset>(StringComparer.OrdinalIgnoreCase)
+            {
+                [LicenseScopes.Standalone] = CreateDefaultScopePreset()
+            };
             _workingImportMappings = new();
-            EditingScope = LicenseScopes.Device;
+            RebuildSavedImportMappings();
+
+            IsStandaloneEnabled = true;
+            IsServerEnabled = false;
+            IsDeviceEnabled = false;
+            EditingScope = LicenseScopes.Standalone;
             LoadScopeFromWorkingMap(EditingScope);
 
             IsProfileDirty = false;
@@ -1185,6 +1626,17 @@ public partial class DirectoryViewModel : ViewModelBase
         }
     }
 
+    private void RebuildSavedImportMappings()
+    {
+        SavedImportMappings.Clear();
+        foreach (var m in _workingImportMappings)
+        {
+            SavedImportMappings.Add(new SavedImportMappingItem(m));
+        }
+
+        OnPropertyChanged(nameof(HasSavedImportMappings));
+    }
+
     private void LoadScopeFromWorkingMap(string scope)
     {
         var prevLoading = _loadingEditor;
@@ -1192,8 +1644,15 @@ public partial class DirectoryViewModel : ViewModelBase
         try
         {
             _workingScopePresets.TryGetValue(scope, out var preset);
-            EditingScopeLicenseTypeOption = LicenseTypeOptions.FirstOrDefault(o =>
-                string.Equals(o.Value, preset?.DefaultLicenseType, StringComparison.OrdinalIgnoreCase)) ?? LicenseTypeOptions[0];
+            var policy = preset?.LicenseTypePolicy ?? LicenseTypePolicies.AllowAny;
+            var defType = preset?.GetEffectiveDefaultLicenseType() ?? LicenseTypes.Official;
+
+            EditingScopeLicensePolicyOption = LicensePolicyOptions.FirstOrDefault(o =>
+                string.Equals(o.Policy, policy, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(o.DefaultLicenseType, defType, StringComparison.OrdinalIgnoreCase))
+                ?? LicensePolicyOptions.FirstOrDefault(o => string.Equals(o.Policy, policy, StringComparison.OrdinalIgnoreCase))
+                ?? LicensePolicyOptions[0];
+
             EditingScopeWarnDaysText = (preset?.DefaultWarnDays ?? 15).ToString(CultureInfo.InvariantCulture);
 
             EditingScopeClaims.Clear();
@@ -1201,7 +1660,7 @@ public partial class DirectoryViewModel : ViewModelBase
             {
                 foreach (var schema in preset.Claims)
                 {
-                    EditingScopeClaims.Add(EditableClaimSchemaRow.FromSchema(schema));
+                    EditingScopeClaims.Add(EditableClaimSchemaRow.FromSchema(schema, MarkProfileDirty));
                 }
             }
         }
@@ -1211,15 +1670,13 @@ public partial class DirectoryViewModel : ViewModelBase
         }
     }
 
-    private void FlushCurrentScopeToWorkingMap() => TryFlushCurrentScopeToWorkingMap(out _);
-
     private bool TryFlushCurrentScopeToWorkingMap(out string? error)
     {
         error = null;
         if (!int.TryParse(EditingScopeWarnDaysText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var warnDays)
             || warnDays < 0 || warnDays > 3650)
         {
-            error = "默认提前预警天数需为 0–3650 之间的整数。";
+            error = "预警天数需为 0–3650 之间的整数";
             return false;
         }
 
@@ -1234,9 +1691,11 @@ public partial class DirectoryViewModel : ViewModelBase
             fields.Add(row.ToSchema());
         }
 
+        var policyOpt = EditingScopeLicensePolicyOption ?? LicensePolicyOptions[0];
         _workingScopePresets[EditingScope] = new ScopePreset
         {
-            DefaultLicenseType = EditingScopeLicenseTypeOption?.Value ?? LicenseTypes.Official,
+            DefaultLicenseType = policyOpt.DefaultLicenseType,
+            LicenseTypePolicy = policyOpt.Policy,
             DefaultWarnDays = warnDays,
             Claims = fields
         };
@@ -1257,6 +1716,7 @@ public partial class DirectoryViewModel : ViewModelBase
             copy[scope] = new ScopePreset
             {
                 DefaultLicenseType = preset.DefaultLicenseType,
+                LicenseTypePolicy = preset.LicenseTypePolicy,
                 DefaultWarnDays = preset.DefaultWarnDays,
                 Claims = preset.Claims?.Select(c => new ClaimFieldSchema
                 {
@@ -1282,7 +1742,7 @@ public partial class DirectoryViewModel : ViewModelBase
     private Task<bool> ConfirmDiscardAsync(string targetName)
         => _files.ConfirmAsync(
             "未保存的更改",
-            $"当前{targetName}有未保存修改，切换将丢失这些更改。是否放弃修改？",
+            $"当前{targetName}有未保存修改，是否放弃？",
             "放弃修改",
             "继续编辑");
 
@@ -1298,7 +1758,7 @@ public partial class DirectoryViewModel : ViewModelBase
         var res = await _backupCoordinator.AutoBackupIfEnabledAsync();
         if (res is { Success: false })
         {
-            SetStatus($"{baseMsg} 但 WebDAV 自动备份失败：{res.Message}", StatusKind.Warning, autoDismiss: false);
+            SetStatus($"{baseMsg}，但自动备份失败：{res.Message}", StatusKind.Warning, autoDismiss: false);
         }
     }
 }

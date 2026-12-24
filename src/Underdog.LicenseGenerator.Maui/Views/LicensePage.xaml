@@ -14,14 +14,11 @@
         <ToolbarItem
             Command="{Binding StartNextOrderCommand}"
             Text="下一单" />
-        <ToolbarItem
-            Command="{Binding OpenLicenseCommand}"
-            Text="打开授权" />
     </ContentPage.ToolbarItems>
 
     <Grid RowDefinitions="Auto,*,Auto">
 
-        <!--  Windows 桌面紧凑顶栏（Android 使用原生 Shell 导航栏）  -->
+        <!--  Windows 桌面紧凑顶栏  -->
         <VerticalStackLayout
             Grid.Row="0"
             IsVisible="{OnPlatform Default=False, WinUI=True}"
@@ -35,18 +32,13 @@
                             IsEnabled="{Binding IsNotBusy}"
                             Style="{StaticResource SecondaryButton}"
                             Text="开始下一单" />
-                        <Button
-                            Command="{Binding OpenLicenseCommand}"
-                            IsEnabled="{Binding IsNotBusy}"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="打开已有授权" />
                     </HorizontalStackLayout>
                 </Grid>
             </Border>
             <BoxView HeightRequest="1" />
         </VerticalStackLayout>
 
-        <!--  主体工作区：桌面双栏独立滚动（右侧签发面板始终停靠），窄屏自动折叠为单列  -->
+        <!--  主体工作区：桌面双栏独立滚动，窄屏自动折叠为单列  -->
         <Grid
             x:Name="WorkspaceGrid"
             Grid.Row="1"
@@ -60,7 +52,7 @@
                     Padding="20,16,12,24"
                     Spacing="12">
 
-                    <!--  续期模式提示条（由签发台账触发一键续期时显示）  -->
+                    <!--  续期模式提示条  -->
                     <Border IsVisible="{Binding IsRenewalMode}" Style="{StaticResource InfoCallout}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label FontSize="12.5" Text="{Binding RenewalBannerText}" VerticalOptions="Center" />
@@ -73,7 +65,7 @@
                         </Grid>
                     </Border>
 
-                    <!--  方案与客户上下文（防串单 & 一键带出默认 Claims）  -->
+                    <!--  产品与客户（合并产品标识与客户名称，杜绝上下重复）  -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -87,43 +79,69 @@
                             </Grid>
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <VerticalStackLayout Spacing="4">
+                                <VerticalStackLayout Spacing="6">
                                     <Label Style="{StaticResource FieldLabel}" Text="产品方案" />
                                     <Picker
                                         HorizontalOptions="Fill"
+                                        IsEnabled="{Binding IsNotBatchRenewalListMode}"
                                         ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:ProfilePickerOption}"
                                         ItemsSource="{Binding ProfileOptions}"
                                         SelectedItem="{Binding SelectedProfileOption, Mode=TwoWay}" />
+                                    <Label
+                                        FontSize="11.5"
+                                        IsVisible="{Binding HasActiveProductProfile}"
+                                        Style="{StaticResource Hint}"
+                                        Text="{Binding ActiveProductCodeBadgeText}" />
+                                    <Entry
+                                        IsEnabled="{Binding IsNotBatchRenewalListMode}"
+                                        IsVisible="{Binding IsFreeProductMode}"
+                                        Placeholder="产品标识（可选，如 MyApp）"
+                                        Text="{Binding Workspace.Product, Mode=TwoWay}" />
                                 </VerticalStackLayout>
 
-                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <VerticalStackLayout Grid.Column="1" Spacing="6">
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <Label Style="{StaticResource FieldLabel}" Text="客户档案" VerticalOptions="Center" />
+                                        <Label Style="{StaticResource FieldLabel}" Text="客户" VerticalOptions="Center" />
                                         <Button
                                             Grid.Column="1"
                                             Command="{Binding QuickCreateCustomerCommand}"
+                                            IsVisible="{Binding IsNotBatchRenewalListMode}"
                                             Style="{StaticResource GhostButton}"
                                             Text="+ 快速新建" />
                                     </Grid>
-                                    <Picker
-                                        HorizontalOptions="Fill"
-                                        ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:CustomerPickerOption}"
-                                        ItemsSource="{Binding CustomerOptions}"
-                                        SelectedItem="{Binding SelectedCustomerOption, Mode=TwoWay}" />
+                                    <VerticalStackLayout IsVisible="{Binding IsNotBatchRenewalListMode}" Spacing="6">
+                                        <Picker
+                                            HorizontalOptions="Fill"
+                                            ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:CustomerPickerOption}"
+                                            ItemsSource="{Binding CustomerOptions}"
+                                            SelectedItem="{Binding SelectedCustomerOption, Mode=TwoWay}" />
+                                        <Entry
+                                            IsVisible="{Binding IsManualCustomerMode}"
+                                            Placeholder="客户名称（可选）"
+                                            Text="{Binding Workspace.Customer, Mode=TwoWay}" />
+                                    </VerticalStackLayout>
+                                    <Border IsVisible="{Binding IsBatchRenewalListMode}" Style="{StaticResource SubCard}">
+                                        <Label FontSize="12" Style="{StaticResource Hint}" Text="按各设备原客户独立续期" />
+                                    </Border>
                                 </VerticalStackLayout>
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
 
-                    <!--  步骤 1：目标机器码  -->
+                    <!--  步骤 1：目标机器码（文本 / 表格导入 / 多台续期清单 三态互斥）  -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                 <Border Style="{StaticResource StepBadge}">
                                     <Label Style="{StaticResource StepBadgeText}" Text="1" />
                                 </Border>
-                                <Label Grid.Column="1" Style="{StaticResource SectionTitle}" Text="目标机器码" VerticalOptions="Center" />
-                                <FlexLayout Grid.Column="2" Direction="Row" JustifyContent="End" Wrap="Wrap">
+                                <Label Grid.Column="1" Style="{StaticResource SectionTitle}" Text="{Binding Step1TitleText}" VerticalOptions="Center" />
+                                <FlexLayout
+                                    Grid.Column="2"
+                                    Direction="Row"
+                                    IsVisible="{Binding IsNotBatchRenewalListMode}"
+                                    JustifyContent="End"
+                                    Wrap="Wrap">
                                     <Button
                                         Margin="0,0,6,2"
                                         Command="{Binding ImportTableFileCommand}"
@@ -146,12 +164,12 @@
                                     <Button
                                         Margin="0,0,6,2"
                                         Command="{Binding DeduplicateMachineCodesCommand}"
-                                        IsVisible="{Binding HasDuplicateMachineCodes}"
+                                        IsVisible="{Binding ShowTextDeduplicateButton}"
                                         Style="{StaticResource GhostButton}"
                                         Text="去重" />
                                     <Button
                                         Command="{Binding ClearMachineCodeCommand}"
-                                        IsVisible="{Binding HasSerialNo}"
+                                        IsVisible="{Binding ShowTextClearButton}"
                                         Style="{StaticResource GhostButton}"
                                         Text="清空" />
                                 </FlexLayout>
@@ -165,7 +183,10 @@
                                     Style="{StaticResource CodeEditor}"
                                     Text="{Binding Workspace.SerialNo, Mode=TwoWay}" />
 
-                                <Label Style="{StaticResource Hint}" Text="{Binding MachineCodeSummary}">
+                                <Label
+                                    IsVisible="{Binding MachineCodeSummary, Converter={StaticResource StringNotEmptyConverter}}"
+                                    Style="{StaticResource Hint}"
+                                    Text="{Binding MachineCodeSummary}">
                                     <Label.Triggers>
                                         <DataTrigger Binding="{Binding IsMachineCodeReady}" TargetType="Label" Value="True">
                                             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
@@ -186,7 +207,6 @@
                                     Style="{StaticResource WarningText}"
                                     Text="{Binding DuplicateWarningText}" />
 
-                                <!--  全端 UGM3 硬件因子明细查看（Android 与 Windows 通用）  -->
                                 <VerticalStackLayout IsVisible="{Binding HasSingleMachineDetail}" Spacing="6">
                                     <Button
                                         Command="{Binding ToggleMachineDetailCommand}"
@@ -232,7 +252,6 @@
                                     </Grid>
                                 </Border>
 
-                                <!--  列映射配置区  -->
                                 <Border IsVisible="{Binding IsTableMappingExpanded}" Style="{StaticResource SubCard}">
                                     <VerticalStackLayout Spacing="8">
                                         <VerticalStackLayout IsVisible="{Binding HasMultipleTableSheets}" Spacing="4">
@@ -296,9 +315,8 @@
                                     </VerticalStackLayout>
                                 </Border>
 
-                                <!--  行预览与勾选区  -->
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                                    <Label FontSize="12" Style="{StaticResource FieldLabel}" Text="{Binding SelectedTableReadyCount, StringFormat='待签发设备预览（已勾选 {0} 台）'}" VerticalOptions="Center" />
+                                    <Label FontSize="12" Style="{StaticResource FieldLabel}" Text="{Binding SelectedTableReadyCount, StringFormat='待签发预览（已选 {0} 台，含最终参数）'}" VerticalOptions="Center" />
                                     <Button
                                         Grid.Column="1"
                                         Command="{Binding SelectAllReadyTableRowsCommand}"
@@ -328,7 +346,13 @@
                                                                 <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding RowBadgeText}" VerticalOptions="Center" />
                                                                 <Label FontAttributes="Bold" FontSize="12.5" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding TitleText}" VerticalOptions="Center" />
                                                             </HorizontalStackLayout>
-                                                            <Label FontSize="11.5" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding DetailText}" />
+                                                            <Label FontSize="11.5" LineBreakMode="TailTruncation" MaxLines="2" Style="{StaticResource Hint}" Text="{Binding DetailText}">
+                                                                <Label.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsInvalid}" TargetType="Label" Value="True">
+                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                                                    </DataTrigger>
+                                                                </Label.Triggers>
+                                                            </Label>
                                                         </VerticalStackLayout>
                                                         <Label Grid.Column="2" FontSize="11" Style="{StaticResource Hint}" Text="{Binding StatusBadgeText}" VerticalOptions="Center">
                                                             <Label.Triggers>
@@ -347,10 +371,29 @@
                                     </VerticalStackLayout>
                                 </ScrollView>
                             </VerticalStackLayout>
+
+                            <!--  模式 C：安全批量续期设备清单（每台保留原客户、原参数与独立顺延日期）  -->
+                            <VerticalStackLayout IsVisible="{Binding IsBatchRenewalListMode}" Spacing="8">
+                                <ScrollView MaximumHeightRequest="240">
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding RenewalDeviceItems}" Spacing="6">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:RenewalDeviceListItem">
+                                                <Border Style="{StaticResource SubCard}">
+                                                    <VerticalStackLayout Spacing="3">
+                                                        <Label FontAttributes="Bold" FontSize="12.5" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding TitleText}" />
+                                                        <Label FontSize="11.5" Style="{StaticResource SuccessText}" Text="{Binding DateChangeText}" />
+                                                        <Label FontFamily="Consolas" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsText}" />
+                                                    </VerticalStackLayout>
+                                                </Border>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </ScrollView>
+                            </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
 
-                    <!--  步骤 2：签发密钥（高频私钥优先）  -->
+                    <!--  步骤 2：签发密钥（仅列含私钥记录，杜绝公私钥错配）  -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -392,16 +435,6 @@
                                         </Label.Triggers>
                                     </Label>
                                 </Border>
-
-                                <Border
-                                    Margin="0,0,0,4"
-                                    Padding="10,4"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
-                                    Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
-                                    StrokeShape="RoundRectangle 12"
-                                    StrokeThickness="1">
-                                    <Label FontSize="12" Style="{StaticResource Hint}" Text="{Binding ActivePublicKeyStatusText}" />
-                                </Border>
                             </FlexLayout>
 
                             <Border IsVisible="{Binding HasKeyProfileMismatch}" Style="{StaticResource WarningCallout}">
@@ -421,12 +454,12 @@
                                 <Picker
                                     HorizontalOptions="Fill"
                                     ItemDisplayBinding="{Binding Name, x:DataType=models:KeyRecord}"
-                                    ItemsSource="{Binding KeyRecords}"
+                                    ItemsSource="{Binding SigningKeyRecords}"
                                     SelectedItem="{Binding SelectedKeyRecord, Mode=TwoWay}" />
                                 <Label
-                                    IsVisible="{Binding HasKeyRecords, Converter={StaticResource InvertedBoolConverter}}"
+                                    IsVisible="{Binding HasSigningKeyRecords, Converter={StaticResource InvertedBoolConverter}}"
                                     Style="{StaticResource WarningText}"
-                                    Text="暂无密钥，请先在“密钥管理”创建" />
+                                    Text="暂无可用私钥，请先在“密钥管理”创建" />
                             </VerticalStackLayout>
 
                             <Button
@@ -441,22 +474,7 @@
                                         Margin="0,0,8,6"
                                         Command="{Binding OpenPrivateKeyCommand}"
                                         Style="{StaticResource SecondaryButton}"
-                                        Text="导入私钥文件" />
-                                    <Button
-                                        Margin="0,0,8,6"
-                                        Command="{Binding OpenPublicKeyCommand}"
-                                        Style="{StaticResource SecondaryButton}"
-                                        Text="导入公钥文件" />
-                                    <Button
-                                        Margin="0,0,8,6"
-                                        Command="{Binding ApplyPrivateKeyCommand}"
-                                        Style="{StaticResource GhostButton}"
-                                        Text="仅应用选中私钥" />
-                                    <Button
-                                        Margin="0,0,0,6"
-                                        Command="{Binding ApplyPublicKeyCommand}"
-                                        Style="{StaticResource GhostButton}"
-                                        Text="仅应用选中公钥" />
+                                        Text="临时导入私钥文件" />
                                 </FlexLayout>
 
                                 <VerticalStackLayout Spacing="4">
@@ -467,20 +485,11 @@
                                         Style="{StaticResource CodeEditor}"
                                         Text="{Binding Workspace.PrivateKey, Mode=TwoWay}" />
                                 </VerticalStackLayout>
-
-                                <VerticalStackLayout Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="公钥内容（校验用）" />
-                                    <Editor
-                                        HeightRequest="76"
-                                        Placeholder="-----BEGIN PUBLIC KEY-----"
-                                        Style="{StaticResource CodeEditor}"
-                                        Text="{Binding Workspace.PublicKey, Mode=TwoWay}" />
-                                </VerticalStackLayout>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
 
-                    <!--  步骤 3：授权场景与有效期  -->
+                    <!--  步骤 3：授权场景与有效期（严格按产品方案过滤场景与授权类型）  -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -490,13 +499,22 @@
                                 <Label Grid.Column="1" Style="{StaticResource SectionTitle}" Text="授权场景与有效期" VerticalOptions="Center" />
                             </Grid>
 
+                            <!--  唯一场景控制（按方案已启用场景过滤；仅 1 个场景或批量续期时直接只读显示）  -->
                             <VerticalStackLayout Spacing="6">
-                                <Label Style="{StaticResource FieldLabel}" Text="场景模板" />
-                                <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                                <Label Style="{StaticResource FieldLabel}" Text="授权场景" />
+                                <Border IsVisible="{Binding IsScopeLockedSingle}" Style="{StaticResource SubCard}">
+                                    <Label FontAttributes="Bold" FontSize="13" Text="{Binding ActiveScopeDisplayText}" />
+                                </Border>
+                                <FlexLayout
+                                    Direction="Row"
+                                    IsVisible="{Binding IsScopeSelectable}"
+                                    JustifyContent="Start"
+                                    Wrap="Wrap">
                                     <Button
                                         Margin="0,0,8,4"
                                         Command="{Binding ApplyTemplateCommand}"
                                         CommandParameter="standalone"
+                                        IsVisible="{Binding ShowStandaloneScopeButton}"
                                         Style="{StaticResource ChipButton}"
                                         Text="单机软件">
                                         <Button.Triggers>
@@ -513,6 +531,7 @@
                                         Margin="0,0,8,4"
                                         Command="{Binding ApplyTemplateCommand}"
                                         CommandParameter="server"
+                                        IsVisible="{Binding ShowServerScopeButton}"
                                         Style="{StaticResource ChipButton}"
                                         Text="C/S 服务端">
                                         <Button.Triggers>
@@ -529,6 +548,7 @@
                                         Margin="0,0,0,4"
                                         Command="{Binding ApplyTemplateCommand}"
                                         CommandParameter="device"
+                                        IsVisible="{Binding ShowDeviceScopeButton}"
                                         Style="{StaticResource ChipButton}"
                                         Text="C/S 设备端">
                                         <Button.Triggers>
@@ -602,7 +622,12 @@
                                             </DataTrigger>
                                         </Button.Triggers>
                                     </Button>
-                                    <Button Margin="0,0,0,4" Command="{Binding SetPermanentCommand}" Style="{StaticResource ChipButton}" Text="永久正式">
+                                    <Button
+                                        Margin="0,0,0,4"
+                                        Command="{Binding SetPermanentCommand}"
+                                        IsVisible="{Binding IsPermanentOptionAllowed}"
+                                        Style="{StaticResource ChipButton}"
+                                        Text="永久正式">
                                         <Button.Triggers>
                                             <DataTrigger Binding="{Binding IsDurationPermanent}" TargetType="Button" Value="True">
                                                 <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
@@ -640,37 +665,28 @@
                                 Style="{StaticResource ErrorText}"
                                 Text="{Binding DateRangeErrorText}" />
 
-                            <!--  范围 / 类型 / 预警天数（单行短标签，对齐一致）  -->
-                            <Grid
-                                x:Name="MetaGrid"
-                                ColumnDefinitions="*,*"
-                                ColumnSpacing="12"
-                                RowDefinitions="Auto,Auto"
-                                RowSpacing="10">
-                                <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="授权范围" />
+                            <!--  授权类型与提前预警（严格遵守方案授权策略）  -->
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <VerticalStackLayout Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Style="{StaticResource FieldLabel}" Text="授权类型" VerticalOptions="Center" />
+                                        <Label
+                                            Grid.Column="1"
+                                            FontSize="11"
+                                            IsVisible="{Binding IsLicenseTypeLockedByProfile}"
+                                            Style="{StaticResource Hint}"
+                                            Text="方案已锁定"
+                                            VerticalOptions="Center" />
+                                    </Grid>
                                     <Picker
                                         HorizontalOptions="Fill"
-                                        ItemDisplayBinding="{Binding Label, x:DataType=vm:NamedOption}"
-                                        ItemsSource="{Binding ScopeOptions}"
-                                        SelectedItem="{Binding SelectedScopeOption, Mode=TwoWay}" />
-                                </VerticalStackLayout>
-
-                                <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="授权类型" />
-                                    <Picker
-                                        HorizontalOptions="Fill"
+                                        IsEnabled="{Binding IsLicenseTypeEditable}"
                                         ItemDisplayBinding="{Binding Label, x:DataType=vm:NamedOption}"
                                         ItemsSource="{Binding LicenseTypeOptions}"
                                         SelectedItem="{Binding SelectedLicenseTypeOption, Mode=TwoWay}" />
                                 </VerticalStackLayout>
 
-                                <VerticalStackLayout
-                                    x:Name="WarnDaysCell"
-                                    Grid.Row="1"
-                                    Grid.Column="0"
-                                    Grid.ColumnSpan="2"
-                                    Spacing="4">
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="提前预警 (天)" />
                                     <Entry
                                         Keyboard="Numeric"
@@ -683,18 +699,12 @@
                                 </VerticalStackLayout>
                             </Grid>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <VerticalStackLayout Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="产品标识（可选）" />
-                                    <Entry Placeholder="如 MyApp，留空不限" Text="{Binding Workspace.Product, Mode=TwoWay}" />
-                                </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="客户名称（可选）" />
-                                    <Entry Placeholder="如：XX单位" Text="{Binding Workspace.Customer, Mode=TwoWay}" />
-                                </VerticalStackLayout>
-                            </Grid>
+                            <!--  扩展参数（多台续期时按各设备原参数保留，不提供统一覆写表单避免串改）  -->
+                            <Border IsVisible="{Binding IsBatchRenewalListMode}" Style="{StaticResource SubCard}">
+                                <Label FontSize="12" Style="{StaticResource Hint}" Text="批量续期自动保留每台设备原有的扩展参数" />
+                            </Border>
 
-                            <VerticalStackLayout Spacing="6">
+                            <VerticalStackLayout IsVisible="{Binding IsNotBatchRenewalListMode}" Spacing="6">
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="{Binding ClaimsHeaderText}" VerticalOptions="Center" />
                                     <Button
@@ -711,7 +721,6 @@
                                 </Grid>
 
                                 <VerticalStackLayout IsVisible="{Binding IsClaimsExpanded}" Spacing="8">
-                                    <!--  结构化 Schema 表单模式  -->
                                     <VerticalStackLayout IsVisible="{Binding IsStructuredClaimsMode}" Spacing="8">
                                         <VerticalStackLayout
                                             BindableLayout.ItemsSource="{Binding StructuredClaimFields}"
@@ -755,7 +764,7 @@
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:CustomClaimEntryItem">
                                                     <Grid ColumnDefinitions="0.9*,1.1*,Auto" ColumnSpacing="6">
-                                                        <Entry Placeholder="自定义键名" Text="{Binding Key, Mode=TwoWay}" />
+                                                        <Entry Placeholder="参数名" Text="{Binding Key, Mode=TwoWay}" />
                                                         <Entry Grid.Column="1" Placeholder="值（留空不写入）" Text="{Binding Value, Mode=TwoWay}" />
                                                         <Button
                                                             Grid.Column="2"
@@ -772,10 +781,9 @@
                                             Command="{Binding AddCustomClaimCommand}"
                                             HorizontalOptions="Start"
                                             Style="{StaticResource GhostButton}"
-                                            Text="+ 添加自由扩展字段" />
+                                            Text="+ 添加自定义参数" />
                                     </VerticalStackLayout>
 
-                                    <!--  纯文本模式  -->
                                     <VerticalStackLayout IsVisible="{Binding IsRawClaimsMode}" Spacing="6">
                                         <Editor
                                             HeightRequest="76"
@@ -801,7 +809,7 @@
                 </VerticalStackLayout>
             </ScrollView>
 
-            <!--  右侧独立滚动区（桌面端始终停靠在视口内，不随左侧滚动消失）  -->
+            <!--  右侧独立滚动区  -->
             <ScrollView x:Name="RightScrollView" Grid.Row="0" Grid.Column="1" IsVisible="False">
                 <VerticalStackLayout
                     x:Name="RightColumn"
@@ -818,10 +826,10 @@
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                         <Label FontAttributes="Bold" FontSize="11" Text="●" TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" VerticalOptions="Center">
                                             <Label.Triggers>
-                                                <DataTrigger Binding="{Binding IsMachineCodeReady}" TargetType="Label" Value="True">
+                                                <DataTrigger Binding="{Binding IsTargetReady}" TargetType="Label" Value="True">
                                                     <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
                                                 </DataTrigger>
-                                                <DataTrigger Binding="{Binding HasMachineCodeError}" TargetType="Label" Value="True">
+                                                <DataTrigger Binding="{Binding HasTargetError}" TargetType="Label" Value="True">
                                                     <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
                                                 </DataTrigger>
                                             </Label.Triggers>
@@ -856,7 +864,7 @@
                                         ColumnSpacing="8"
                                         IsVisible="{Binding HasKeyProfileMismatch}">
                                         <Label FontAttributes="Bold" FontSize="11" Text="●" TextColor="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" VerticalOptions="Center" />
-                                        <Label Grid.Column="1" FontSize="12.5" Style="{StaticResource WarningText}" Text="当前密钥与产品方案默认密钥不一致" />
+                                        <Label Grid.Column="1" FontSize="12.5" Style="{StaticResource WarningText}" Text="当前密钥与方案默认密钥不一致" />
                                     </Grid>
 
                                     <Grid
@@ -865,11 +873,6 @@
                                         IsVisible="{Binding HasClaimsBlockingError}">
                                         <Label FontAttributes="Bold" FontSize="11" Text="●" TextColor="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" VerticalOptions="Center" />
                                         <Label Grid.Column="1" FontSize="12.5" Style="{StaticResource ErrorText}" Text="扩展参数有误，请修正" />
-                                    </Grid>
-
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                        <Label FontSize="11" Style="{StaticResource Hint}" Text="○" VerticalOptions="Center" />
-                                        <Label Grid.Column="1" Style="{StaticResource Hint}" Text="{Binding ActivePublicKeyStatusText}" />
                                     </Grid>
                                 </VerticalStackLayout>
                             </Border>
@@ -912,9 +915,10 @@
 
                             <Editor
                                 HeightRequest="156"
-                                Placeholder="生成或打开授权后在此显示"
+                                IsReadOnly="True"
+                                Placeholder="生成授权后在此显示"
                                 Style="{StaticResource CodeEditor}"
-                                Text="{Binding Workspace.LicenseCode, Mode=TwoWay}" />
+                                Text="{Binding Workspace.LicenseCode, Mode=OneWay}" />
 
                             <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                 <Button
@@ -942,20 +946,14 @@
                                     Style="{StaticResource SecondaryButton}"
                                     Text="对照表 .xlsx" />
                                 <Button
-                                    Margin="0,0,8,4"
-                                    Command="{Binding ParsePastedLicenseCommand}"
-                                    IsEnabled="{Binding HasLicenseCode}"
-                                    Style="{StaticResource GhostButton}"
-                                    Text="反解回填" />
-                                <Button
                                     Margin="0,0,0,4"
                                     Command="{Binding TestLicenseCommand}"
                                     IsEnabled="{Binding HasLicenseCode}"
                                     Style="{StaticResource GhostButton}"
-                                    Text="校验授权" />
+                                    Text="校验本单" />
                             </FlexLayout>
 
-                            <!--  页内校验报告  -->
+                            <!--  页内自校验报告  -->
                             <Border IsVisible="{Binding HasVerificationReport}" Style="{StaticResource SubCard}">
                                 <VerticalStackLayout Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">

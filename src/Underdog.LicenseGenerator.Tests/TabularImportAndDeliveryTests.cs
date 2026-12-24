@@ -151,11 +151,11 @@ public sealed class TabularImportAndDeliveryTests
     public void DeliveryPackager_GeneratesCleanFileNames_ZipWithManifest_AndExcelManifest()
     {
         var day = new DateTime(2026, 12, 24);
-        var singleName = LicenseDeliveryPackager.BuildDefaultFileName("星辰/科技", "ykPassportSys", "device", 1, "CAB:001", ".lic", day);
-        Assert.Equal("星辰_科技_ykPassportSys_device_CAB_001_20261224.lic", singleName);
+        var singleName = LicenseDeliveryPackager.BuildDefaultFileName("星辰/科技", "DemoApp", "device", 1, "DEV:001", ".lic", day);
+        Assert.Equal("星辰_科技_DemoApp_device_DEV_001_20261224.lic", singleName);
 
-        var batchZipName = LicenseDeliveryPackager.BuildDefaultFileName("星辰科技", "ykPassportSys", "device", 12, null, ".zip", day);
-        Assert.Equal("星辰科技_ykPassportSys_device_batch12_20261224.zip", batchZipName);
+        var batchZipName = LicenseDeliveryPackager.BuildDefaultFileName("星辰科技", "DemoApp", "device", 12, null, ".zip", day);
+        Assert.Equal("星辰科技_DemoApp_device_batch12_20261224.zip", batchZipName);
 
         var now = DateTimeOffset.UtcNow;
         var items = new[]

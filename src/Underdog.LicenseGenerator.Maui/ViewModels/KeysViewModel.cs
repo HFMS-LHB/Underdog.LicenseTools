@@ -419,6 +419,7 @@ public partial class KeysViewModel : ViewModelBase
             target.IsDeleted = false;
 
             await _keyStore.UpsertAsync(target);
+            _workspace.NotifyDataChanged();
 
             // 若保存的正是当前签发中的密钥，同步刷新或清理工作区内存。
             if (_workspace.ActiveKeyId == target.Id)
@@ -517,6 +518,7 @@ public partial class KeysViewModel : ViewModelBase
         _workspace.PublicKey = item.Record.PublicKey.Trim();
         _workspace.ActiveKeyId = item.Id;
         _workspace.ActiveKeyName = item.Name;
+        _workspace.ExplicitKeySelectedByUser = true;
         await _preferences.SetAsync(PreferenceKeys.LastActiveKeyId, item.Id.ToString("D"));
 
         foreach (var entry in KeyItems)
@@ -560,6 +562,7 @@ public partial class KeysViewModel : ViewModelBase
         {
             IsBusy = true;
             await _keyStore.DeleteAsync(id);
+            _workspace.NotifyDataChanged();
 
             // 修复历史缺陷：删除正在签发中的密钥时，同步彻底清空工作区内存中的公私钥与活跃标记。
             if (isActive)

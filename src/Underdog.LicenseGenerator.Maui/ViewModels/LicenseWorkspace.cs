@@ -60,6 +60,23 @@ public partial class LicenseWorkspace : ObservableObject
     /// <summary>由“签发台账”页点击“一键续期”或“同客户签新机”时写入的一次性交接目标。</summary>
     public LedgerIssuanceHandoff? PendingLedgerHandoff { get; set; }
 
+    /// <summary>由“辅助工具 → 本机机器码”页点击“用此机器码去签发”时写入的一次性机器码。</summary>
+    public string? PendingMachineCodeFromTool { get; set; }
+
+    /// <summary>由“辅助工具 → 外部授权校验”页点击“带入签发页”时写入的一次性授权码文本。</summary>
+    public string? PendingReverseFillLicenseToken { get; set; }
+
+    /// <summary>由“客户与方案”页点击“查看台账”时传递给台账页的一次性客户筛选名称。</summary>
+    public string? PendingLedgerFilterCustomerName { get; set; }
+
+    /// <summary>用户在“密钥管理”页显式指定了签发密钥时置 true，避免冷启动首次恢复方案静默覆盖。</summary>
+    public bool ExplicitKeySelectedByUser { get; set; }
+
+    /// <summary>本地工作区数据版本号：任一页面写库或云端恢复后递增，用于跨页无感同步。</summary>
+    public long DataVersion { get; private set; }
+
+    public void NotifyDataChanged() => DataVersion++;
+
     [ObservableProperty]
     public partial string LicenseCode { get; set; }
 

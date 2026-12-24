@@ -99,20 +99,49 @@
                     </Grid>
                 </Border>
 
-                <!--  移动端关于入口  -->
-                <Border IsVisible="{Binding ShowAboutCard}" Style="{StaticResource Card}">
+                <!--  Android 端外部授权校验入口（Windows 在侧边栏“辅助工具”直接进入）  -->
+                <Border IsVisible="{Binding ShowToolsCard}" Style="{StaticResource Card}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <VerticalStackLayout Spacing="4" VerticalOptions="Center">
-                            <Label Style="{StaticResource SectionTitle}" Text="关于码上授权" />
-                            <Label Style="{StaticResource Hint}" Text="查看版本信息" />
+                            <Label Style="{StaticResource SectionTitle}" Text="授权校验与反解" />
+                            <Label Style="{StaticResource Hint}" Text="校验外部授权或反解带入签发页" />
                         </VerticalStackLayout>
                         <Button
                             Grid.Column="1"
-                            Clicked="OnAboutClicked"
+                            Clicked="OnToolsClicked"
                             Style="{StaticResource SecondaryButton}"
-                            Text="查看 →"
+                            Text="打开 →"
                             VerticalOptions="Center" />
                     </Grid>
+                </Border>
+
+                <!--  关于卡片（直接合并至设置页，不再占用一级菜单）  -->
+                <Border Style="{StaticResource Card}">
+                    <HorizontalStackLayout Spacing="14" VerticalOptions="Center">
+                        <Border
+                            BackgroundColor="{StaticResource BrandNavy}"
+                            HeightRequest="44"
+                            StrokeShape="RoundRectangle 10"
+                            StrokeThickness="0"
+                            WidthRequest="44">
+                            <Label
+                                FontAttributes="Bold"
+                                FontSize="20"
+                                HorizontalOptions="Center"
+                                Text="码"
+                                TextColor="{StaticResource BrandAccentDark}"
+                                VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                            <Label Style="{StaticResource SectionTitle}" Text="码上授权" />
+                            <Label Style="{StaticResource Hint}" Text="离线授权签发工具" />
+                            <HorizontalStackLayout Spacing="8">
+                                <Label Style="{StaticResource Hint}" Text="{Binding VersionText}" />
+                                <Label Style="{StaticResource Hint}" Text="·" />
+                                <Label Style="{StaticResource Hint}" Text="{Binding BuildText}" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </HorizontalStackLayout>
                 </Border>
 
             </VerticalStackLayout>

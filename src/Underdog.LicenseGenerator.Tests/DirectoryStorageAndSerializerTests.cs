@@ -37,7 +37,7 @@ public sealed class DirectoryStorageAndSerializerTests : IDisposable
     {
         var (pub, priv) = LicenseSigner.GenerateKeyPair();
         var keyRepo = new SqliteKeyRepository(_db, _protector);
-        var key = new KeyRecord { Name = "PassportKey", PrivateKey = priv, PublicKey = pub };
+        var key = new KeyRecord { Name = "DemoProdKey", PrivateKey = priv, PublicKey = pub };
         await keyRepo.UpsertAsync(key);
 
         var profileRepo = new SqliteProductProfileRepository(_db);

@@ -78,52 +78,82 @@
                                     VerticalOptions="Center" />
                             </Grid>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <VerticalStackLayout Spacing="6">
-                                    <Label Style="{StaticResource FieldLabel}" Text="产品方案" />
-                                    <Picker
-                                        HorizontalOptions="Fill"
-                                        IsEnabled="{Binding IsNotBatchRenewalListMode}"
-                                        ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:ProfilePickerOption}"
-                                        ItemsSource="{Binding ProfileOptions}"
-                                        SelectedItem="{Binding SelectedProfileOption, Mode=TwoWay}" />
-                                    <Label
-                                        FontSize="11.5"
-                                        IsVisible="{Binding HasActiveProductProfile}"
-                                        Style="{StaticResource Hint}"
-                                        Text="{Binding ActiveProductCodeBadgeText}" />
-                                    <Entry
-                                        IsEnabled="{Binding IsNotBatchRenewalListMode}"
-                                        IsVisible="{Binding IsFreeProductMode}"
-                                        Placeholder="产品标识（可选，如 MyApp）"
-                                        Text="{Binding Workspace.Product, Mode=TwoWay}" />
-                                </VerticalStackLayout>
+                            <Grid
+                                ColumnDefinitions="*,*"
+                                ColumnSpacing="12"
+                                RowDefinitions="Auto,Auto,Auto"
+                                RowSpacing="6">
+                                <!--  第 0 行：左右字段标题行等高对齐  -->
+                                <Label
+                                    Grid.Row="0"
+                                    Grid.Column="0"
+                                    Style="{StaticResource FieldLabel}"
+                                    Text="产品方案"
+                                    VerticalOptions="Center" />
+                                <Grid
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    ColumnDefinitions="*,Auto"
+                                    VerticalOptions="Center">
+                                    <Label Style="{StaticResource FieldLabel}" Text="客户" VerticalOptions="Center" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{Binding QuickCreateCustomerCommand}"
+                                        IsVisible="{Binding IsNotBatchRenewalListMode}"
+                                        Style="{StaticResource GhostButton}"
+                                        Text="+ 快速新建"
+                                        VerticalOptions="Center" />
+                                </Grid>
 
-                                <VerticalStackLayout Grid.Column="1" Spacing="6">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Label Style="{StaticResource FieldLabel}" Text="客户" VerticalOptions="Center" />
-                                        <Button
-                                            Grid.Column="1"
-                                            Command="{Binding QuickCreateCustomerCommand}"
-                                            IsVisible="{Binding IsNotBatchRenewalListMode}"
-                                            Style="{StaticResource GhostButton}"
-                                            Text="+ 快速新建" />
-                                    </Grid>
-                                    <VerticalStackLayout IsVisible="{Binding IsNotBatchRenewalListMode}" Spacing="6">
-                                        <Picker
-                                            HorizontalOptions="Fill"
-                                            ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:CustomerPickerOption}"
-                                            ItemsSource="{Binding CustomerOptions}"
-                                            SelectedItem="{Binding SelectedCustomerOption, Mode=TwoWay}" />
-                                        <Entry
-                                            IsVisible="{Binding IsManualCustomerMode}"
-                                            Placeholder="客户名称（可选）"
-                                            Text="{Binding Workspace.Customer, Mode=TwoWay}" />
-                                    </VerticalStackLayout>
-                                    <Border IsVisible="{Binding IsBatchRenewalListMode}" Style="{StaticResource SubCard}">
-                                        <Label FontSize="12" Style="{StaticResource Hint}" Text="按各设备原客户独立续期" />
-                                    </Border>
-                                </VerticalStackLayout>
+                                <!--  第 1 行：左右下拉框水平像素对齐  -->
+                                <Picker
+                                    Grid.Row="1"
+                                    Grid.Column="0"
+                                    HorizontalOptions="Fill"
+                                    IsEnabled="{Binding IsNotBatchRenewalListMode}"
+                                    ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:ProfilePickerOption}"
+                                    ItemsSource="{Binding ProfileOptions}"
+                                    SelectedItem="{Binding SelectedProfileOption, Mode=TwoWay}"
+                                    VerticalOptions="Center" />
+                                <Picker
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    HorizontalOptions="Fill"
+                                    IsVisible="{Binding IsNotBatchRenewalListMode}"
+                                    ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:CustomerPickerOption}"
+                                    ItemsSource="{Binding CustomerOptions}"
+                                    SelectedItem="{Binding SelectedCustomerOption, Mode=TwoWay}"
+                                    VerticalOptions="Center" />
+                                <Border
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    IsVisible="{Binding IsBatchRenewalListMode}"
+                                    Style="{StaticResource SubCard}"
+                                    VerticalOptions="Center">
+                                    <Label FontSize="12" Style="{StaticResource Hint}" Text="按各设备原客户独立续期" />
+                                </Border>
+
+                                <!--  第 2 行：产品标识提示/手填框 & 客户手填框  -->
+                                <Label
+                                    Grid.Row="2"
+                                    Grid.Column="0"
+                                    FontSize="11.5"
+                                    IsVisible="{Binding HasActiveProductProfile}"
+                                    Style="{StaticResource Hint}"
+                                    Text="{Binding ActiveProductCodeBadgeText}" />
+                                <Entry
+                                    Grid.Row="2"
+                                    Grid.Column="0"
+                                    IsEnabled="{Binding IsNotBatchRenewalListMode}"
+                                    IsVisible="{Binding IsFreeProductMode}"
+                                    Placeholder="产品标识（可选，如 MyApp）"
+                                    Text="{Binding Workspace.Product, Mode=TwoWay}" />
+                                <Entry
+                                    Grid.Row="2"
+                                    Grid.Column="1"
+                                    IsVisible="{Binding IsManualCustomerMode}"
+                                    Placeholder="客户名称（可选）"
+                                    Text="{Binding Workspace.Customer, Mode=TwoWay}" />
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
@@ -131,49 +161,50 @@
                     <!--  步骤 1：目标机器码（文本 / 表格导入 / 多台续期清单 三态互斥）  -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                 <Border Style="{StaticResource StepBadge}">
                                     <Label Style="{StaticResource StepBadgeText}" Text="1" />
                                 </Border>
                                 <Label Grid.Column="1" Style="{StaticResource SectionTitle}" Text="{Binding Step1TitleText}" VerticalOptions="Center" />
-                                <FlexLayout
-                                    Grid.Column="2"
-                                    Direction="Row"
-                                    IsVisible="{Binding IsNotBatchRenewalListMode}"
-                                    JustifyContent="End"
-                                    Wrap="Wrap">
-                                    <Button
-                                        Margin="0,0,6,2"
-                                        Command="{Binding ImportTableFileCommand}"
-                                        IsEnabled="{Binding IsNotBusy}"
-                                        Style="{StaticResource SecondaryButton}"
-                                        Text="导入表格 (.xlsx/.csv)" />
-                                    <Button
-                                        Margin="0,0,6,2"
-                                        Command="{Binding OpenMachineCodeCommand}"
-                                        IsEnabled="{Binding IsNotBusy}"
-                                        Style="{StaticResource SecondaryButton}"
-                                        Text="打开文本" />
-                                    <Button
-                                        Margin="0,0,6,2"
-                                        Command="{Binding CopySerialNoCommand}"
-                                        IsEnabled="{Binding HasSerialNo}"
-                                        IsVisible="{Binding IsTextInputMode}"
-                                        Style="{StaticResource GhostButton}"
-                                        Text="复制" />
-                                    <Button
-                                        Margin="0,0,6,2"
-                                        Command="{Binding DeduplicateMachineCodesCommand}"
-                                        IsVisible="{Binding ShowTextDeduplicateButton}"
-                                        Style="{StaticResource GhostButton}"
-                                        Text="去重" />
-                                    <Button
-                                        Command="{Binding ClearMachineCodeCommand}"
-                                        IsVisible="{Binding ShowTextClearButton}"
-                                        Style="{StaticResource GhostButton}"
-                                        Text="清空" />
-                                </FlexLayout>
                             </Grid>
+
+                            <FlexLayout
+                                Direction="Row"
+                                IsVisible="{Binding IsNotBatchRenewalListMode}"
+                                JustifyContent="Start"
+                                Wrap="Wrap">
+                                <Button
+                                    Margin="0,0,8,4"
+                                    Command="{Binding ImportTableFileCommand}"
+                                    IsEnabled="{Binding IsNotBusy}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="导入表格" />
+                                <Button
+                                    Margin="0,0,8,4"
+                                    Command="{Binding OpenMachineCodeCommand}"
+                                    IsEnabled="{Binding IsNotBusy}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="打开文件" />
+                                <Button
+                                    Margin="0,0,8,4"
+                                    Command="{Binding CopySerialNoCommand}"
+                                    IsEnabled="{Binding HasSerialNo}"
+                                    IsVisible="{Binding IsTextInputMode}"
+                                    Style="{StaticResource GhostButton}"
+                                    Text="复制" />
+                                <Button
+                                    Margin="0,0,8,4"
+                                    Command="{Binding DeduplicateMachineCodesCommand}"
+                                    IsVisible="{Binding ShowTextDeduplicateButton}"
+                                    Style="{StaticResource GhostButton}"
+                                    Text="去重" />
+                                <Button
+                                    Margin="0,0,0,4"
+                                    Command="{Binding ClearMachineCodeCommand}"
+                                    IsVisible="{Binding ShowTextClearButton}"
+                                    Style="{StaticResource GhostButton}"
+                                    Text="清空" />
+                            </FlexLayout>
 
                             <!--  模式 A：文本单条 / 多行粘贴  -->
                             <VerticalStackLayout IsVisible="{Binding IsTextInputMode}" Spacing="8">

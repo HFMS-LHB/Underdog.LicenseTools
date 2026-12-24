@@ -21,7 +21,7 @@
 
         <ScrollView Grid.Row="1">
             <VerticalStackLayout
-                HorizontalOptions="Start"
+                HorizontalOptions="Fill"
                 MaximumWidthRequest="760"
                 Padding="20,16,20,28"
                 Spacing="14">

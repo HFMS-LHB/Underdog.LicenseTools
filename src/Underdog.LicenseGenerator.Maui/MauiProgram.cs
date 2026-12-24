@@ -77,10 +77,19 @@ public static class MauiProgram
     private static void ConfigurePlatformHandlers()
     {
 #if WINDOWS
-        // 统一 WinUI 3 原生输入控件的圆角、内边距与撑满行为，避免外层套 Border 导致双层边框。
+        // 统一 WinUI 3 原生控件的圆角、布局取整与撑满行为，避免高 DPI 下边框裁切或 ComboBox 撑破列宽。
+        ButtonHandler.Mapper.AppendToMapping("FluentPolish", (handler, _) =>
+        {
+            var button = handler.PlatformView;
+            button.UseLayoutRounding = true;
+            button.MinWidth = 0;
+        });
+
         EntryHandler.Mapper.AppendToMapping("FluentPolish", (handler, _) =>
         {
             var box = handler.PlatformView;
+            box.UseLayoutRounding = true;
+            box.MinWidth = 0;
             box.CornerRadius = new Microsoft.UI.Xaml.CornerRadius(6);
             box.MinHeight = 36;
             box.Padding = new Microsoft.UI.Xaml.Thickness(10, 7, 10, 6);
@@ -90,6 +99,8 @@ public static class MauiProgram
         PickerHandler.Mapper.AppendToMapping("FluentPolish", (handler, _) =>
         {
             var combo = handler.PlatformView;
+            combo.UseLayoutRounding = true;
+            combo.MinWidth = 0;
             combo.HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch;
             combo.CornerRadius = new Microsoft.UI.Xaml.CornerRadius(6);
             combo.MinHeight = 36;
@@ -99,6 +110,8 @@ public static class MauiProgram
         DatePickerHandler.Mapper.AppendToMapping("FluentPolish", (handler, _) =>
         {
             var picker = handler.PlatformView;
+            picker.UseLayoutRounding = true;
+            picker.MinWidth = 0;
             picker.HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch;
             picker.CornerRadius = new Microsoft.UI.Xaml.CornerRadius(6);
             picker.MinHeight = 36;

@@ -60,21 +60,29 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
         _files = files;
         _workspace = workspace;
 
-        WebDavServerUrl = string.Empty;
-        WebDavBackupFolder = string.Empty;
-        WebDavUserName = string.Empty;
-        WebDavPassword = string.Empty;
-        IncludeLedgerInBackup = true;
-        EncryptBackup = false;
-        BackupPassphrase = string.Empty;
-        MaxRetainedBackupsText = "30";
-        IsPasswordHidden = true;
-        IsPassphraseHidden = true;
-        SettingsSavedHint = string.Empty;
-        LastBackupText = "尚未备份";
-        EmptyListText = "填写地址后点击刷新";
-        BackupCountText = string.Empty;
-        RemoteBackups = new ObservableCollection<RemoteBackupItem>();
+        _loadingSettings = true;
+        try
+        {
+            WebDavServerUrl = string.Empty;
+            WebDavBackupFolder = string.Empty;
+            WebDavUserName = string.Empty;
+            WebDavPassword = string.Empty;
+            IncludeLedgerInBackup = true;
+            EncryptBackup = false;
+            BackupPassphrase = string.Empty;
+            MaxRetainedBackupsText = "30";
+            IsPasswordHidden = true;
+            IsPassphraseHidden = true;
+            SettingsSavedHint = string.Empty;
+            LastBackupText = "尚未备份";
+            EmptyListText = "填写地址后点击刷新";
+            BackupCountText = string.Empty;
+            RemoteBackups = new ObservableCollection<RemoteBackupItem>();
+        }
+        finally
+        {
+            _loadingSettings = false;
+        }
     }
 
     public ObservableCollection<RemoteBackupItem> RemoteBackups { get; }
@@ -714,21 +722,21 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
 
     private WebDavSettings BuildSettings()
     {
-        var maxRetained = int.TryParse(MaxRetainedBackupsText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+        var maxRetained = int.TryParse((MaxRetainedBackupsText ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
             && parsed >= 0
             ? parsed
             : 30;
 
         return new WebDavSettings
         {
-            ServerUrl = WebDavServerUrl.Trim(),
-            BackupFolder = WebDavBackupFolder.Trim(),
-            UserName = WebDavUserName.Trim(),
-            Password = WebDavPassword,
+            ServerUrl = (WebDavServerUrl ?? string.Empty).Trim(),
+            BackupFolder = (WebDavBackupFolder ?? string.Empty).Trim(),
+            UserName = (WebDavUserName ?? string.Empty).Trim(),
+            Password = WebDavPassword ?? string.Empty,
             AutoBackupEnabled = WebDavAutoBackup,
             IncludeLedgerInBackup = IncludeLedgerInBackup,
             EncryptBackup = EncryptBackup,
-            BackupPassphrase = BackupPassphrase,
+            BackupPassphrase = BackupPassphrase ?? string.Empty,
             MaxRetainedBackups = maxRetained,
             LastBackupUtc = _lastBackupUtc,
             LastBackupFileName = _lastBackupFileName,

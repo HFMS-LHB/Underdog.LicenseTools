@@ -149,7 +149,7 @@ public partial class LicenseViewModel : ViewModelBase
 
     public CustomerRecord? ActiveCustomer => SelectedCustomerOption?.Customer;
 
-    public bool IsManualCustomerMode => ActiveCustomer == null;
+    public bool IsManualCustomerMode => IsNotBatchRenewalListMode && ActiveCustomer == null;
 
     private ScopePreset? ActiveScopePreset
     {
@@ -1672,6 +1672,7 @@ public partial class LicenseViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(IsBatchRenewalListMode));
         OnPropertyChanged(nameof(IsNotBatchRenewalListMode));
+        OnPropertyChanged(nameof(IsManualCustomerMode));
         OnPropertyChanged(nameof(IsTextInputMode));
         OnPropertyChanged(nameof(Step1TitleText));
         OnPropertyChanged(nameof(ShowTextClearButton));

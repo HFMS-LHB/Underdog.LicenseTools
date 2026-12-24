@@ -5,6 +5,8 @@
   <Project Path="Underdog.LicenseClient.Tests/Underdog.LicenseClient.Tests.csproj" />
   <Project Path="Underdog.LicenseClient/Underdog.LicenseClient.csproj" />
   <Project Path="Underdog.LicenseCore/Underdog.LicenseCore.csproj" />
+  <Project Path="Underdog.LicenseGenerator.Core/Underdog.LicenseGenerator.Core.csproj" />
   <Project Path="Underdog.LicenseGenerator.Maui/Underdog.LicenseGenerator.Maui.csproj" />
+  <Project Path="Underdog.LicenseGenerator.Tests/Underdog.LicenseGenerator.Tests.csproj" />
   <Project Path="Underdog.LicenseSigning/Underdog.LicenseSigning.csproj" />
 </Solution>

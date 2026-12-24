@@ -385,8 +385,8 @@ git push origin v3.1.0
 | 发布产物 | 说明 |
 | --- | --- |
 | `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（优先使用 GitHub Secrets 固定签名密钥，未配置时回退至缓存 debug keystore） |
-| `UnderdogLicenseTools-<version>-windows-x64.msix` | Windows x64 MSIX 安装包（CI 自签名） |
-| `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（安装 MSIX 前需导入至「本地计算机 → 受信任人」） |
+| `UnderdogLicenseTools-<version>-windows-x64.msix` | Windows x64 MSIX 安装包（优先使用 GitHub Secrets `WINDOWS_CERT_BASE64` / `WINDOWS_CERT_PASSWORD` 固定自签名证书，未配置时回退至临时自签名） |
+| `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（配置固定证书后，每台电脑仅首次安装需导入至「本地计算机 → 受信任人」，后续版本可直接覆盖升级） |
 | `Underdog.LicenseCore` / `Underdog.LicenseClient` / `Underdog.LicenseSigning` | NuGet 包（`net8.0` / `net10.0` / `net11.0`） |
 
 ---

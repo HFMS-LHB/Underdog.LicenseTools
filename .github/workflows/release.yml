@@ -169,7 +169,7 @@ jobs:
           path: '**/android-arm64/publish/*-Signed.apk'
           if-no-files-found: error
 
-  # Windows：CI 现场生成自签名证书，出 x64 MSIX + .cer
+  # Windows：优先使用 GitHub Secrets 固定代码签名证书，未配置时回退到现场生成临时自签名证书；出 x64 MSIX + .cer
   windows:
     needs: test
     if: needs.test.outputs.build_app == 'true'
@@ -184,22 +184,56 @@ jobs:
       - name: Install MAUI Windows workload
         run: dotnet workload install maui-windows --skip-sign-check
 
-      # 自签名证书：CN 必须与 Package.appxmanifest 的 Publisher 一致（CN=Underdog）
-      - name: Create self-signed certificate
+      # 优先使用 GitHub Secrets 中的固定自签名证书，避免每次发布都变更证书指纹导致重复安装 .cer；
+      # 未配置 WINDOWS_CERT_BASE64 时自动回退到现场生成临时自签名证书。
+      # 证书 Subject 必须与 Package.appxmanifest 的 Publisher 一致（CN=Underdog）。
+      - name: Prepare Windows signing
         shell: pwsh
+        env:
+          CERT_B64: ${{ secrets.WINDOWS_CERT_BASE64 }}
+          CERT_PASS: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          $cert = New-SelfSignedCertificate -Type Custom `
-            -Subject 'CN=Underdog' `
-            -KeyUsage DigitalSignature `
-            -FriendlyName 'Underdog Self Signed' `
-            -CertStoreLocation 'Cert:\CurrentUser\My' `
-            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-          $password = ConvertTo-SecureString -String 'UnderdogPfx!2026' -Force -AsPlainText
+          $ErrorActionPreference = 'Stop'
           # 注意：MSBuild 会把相对路径按「项目目录」解析，这里必须用绝对路径
-          $certPath = Join-Path $env:GITHUB_WORKSPACE 'cert.pfx'
-          Export-PfxCertificate -Cert $cert -FilePath $certPath -Password $password | Out-Null
-          Export-Certificate -Cert $cert -FilePath (Join-Path $env:GITHUB_WORKSPACE 'UnderdogLicenseTools.cer') | Out-Null
-          'PFX_PASS=UnderdogPfx!2026' >> $env:GITHUB_ENV
+          $certPath = Join-Path $env:RUNNER_TEMP 'windows-signing.pfx'
+          $cerPath = Join-Path $env:GITHUB_WORKSPACE 'UnderdogLicenseTools.cer'
+
+          if (-not [string]::IsNullOrWhiteSpace($env:CERT_B64)) {
+            if ([string]::IsNullOrWhiteSpace($env:CERT_PASS)) {
+              Write-Host '::error::已配置 WINDOWS_CERT_BASE64，但缺少 WINDOWS_CERT_PASSWORD。'
+              exit 1
+            }
+            $cleanB64 = $env:CERT_B64 -replace '\s+', ''
+            [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($cleanB64))
+            $pfxPass = $env:CERT_PASS
+            $secPass = ConvertTo-SecureString -String $pfxPass -Force -AsPlainText
+            $imported = Import-PfxCertificate -FilePath $certPath -CertStoreLocation 'Cert:\CurrentUser\My' -Password $secPass
+            $cert = $imported | Where-Object { $_.HasPrivateKey } | Select-Object -First 1
+            if (-not $cert) {
+              Write-Host '::error::WINDOWS_CERT_BASE64 中未找到包含私钥的证书。'
+              exit 1
+            }
+            if ($cert.Subject -notmatch '(^|,\s*)CN=Underdog(,|$)') {
+              Write-Host "::error::固定证书 Subject ($($cert.Subject)) 与清单 Publisher (CN=Underdog) 不一致。"
+              exit 1
+            }
+            Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
+            Write-Host "使用 GitHub Secrets 中的固定 Windows 签名证书（指纹：$($cert.Thumbprint)，到期：$($cert.NotAfter.ToString('yyyy-MM-dd'))）。"
+          } else {
+            Write-Host '::warning::未配置 WINDOWS_CERT_BASE64，回退到现场生成临时自签名证书（每次发布指纹均不同，升级前需重新安装 .cer）。'
+            $cert = New-SelfSignedCertificate -Type Custom `
+              -Subject 'CN=Underdog' `
+              -KeyUsage DigitalSignature `
+              -FriendlyName 'Underdog Self Signed' `
+              -CertStoreLocation 'Cert:\CurrentUser\My' `
+              -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+            $pfxPass = 'UnderdogPfx!2026'
+            $secPass = ConvertTo-SecureString -String $pfxPass -Force -AsPlainText
+            Export-PfxCertificate -Cert $cert -FilePath $certPath -Password $secPass | Out-Null
+            Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
+          }
+
+          "PFX_PASS=$pfxPass" >> $env:GITHUB_ENV
           "PFX_PATH=$certPath" >> $env:GITHUB_ENV
           "PFX_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
 
@@ -222,7 +256,7 @@ jobs:
             -p:AppxPackageSigningEnabled=true `
             -p:PackageCertificateThumbprint=$env:PFX_THUMBPRINT `
             -p:PackageCertificateKeyFile="$env:PFX_PATH" `
-            -p:PackageCertificatePassword=$env:PFX_PASS `
+            "-p:PackageCertificatePassword=$env:PFX_PASS" `
             -p:ApplicationDisplayVersion=${{ needs.test.outputs.version }} `
             -p:ApplicationVersion=${{ github.run_number }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -253,6 +287,14 @@ jobs:
             exit 1
           }
           Copy-Item -Path $msix.FullName -Destination (Join-Path $env:GITHUB_WORKSPACE 'UnderdogLicenseTools.msix') -Force
+
+      - name: Clean up temporary certificate
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:PFX_PATH -and (Test-Path $env:PFX_PATH)) {
+            Remove-Item -Force $env:PFX_PATH
+          }
 
       - uses: actions/upload-artifact@v4
         with:

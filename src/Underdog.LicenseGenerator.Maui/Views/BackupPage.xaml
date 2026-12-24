@@ -17,20 +17,10 @@
                 Padding="20,16,20,24"
                 Spacing="14">
 
-                <Border Style="{StaticResource WarningCallout}">
-                    <Border.Triggers>
-                        <DataTrigger Binding="{Binding IsEncryptionActive}" TargetType="Border" Value="True">
-                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBgLight}, Dark={StaticResource SuccessBgDark}}" />
-                            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource SuccessBorderLight}, Dark={StaticResource SuccessBorderDark}}" />
-                        </DataTrigger>
-                    </Border.Triggers>
-                    <Label Style="{StaticResource WarningText}" Text="{Binding SecurityBannerText}">
-                        <Label.Triggers>
-                            <DataTrigger Binding="{Binding IsEncryptionActive}" TargetType="Label" Value="True">
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
-                            </DataTrigger>
-                        </Label.Triggers>
-                    </Label>
+                <Border
+                    IsVisible="{Binding IsEncryptionActive, Converter={StaticResource InvertedBoolConverter}}"
+                    Style="{StaticResource WarningCallout}">
+                    <Label Style="{StaticResource WarningText}" Text="{Binding SecurityBannerText}" />
                 </Border>
 
                 <Grid
@@ -67,7 +57,7 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="4">
-                                <Label Style="{StaticResource FieldLabel}" Text="备份文件夹（留空默认 UnderdogLicense）" />
+                                <Label Style="{StaticResource FieldLabel}" Text="备份文件夹" />
                                 <Entry
                                     Placeholder="UnderdogLicense"
                                     Text="{Binding WebDavBackupFolder, Mode=TwoWay}" />
@@ -79,7 +69,7 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="4">
-                                <Label Style="{StaticResource FieldLabel}" Text="用户名（可留空）" />
+                                <Label Style="{StaticResource FieldLabel}" Text="用户名（可选）" />
                                 <Entry Placeholder="WebDAV 用户名" Text="{Binding WebDavUserName, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
@@ -103,8 +93,8 @@
                                 <VerticalStackLayout Spacing="10">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                            <Label FontAttributes="Bold" FontSize="13" Text="云端备份口令加密（AES-256-GCM · 推荐）" />
-                                            <Label Style="{StaticResource Hint}" Text="开启后使用 PBKDF2-SHA256 派生密钥加密整个 v2 工作区备份，口令在本机由系统安全存储加密托管。" />
+                                            <Label FontAttributes="Bold" FontSize="13" Text="备份加密（推荐）" />
+                                            <Label Style="{StaticResource Hint}" Text="恢复时需输入同一口令" />
                                         </VerticalStackLayout>
                                         <Switch
                                             Grid.Column="1"
@@ -115,7 +105,7 @@
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding EncryptBackup}">
                                         <Entry
                                             IsPassword="{Binding IsPassphraseHidden}"
-                                            Placeholder="设置备份加密口令（跨设备恢复需输入同一口令）"
+                                            Placeholder="输入加密口令"
                                             Text="{Binding BackupPassphrase, Mode=TwoWay}" />
                                         <Button
                                             Grid.Column="1"
@@ -130,10 +120,7 @@
                             <Border Style="{StaticResource SubCard}">
                                 <VerticalStackLayout Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                            <Label FontAttributes="Bold" FontSize="13" Text="数据变化后自动备份" />
-                                            <Label Style="{StaticResource Hint}" Text="每次保存/删除密钥、方案、客户或签发入账后自动上传 v2 备份。" />
-                                        </VerticalStackLayout>
+                                        <Label FontAttributes="Bold" FontSize="13" Text="数据变化后自动备份" VerticalOptions="Center" />
                                         <Switch
                                             Grid.Column="1"
                                             IsToggled="{Binding WebDavAutoBackup, Mode=TwoWay}"
@@ -141,10 +128,7 @@
                                     </Grid>
 
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                            <Label FontAttributes="Bold" FontSize="13" Text="备份包含签发台账" />
-                                            <Label Style="{StaticResource Hint}" Text="关闭时仅同步密钥、产品方案与客户档案，减少流量占用。" />
-                                        </VerticalStackLayout>
+                                        <Label FontAttributes="Bold" FontSize="13" Text="备份包含签发台账" VerticalOptions="Center" />
                                         <Switch
                                             Grid.Column="1"
                                             IsToggled="{Binding IncludeLedgerInBackup, Mode=TwoWay}"
@@ -153,8 +137,8 @@
 
                                     <Grid ColumnDefinitions="*,110" ColumnSpacing="8">
                                         <VerticalStackLayout Spacing="1" VerticalOptions="Center">
-                                            <Label FontSize="12.5" Text="云端最多保留 v2 备份份数" />
-                                            <Label Style="{StaticResource Hint}" Text="0 表示不自动清理，默认保留最新 30 份。" />
+                                            <Label FontSize="12.5" Text="最多保留份数" />
+                                            <Label Style="{StaticResource Hint}" Text="0 表示不限制" />
                                         </VerticalStackLayout>
                                         <Entry
                                             Grid.Column="1"

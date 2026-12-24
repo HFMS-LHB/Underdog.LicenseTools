@@ -42,7 +42,7 @@
                             Command="{Binding ImportProfileJsonCommand}"
                             IsEnabled="{Binding IsNotBusy}"
                             Style="{StaticResource SecondaryButton}"
-                            Text="导入方案 JSON" />
+                            Text="导入方案" />
                         <Button
                             Command="{Binding NewProfileCommand}"
                             Text="+ 新建方案" />
@@ -136,16 +136,13 @@
                     <Border IsVisible="{Binding IsCustomersTab}" Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Entry
-                                Placeholder="搜索客户名称、联系人或默认 Claims..."
+                                Placeholder="搜索客户、联系人或参数"
                                 Text="{Binding CustomerSearchText, Mode=TwoWay}" />
 
                             <Border
                                 IsVisible="{Binding HasAnyCustomers, Converter={StaticResource InvertedBoolConverter}}"
                                 Style="{StaticResource SubCard}">
-                                <VerticalStackLayout Spacing="4">
-                                    <Label FontAttributes="Bold" FontSize="13" Text="还没有客户档案" />
-                                    <Label Style="{StaticResource Hint}" Text="建档后可保存客户固定默认 Claims（如 OEM 渠道标识、默认配额），下次签发一键带出。" />
-                                </VerticalStackLayout>
+                                <Label FontAttributes="Bold" FontSize="13" Text="暂无客户档案" />
                             </Border>
 
                             <VerticalStackLayout
@@ -205,10 +202,7 @@
                             <Border
                                 IsVisible="{Binding HasAnyProfiles, Converter={StaticResource InvertedBoolConverter}}"
                                 Style="{StaticResource SubCard}">
-                                <VerticalStackLayout Spacing="4">
-                                    <Label FontAttributes="Bold" FontSize="13" Text="还没有产品方案" />
-                                    <Label Style="{StaticResource Hint}" Text="新建方案绑定 ProductCode、默认签发密钥与各 Scope 的 Claims 字段规则，或直接导入团队共享的方案 JSON。" />
-                                </VerticalStackLayout>
+                                <Label FontAttributes="Bold" FontSize="13" Text="暂无产品方案" />
                             </Border>
 
                             <VerticalStackLayout
@@ -269,7 +263,7 @@
                                                         Command="{Binding BindingContext.ExportProfileItemJsonCommand, Source={x:Reference PageRoot}}"
                                                         CommandParameter="{Binding .}"
                                                         Style="{StaticResource GhostButton}"
-                                                        Text="导出 JSON" />
+                                                        Text="导出方案" />
                                                 </FlexLayout>
                                             </VerticalStackLayout>
                                         </Border>
@@ -326,10 +320,7 @@
 
                             <VerticalStackLayout Spacing="8">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <VerticalStackLayout Spacing="1">
-                                        <Label Style="{StaticResource SectionTitle}" Text="客户级默认 Claims" />
-                                        <Label Style="{StaticResource Hint}" Text="签发页选中此客户时，仅自动回填当前产品方案 Scope 已声明的字段，不会跨 Scope 污染。" />
-                                    </VerticalStackLayout>
+                                    <Label Style="{StaticResource SectionTitle}" Text="默认扩展参数" VerticalOptions="Center" />
                                     <Button
                                         Grid.Column="1"
                                         Command="{Binding AddCustomerClaimRowCommand}"
@@ -340,7 +331,7 @@
 
                                 <!--  已有产品方案已知字段一键填入  -->
                                 <VerticalStackLayout IsVisible="{Binding HasKnownClaimKeys}" Spacing="4">
-                                    <Label Style="{StaticResource Hint}" Text="点击快捷添加方案已知字段：" />
+                                    <Label Style="{StaticResource Hint}" Text="常用字段：" />
                                     <FlexLayout
                                         BindableLayout.ItemsSource="{Binding KnownClaimKeys}"
                                         Direction="Row"
@@ -365,8 +356,8 @@
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="vm:EditableClaimPair">
                                             <Grid ColumnDefinitions="0.9*,1.1*,Auto" ColumnSpacing="8">
-                                                <Entry Placeholder="Claim 键名（如 oemCode）" Text="{Binding Key, Mode=TwoWay}" />
-                                                <Entry Grid.Column="1" Placeholder="默认值（如 dealer-alpha）" Text="{Binding Value, Mode=TwoWay}" />
+                                                <Entry Placeholder="参数名" Text="{Binding Key, Mode=TwoWay}" />
+                                                <Entry Grid.Column="1" Placeholder="默认值" Text="{Binding Value, Mode=TwoWay}" />
                                                 <Button
                                                     Grid.Column="2"
                                                     Command="{Binding BindingContext.RemoveCustomerClaimRowCommand, Source={x:Reference PageRoot}}"
@@ -426,14 +417,14 @@
                                     <Entry Placeholder="例如：护照柜系统标准版" Text="{Binding ProfileName, Mode=TwoWay}" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="产品标识 ProductCode *" />
+                                    <Label Style="{StaticResource FieldLabel}" Text="产品标识 *" />
                                     <Entry Placeholder="例如：MyProduct" Text="{Binding ProfileProductCode, Mode=TwoWay}" />
                                 </VerticalStackLayout>
                             </Grid>
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="绑定默认签发密钥（防跨产品用错私钥）" />
+                                    <Label Style="{StaticResource FieldLabel}" Text="默认签发密钥" />
                                     <Picker
                                         HorizontalOptions="Fill"
                                         ItemDisplayBinding="{Binding DisplayName, x:DataType=vm:KeyPickerOption}"
@@ -450,14 +441,14 @@
 
                             <!--  按 Scope 配置 Claims Schema  -->
                             <VerticalStackLayout Spacing="10">
-                                <Label Style="{StaticResource SectionTitle}" Text="按作用域配置默认值与 Claims 字段规范" />
+                                <Label Style="{StaticResource SectionTitle}" Text="各场景默认配置" />
                                 <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                     <Button
                                         Margin="0,0,8,4"
                                         Command="{Binding SelectEditingScopeCommand}"
                                         CommandParameter="standalone"
                                         Style="{StaticResource ChipButton}"
-                                        Text="单机软件 (standalone)">
+                                        Text="单机软件">
                                         <Button.Triggers>
                                             <DataTrigger Binding="{Binding IsEditingStandaloneScope}" TargetType="Button" Value="True">
                                                 <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
@@ -472,7 +463,7 @@
                                         Command="{Binding SelectEditingScopeCommand}"
                                         CommandParameter="server"
                                         Style="{StaticResource ChipButton}"
-                                        Text="C/S 服务端 (server)">
+                                        Text="C/S 服务端">
                                         <Button.Triggers>
                                             <DataTrigger Binding="{Binding IsEditingServerScope}" TargetType="Button" Value="True">
                                                 <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
@@ -487,7 +478,7 @@
                                         Command="{Binding SelectEditingScopeCommand}"
                                         CommandParameter="device"
                                         Style="{StaticResource ChipButton}"
-                                        Text="C/S 设备端 (device)">
+                                        Text="C/S 设备端">
                                         <Button.Triggers>
                                             <DataTrigger Binding="{Binding IsEditingDeviceScope}" TargetType="Button" Value="True">
                                                 <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
@@ -501,7 +492,7 @@
 
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                     <VerticalStackLayout Spacing="4">
-                                        <Label Style="{StaticResource FieldLabel}" Text="该作用域默认授权类型" />
+                                        <Label Style="{StaticResource FieldLabel}" Text="默认授权类型" />
                                         <Picker
                                             HorizontalOptions="Fill"
                                             ItemDisplayBinding="{Binding Label, x:DataType=vm:NamedOption}"
@@ -519,17 +510,17 @@
                                         Margin="0,0,8,4"
                                         Command="{Binding AddSchemaFieldCommand}"
                                         Style="{StaticResource SecondaryButton}"
-                                        Text="+ 添加自定义字段" />
+                                        Text="+ 添加字段" />
                                     <Button
                                         Margin="0,0,8,4"
                                         Command="{Binding AddSampleIntegerFieldCommand}"
                                         Style="{StaticResource GhostButton}"
-                                        Text="+ 整数配额模板" />
+                                        Text="+ 数量配额" />
                                     <Button
                                         Margin="0,0,0,4"
                                         Command="{Binding AddSampleSlugFieldCommand}"
                                         Style="{StaticResource GhostButton}"
-                                        Text="+ 小写标识(Slug)模板" />
+                                        Text="+ 渠道标识" />
                                 </FlexLayout>
 
                                 <VerticalStackLayout
@@ -540,8 +531,8 @@
                                             <Border Style="{StaticResource SubCard}">
                                                 <VerticalStackLayout Spacing="8">
                                                     <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-                                                        <Entry Placeholder="键名 Key（如 oemCode）" Text="{Binding Key, Mode=TwoWay}" />
-                                                        <Entry Grid.Column="1" Placeholder="显示名称（如 OEM 渠道）" Text="{Binding Label, Mode=TwoWay}" />
+                                                        <Entry Placeholder="参数名" Text="{Binding Key, Mode=TwoWay}" />
+                                                        <Entry Grid.Column="1" Placeholder="显示名称" Text="{Binding Label, Mode=TwoWay}" />
                                                         <Button
                                                             Grid.Column="2"
                                                             Command="{Binding BindingContext.RemoveSchemaFieldCommand, Source={x:Reference PageRoot}}"
@@ -556,7 +547,7 @@
                                                             ItemDisplayBinding="{Binding Label, x:DataType=vm:ClaimValueTypeOption}"
                                                             ItemsSource="{Binding ValueTypes}"
                                                             SelectedItem="{Binding SelectedValueType, Mode=TwoWay}" />
-                                                        <Entry Grid.Column="1" Placeholder="默认值（留空则不默认写入）" Text="{Binding DefaultValue, Mode=TwoWay}" />
+                                                        <Entry Grid.Column="1" Placeholder="默认值（可选）" Text="{Binding DefaultValue, Mode=TwoWay}" />
                                                     </Grid>
 
                                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -564,7 +555,7 @@
                                                             <CheckBox IsChecked="{Binding IsRequired, Mode=TwoWay}" VerticalOptions="Center" />
                                                             <Label FontSize="12" Text="必填" VerticalOptions="Center" />
                                                         </HorizontalStackLayout>
-                                                        <Entry Grid.Column="1" Placeholder="填写提示 / 字段说明（可选）" Text="{Binding Description, Mode=TwoWay}" />
+                                                        <Entry Grid.Column="1" Placeholder="字段提示（可选）" Text="{Binding Description, Mode=TwoWay}" />
                                                         <Button
                                                             Grid.Column="2"
                                                             Command="{Binding ToggleAdvancedCommand}"
@@ -574,18 +565,18 @@
 
                                                     <VerticalStackLayout IsVisible="{Binding IsAdvancedExpanded}" Spacing="6">
                                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                            <Entry Keyboard="Numeric" Placeholder="最大长度 MaxLength（如 64）" Text="{Binding MaxLengthText, Mode=TwoWay}" />
-                                                            <Entry Grid.Column="1" Placeholder="禁止保留字（逗号分隔，如 universal, default）" Text="{Binding ReservedValuesText, Mode=TwoWay}" />
+                                                            <Entry Keyboard="Numeric" Placeholder="最大字数" Text="{Binding MaxLengthText, Mode=TwoWay}" />
+                                                            <Entry Grid.Column="1" Placeholder="禁用值（逗号分隔）" Text="{Binding ReservedValuesText, Mode=TwoWay}" />
                                                         </Grid>
                                                         <Entry
                                                             IsVisible="{Binding IsEnumType}"
-                                                            Placeholder="枚举选项（逗号分隔，如 standard, pro, enterprise）"
+                                                            Placeholder="可选项（逗号分隔）"
                                                             Text="{Binding EnumOptionsText, Mode=TwoWay}" />
                                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsIntegerType}">
-                                                            <Entry Keyboard="Numeric" Placeholder="最小值 MinValue（如 0）" Text="{Binding MinValueText, Mode=TwoWay}" />
-                                                            <Entry Grid.Column="1" Keyboard="Numeric" Placeholder="最大值 MaxValue（可选）" Text="{Binding MaxValueText, Mode=TwoWay}" />
+                                                            <Entry Keyboard="Numeric" Placeholder="最小值" Text="{Binding MinValueText, Mode=TwoWay}" />
+                                                            <Entry Grid.Column="1" Keyboard="Numeric" Placeholder="最大值" Text="{Binding MaxValueText, Mode=TwoWay}" />
                                                         </Grid>
-                                                        <Entry Placeholder="自定义正则校验（可选，如 ^[a-z0-9-_]+$）" Text="{Binding RegexPattern, Mode=TwoWay}" />
+                                                        <Entry Placeholder="格式校验规则（可选）" Text="{Binding RegexPattern, Mode=TwoWay}" />
                                                     </VerticalStackLayout>
                                                 </VerticalStackLayout>
                                             </Border>
@@ -612,7 +603,7 @@
                                         Command="{Binding ExportSelectedProfileJsonCommand}"
                                         IsEnabled="{Binding HasSelectedProfile}"
                                         Style="{StaticResource GhostButton}"
-                                        Text="导出 JSON" />
+                                        Text="导出方案" />
                                 </FlexLayout>
                                 <Button
                                     Grid.Column="1"

@@ -14,10 +14,7 @@
             IsVisible="{OnPlatform Default=False, WinUI=True}"
             Spacing="0">
             <Border Style="{StaticResource PageHeaderBar}">
-                <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
-                    <Label Style="{StaticResource PageTitle}" Text="设置" VerticalOptions="Center" />
-                    <Label Style="{StaticResource Hint}" Text="外观主题与 WebDAV 云端数据管理" VerticalOptions="Center" />
-                </HorizontalStackLayout>
+                <Label Style="{StaticResource PageTitle}" Text="设置" VerticalOptions="Center" />
             </Border>
             <BoxView HeightRequest="1" />
         </VerticalStackLayout>
@@ -33,7 +30,6 @@
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="10">
                         <Label Style="{StaticResource SectionTitle}" Text="外观主题" />
-                        <Label Style="{StaticResource Hint}" Text="选择浅色、深色，或跟随系统自动切换，立即生效。" />
                         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
                             <Button
                                 Command="{Binding SelectThemeCommand}"
@@ -108,7 +104,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <VerticalStackLayout Spacing="4" VerticalOptions="Center">
                             <Label Style="{StaticResource SectionTitle}" Text="关于码上授权" />
-                            <Label Style="{StaticResource Hint}" Text="查看版本号、运行时环境、v3 授权架构与安全说明。" />
+                            <Label Style="{StaticResource Hint}" Text="查看版本信息" />
                         </VerticalStackLayout>
                         <Button
                             Grid.Column="1"

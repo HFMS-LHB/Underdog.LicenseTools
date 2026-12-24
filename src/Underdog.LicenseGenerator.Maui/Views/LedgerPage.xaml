@@ -60,7 +60,7 @@
                         Command="{Binding SwitchViewCommand}"
                         CommandParameter="devices"
                         Style="{StaticResource ChipButton}"
-                        Text="设备最新状态（批量续期）">
+                        Text="按设备查看">
                         <Button.Triggers>
                             <DataTrigger Binding="{Binding IsDeviceView}" TargetType="Button" Value="True">
                                 <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
@@ -155,7 +155,7 @@
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Entry
-                                Placeholder="搜索客户、产品、设备编号、授权编号或 Claims（如 oemCode）..."
+                                Placeholder="搜索客户、产品、设备或编号"
                                 Text="{Binding SearchText, Mode=TwoWay}" />
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
@@ -191,10 +191,7 @@
                             <Border
                                 IsVisible="{Binding HasAnyVisibleItems, Converter={StaticResource InvertedBoolConverter}}"
                                 Style="{StaticResource SubCard}">
-                                <VerticalStackLayout Spacing="4">
-                                    <Label FontAttributes="Bold" FontSize="13" Text="暂无符合条件的签发记录" />
-                                    <Label Style="{StaticResource Hint}" Text="在「授权签发」生成授权后将自动记入台账，支持随时回查、重发与智能顺延续期。" />
-                                </VerticalStackLayout>
+                                <Label FontAttributes="Bold" FontSize="13" Text="暂无签发记录" />
                             </Border>
 
                             <VerticalStackLayout
@@ -324,14 +321,14 @@
                             </Border>
 
                             <VerticalStackLayout Spacing="4">
-                                <Label Style="{StaticResource FieldLabel}" Text="扩展 Claims 快照" />
+                                <Label Style="{StaticResource FieldLabel}" Text="扩展参数" />
                                 <Border Style="{StaticResource SubCard}">
                                     <Label FontFamily="Consolas" FontSize="12" Text="{Binding DetailClaimsText}" />
                                 </Border>
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="4">
-                                <Label Style="{StaticResource FieldLabel}" Text="已归档授权码（UGL3 · 可直接免重签重发）" />
+                                <Label Style="{StaticResource FieldLabel}" Text="授权码" />
                                 <Editor
                                     HeightRequest="120"
                                     IsReadOnly="True"

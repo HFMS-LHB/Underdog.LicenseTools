@@ -31,7 +31,7 @@
                     <Label
                         FontSize="11"
                         Style="{StaticResource Hint}"
-                        Text="v3 离线授权工作台" />
+                        Text="离线授权工具" />
                 </VerticalStackLayout>
             </HorizontalStackLayout>
             <BoxView HeightRequest="1" />

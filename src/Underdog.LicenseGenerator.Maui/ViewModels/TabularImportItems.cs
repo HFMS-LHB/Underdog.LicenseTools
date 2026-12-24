@@ -8,7 +8,7 @@ namespace Underdog.LicenseGenerator.Maui.ViewModels;
 /// </summary>
 public partial class TabularClaimColumnMappingItem : ObservableObject
 {
-    public const string NoneOption = "（不映射 · 使用方案/客户默认）";
+    public const string NoneOption = "不映射（用默认值）";
 
     private readonly Action _onChanged;
     private bool _syncing;

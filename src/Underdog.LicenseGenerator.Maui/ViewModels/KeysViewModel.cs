@@ -130,14 +130,14 @@ public partial class KeysViewModel : ViewModelBase
         {
             var source = HasEditorPublicKey ? KeyPublic : (HasEditorPrivateKey ? KeyPrivate : null);
             var fp = RsaKeyValidator.ComputePublicKeyFingerprint(source);
-            return string.IsNullOrEmpty(fp) ? string.Empty : $"公钥 SHA-256 指纹：{fp}";
+            return string.IsNullOrEmpty(fp) ? string.Empty : $"公钥指纹：{fp}";
         }
     }
 
     public bool HasEditorFingerprint => !string.IsNullOrEmpty(EditorFingerprintText);
 
     public string PrivateKeyMaskSummary => HasEditorPrivateKey
-        ? $"已加密保存 RSA 私钥（约 {KeyPrivate.Trim().Length} 字符，默认隐藏以防误触或窥屏）"
+        ? "私钥已隐藏，点击右侧显示"
         : "尚未填写私钥";
 
     [ObservableProperty]
@@ -145,8 +145,8 @@ public partial class KeysViewModel : ViewModelBase
     public partial bool IsPrivateKeyRevealed { get; set; }
 
     public string RevealPrivateKeyButtonText => IsPrivateKeyRevealed
-        ? "隐藏私钥原文"
-        : "显示 / 编辑私钥原文";
+        ? "隐藏"
+        : "显示";
 
     [ObservableProperty]
     public partial bool IsDirty { get; set; }
@@ -239,7 +239,7 @@ public partial class KeysViewModel : ViewModelBase
     {
         try
         {
-            var text = await _files.PickTextFileAsync("选择 RSA 私钥 PEM 文件");
+            var text = await _files.PickTextFileAsync("选择私钥文件");
             if (text == null)
             {
                 return;
@@ -248,7 +248,7 @@ public partial class KeysViewModel : ViewModelBase
             var check = RsaKeyValidator.ValidatePrivateKeyPem(text);
             if (!check.IsValid)
             {
-                SetStatus(check.Error ?? "私钥 PEM 文件无效。", StatusKind.Error);
+                SetStatus(check.Error ?? "私钥文件无效，请重新选择", StatusKind.Error);
                 return;
             }
 
@@ -258,15 +258,15 @@ public partial class KeysViewModel : ViewModelBase
             if (string.IsNullOrWhiteSpace(KeyPublic))
             {
                 KeyPublic = NormalizeLineEndings(RsaKeyValidator.DerivePublicKeyPem(text));
-                SetStatus($"已导入 {check.KeySizeBits} 位私钥 PEM 并自动派生对应公钥，请确认名称后保存。", StatusKind.Success);
+                SetStatus("已导入私钥并生成公钥，请保存", StatusKind.Success);
             }
             else if (!RsaKeyValidator.AreKeysPaired(KeyPrivate, KeyPublic))
             {
-                SetStatus("已导入私钥，但当前公钥栏与该私钥不配对，可点击“由私钥派生”更新公钥。", StatusKind.Warning);
+                SetStatus("私钥与公钥不配对，请重新生成公钥", StatusKind.Warning);
             }
             else
             {
-                SetStatus($"已导入 {check.KeySizeBits} 位私钥 PEM（与当前公钥配对一致），请点击保存。", StatusKind.Success);
+                SetStatus("已导入私钥，请点击保存", StatusKind.Success);
             }
         }
         catch (Exception ex)
@@ -280,7 +280,7 @@ public partial class KeysViewModel : ViewModelBase
     {
         try
         {
-            var text = await _files.PickTextFileAsync("选择 RSA 公钥 PEM 文件");
+            var text = await _files.PickTextFileAsync("选择公钥文件");
             if (text == null)
             {
                 return;
@@ -289,18 +289,18 @@ public partial class KeysViewModel : ViewModelBase
             var check = RsaKeyValidator.ValidatePublicKeyPem(text);
             if (!check.IsValid)
             {
-                SetStatus(check.Error ?? "公钥 PEM 文件无效。", StatusKind.Error);
+                SetStatus(check.Error ?? "公钥文件无效，请重新选择", StatusKind.Error);
                 return;
             }
 
             KeyPublic = NormalizeLineEndings(text.Trim());
             if (!string.IsNullOrWhiteSpace(KeyPrivate) && !RsaKeyValidator.AreKeysPaired(KeyPrivate, KeyPublic))
             {
-                SetStatus("已导入公钥，但与当前私钥不配对，请核对。", StatusKind.Warning);
+                SetStatus("公钥与私钥不配对，请核对", StatusKind.Warning);
             }
             else
             {
-                SetStatus($"已导入 {check.KeySizeBits} 位公钥 PEM，请确认后保存。", StatusKind.Success);
+                SetStatus("已导入公钥，请点击保存", StatusKind.Success);
             }
         }
         catch (Exception ex)
@@ -315,18 +315,18 @@ public partial class KeysViewModel : ViewModelBase
         var check = RsaKeyValidator.ValidatePrivateKeyPem(KeyPrivate);
         if (!check.IsValid)
         {
-            SetStatus(check.Error ?? "请先填写有效的 RSA 私钥。", StatusKind.Warning);
+            SetStatus(check.Error ?? "请先填写有效的私钥", StatusKind.Warning);
             return;
         }
 
         try
         {
             KeyPublic = NormalizeLineEndings(RsaKeyValidator.DerivePublicKeyPem(KeyPrivate));
-            SetStatus("已从私钥自动派生 SubjectPublicKeyInfo 公钥，请点击“保存密钥”。", StatusKind.Success);
+            SetStatus("已生成公钥，请点击保存", StatusKind.Success);
         }
         catch (Exception ex)
         {
-            SetStatus("派生公钥失败：" + ex.Message, StatusKind.Error);
+            SetStatus("生成公钥失败：" + ex.Message, StatusKind.Error);
         }
     }
 
@@ -369,7 +369,7 @@ public partial class KeysViewModel : ViewModelBase
 
             UpdateDirtyState();
             OnPropertyChanged(nameof(EditorTitleText));
-            SetStatus("已生成新的 2048 位 RSA 密钥对，请确认名称后点击“保存密钥”。", StatusKind.Success);
+            SetStatus("已生成密钥对，请命名后保存", StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -447,7 +447,7 @@ public partial class KeysViewModel : ViewModelBase
                 LoadItemIntoEditor(savedItem);
             }
 
-            var baseMsg = $"密钥记录“{target.Name}”已加密保存。";
+            var baseMsg = $"已保存密钥“{target.Name}”";
             SetStatus(baseMsg, StatusKind.Success);
             await RunAutoBackupAndNotifyAsync(baseMsg);
         }
@@ -471,7 +471,7 @@ public partial class KeysViewModel : ViewModelBase
         }
 
         await _files.CopyTextAsync(KeyPublic.Trim());
-        SetStatus("公钥 PEM 已复制，可直接嵌入客户端代码。", StatusKind.Success);
+        SetStatus("公钥已复制", StatusKind.Success);
     }
 
     [RelayCommand]
@@ -484,7 +484,7 @@ public partial class KeysViewModel : ViewModelBase
         }
 
         await _files.CopyTextAsync(item.Record.PublicKey.Trim());
-        SetStatus($"已复制“{item.Name}”的公钥 PEM。", StatusKind.Success);
+        SetStatus($"已复制“{item.Name}”的公钥", StatusKind.Success);
     }
 
     [RelayCommand]
@@ -670,7 +670,7 @@ public partial class KeysViewModel : ViewModelBase
         OnPropertyChanged(nameof(EditorTitleText));
         if (showStatus)
         {
-            SetStatus("已切换为新建模式：请输入名称与密钥，或点击“生成密钥对”/“导入 PEM”。", StatusKind.Info);
+            SetStatus("请输入名称后生成或导入密钥", StatusKind.Info);
         }
     }
 

@@ -307,7 +307,7 @@ public partial class LedgerViewModel : ViewModelBase
         }
 
         await _files.CopyTextAsync(SelectedItem.Record.LicenseToken);
-        SetStatus("已复制历史授权码（免重签，可直接重发交付）。", StatusKind.Success);
+        SetStatus("已复制授权码", StatusKind.Success);
     }
 
     [RelayCommand]
@@ -362,7 +362,7 @@ public partial class LedgerViewModel : ViewModelBase
 
         if (checkedRecords.Count == 0)
         {
-            SetStatus("请先在设备列表中勾选需要批量续期的设备。", StatusKind.Warning);
+            SetStatus("请先勾选需要续期的设备", StatusKind.Warning);
             return;
         }
 
@@ -392,7 +392,7 @@ public partial class LedgerViewModel : ViewModelBase
         var target = SelectedItem;
         if (!await _files.ConfirmAsync(
                 "删除台账记录",
-                $"确定删除「{target.TitleText}」的这条签发记录（{target.Record.LicenseId}）？\n（仅从台账移除，不会吊销客户端已导入的授权文件）",
+                $"确定删除「{target.TitleText}」的记录？\n不影响客户端已生效的授权。",
                 "删除",
                 "取消"))
         {
@@ -490,7 +490,7 @@ public partial class LedgerViewModel : ViewModelBase
         var expiredTotal = latestAllDevices.Count(s => s.ExpiryState == LedgerExpiryState.Expired);
         ExpiringChipText = expiringTotal > 0 ? $"即将到期 ({expiringTotal})" : "即将到期";
         ExpiredChipText = expiredTotal > 0 ? $"已过期 ({expiredTotal})" : "已过期";
-        HeaderSummaryText = $"共 {_allRecords.Count} 条签发记录 · {latestAllDevices.Count} 台独立设备（临期 {expiringTotal} · 过期 {expiredTotal}）";
+        HeaderSummaryText = $"{_allRecords.Count} 条记录 · {latestAllDevices.Count} 台设备";
 
         VisibleItems.Clear();
 
@@ -595,7 +595,7 @@ public partial class LedgerViewModel : ViewModelBase
 
         var r = item.Record;
         DetailClaimsText = r.Claims.Count == 0
-            ? "（无扩展 Claims）"
+            ? "无"
             : string.Join(Environment.NewLine, r.Claims.Select(kv => $"{kv.Key} = {kv.Value}"));
 
         var detail = LicenseCore.GetSerialNoDetail(r.MachineCode);

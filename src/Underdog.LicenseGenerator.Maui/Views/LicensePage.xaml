@@ -28,10 +28,7 @@
             Spacing="0">
             <Border Style="{StaticResource PageHeaderBar}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
-                        <Label Style="{StaticResource PageTitle}" Text="授权签发" VerticalOptions="Center" />
-                        <Label Style="{StaticResource Hint}" Text="v3 全载荷离线授权 · 支持方案预设、结构化 Claims 与批量签发" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                    <Label Style="{StaticResource PageTitle}" Text="授权签发" VerticalOptions="Center" />
                     <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
                         <Button
                             Command="{Binding StartNextOrderCommand}"
@@ -80,10 +77,7 @@
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
-                                    <Label Style="{StaticResource SectionTitle}" Text="产品方案与客户上下文" />
-                                    <Label Style="{StaticResource Hint}" Text="选定方案自动绑定产品标识、默认密钥与 Claims 表单；选定客户按当前 Scope 自动带出默认 Claims。" />
-                                </VerticalStackLayout>
+                                <Label Style="{StaticResource SectionTitle}" Text="产品与客户" VerticalOptions="Center" />
                                 <Button
                                     Grid.Column="1"
                                     Command="{Binding NavigateToDirectoryCommand}"
@@ -128,10 +122,7 @@
                                 <Border Style="{StaticResource StepBadge}">
                                     <Label Style="{StaticResource StepBadgeText}" Text="1" />
                                 </Border>
-                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                    <Label Style="{StaticResource SectionTitle}" Text="目标机器码（UGM3）" />
-                                    <Label Style="{StaticResource Hint}" Text="粘贴单条机器码，或每行一条批量签发。" />
-                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Style="{StaticResource SectionTitle}" Text="目标机器码" VerticalOptions="Center" />
                                 <FlexLayout Grid.Column="2" Direction="Row" JustifyContent="End" Wrap="Wrap">
                                     <Button
                                         Margin="0,0,6,2"
@@ -170,7 +161,7 @@
                             <VerticalStackLayout IsVisible="{Binding IsTextInputMode}" Spacing="8">
                                 <Editor
                                     HeightRequest="96"
-                                    Placeholder="粘贴单条或多行（每行一条或「设备编号,UGM3...」）机器码..."
+                                    Placeholder="粘贴机器码，多台请换行"
                                     Style="{StaticResource CodeEditor}"
                                     Text="{Binding Workspace.SerialNo, Mode=TwoWay}" />
 
@@ -245,7 +236,7 @@
                                 <Border IsVisible="{Binding IsTableMappingExpanded}" Style="{StaticResource SubCard}">
                                     <VerticalStackLayout Spacing="8">
                                         <VerticalStackLayout IsVisible="{Binding HasMultipleTableSheets}" Spacing="4">
-                                            <Label Style="{StaticResource FieldLabel}" Text="Excel 工作表（Sheet）" />
+                                            <Label Style="{StaticResource FieldLabel}" Text="工作表" />
                                             <Picker
                                                 HorizontalOptions="Fill"
                                                 ItemsSource="{Binding TableSheetNames}"
@@ -254,7 +245,7 @@
 
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                                             <VerticalStackLayout Spacing="4">
-                                                <Label Style="{StaticResource FieldLabel}" Text="机器码列（UGM3）*" />
+                                                <Label Style="{StaticResource FieldLabel}" Text="机器码列 *" />
                                                 <Picker
                                                     HorizontalOptions="Fill"
                                                     ItemsSource="{Binding TableMachineColumnOptions}"
@@ -270,7 +261,7 @@
                                         </Grid>
 
                                         <VerticalStackLayout IsVisible="{Binding HasTableClaimMappings}" Spacing="6">
-                                            <Label Style="{StaticResource FieldLabel}" Text="单行覆写 Claims 列映射（可选，表格非空值将覆盖该行对应 Claim）" />
+                                            <Label Style="{StaticResource FieldLabel}" Text="扩展参数列映射（可选）" />
                                             <VerticalStackLayout
                                                 BindableLayout.ItemsSource="{Binding TableClaimMappings}"
                                                 Spacing="6">
@@ -292,7 +283,7 @@
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                             <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
                                                 <CheckBox IsChecked="{Binding IgnoreReservedTableClaimValues, Mode=TwoWay}" VerticalOptions="Center" />
-                                                <Label FontSize="12" Style="{StaticResource Hint}" Text="忽略表格中保留字（如 default）并回退方案/客户默认" VerticalOptions="Center" />
+                                                <Label FontSize="12" Style="{StaticResource Hint}" Text="忽略默认占位符并沿用方案默认" VerticalOptions="Center" />
                                             </HorizontalStackLayout>
                                             <Button
                                                 Grid.Column="1"
@@ -366,10 +357,7 @@
                                 <Border Style="{StaticResource StepBadge}">
                                     <Label Style="{StaticResource StepBadgeText}" Text="2" />
                                 </Border>
-                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                    <Label Style="{StaticResource SectionTitle}" Text="签发密钥（RSA）" />
-                                    <Label Style="{StaticResource Hint}" Text="选中记录自动生效；私钥用于签发，公钥仅校验授权时使用。" />
-                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Style="{StaticResource SectionTitle}" Text="签发密钥" VerticalOptions="Center" />
                                 <Button
                                     Grid.Column="2"
                                     Command="{Binding NavigateToKeysCommand}"
@@ -429,7 +417,7 @@
                             </Border>
 
                             <VerticalStackLayout Spacing="4">
-                                <Label Style="{StaticResource FieldLabel}" Text="已存密钥记录（切换即生效）" />
+                                <Label Style="{StaticResource FieldLabel}" Text="选择密钥" />
                                 <Picker
                                     HorizontalOptions="Fill"
                                     ItemDisplayBinding="{Binding Name, x:DataType=models:KeyRecord}"
@@ -438,7 +426,7 @@
                                 <Label
                                     IsVisible="{Binding HasKeyRecords, Converter={StaticResource InvertedBoolConverter}}"
                                     Style="{StaticResource WarningText}"
-                                    Text="尚未保存密钥记录，可前往“密钥管理”生成密钥对，或展开下方高级区导入 PEM。" />
+                                    Text="暂无密钥，请先在“密钥管理”创建" />
                             </VerticalStackLayout>
 
                             <Button
@@ -453,12 +441,12 @@
                                         Margin="0,0,8,6"
                                         Command="{Binding OpenPrivateKeyCommand}"
                                         Style="{StaticResource SecondaryButton}"
-                                        Text="导入私钥 PEM" />
+                                        Text="导入私钥文件" />
                                     <Button
                                         Margin="0,0,8,6"
                                         Command="{Binding OpenPublicKeyCommand}"
                                         Style="{StaticResource SecondaryButton}"
-                                        Text="导入公钥 PEM（验签用）" />
+                                        Text="导入公钥文件" />
                                     <Button
                                         Margin="0,0,8,6"
                                         Command="{Binding ApplyPrivateKeyCommand}"
@@ -472,7 +460,7 @@
                                 </FlexLayout>
 
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="签发私钥原文（PKCS#8 PEM）" />
+                                    <Label Style="{StaticResource FieldLabel}" Text="私钥内容" />
                                     <Editor
                                         HeightRequest="92"
                                         Placeholder="-----BEGIN PRIVATE KEY-----"
@@ -481,7 +469,7 @@
                                 </VerticalStackLayout>
 
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Style="{StaticResource FieldLabel}" Text="校验公钥原文（PEM，仅校验授权时使用）" />
+                                    <Label Style="{StaticResource FieldLabel}" Text="公钥内容（校验用）" />
                                     <Editor
                                         HeightRequest="76"
                                         Placeholder="-----BEGIN PUBLIC KEY-----"
@@ -499,10 +487,7 @@
                                 <Border Style="{StaticResource StepBadge}">
                                     <Label Style="{StaticResource StepBadgeText}" Text="3" />
                                 </Border>
-                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                    <Label Style="{StaticResource SectionTitle}" Text="授权场景与有效期" />
-                                    <Label Style="{StaticResource Hint}" Text="选择场景模板快速预设范围与类型，再微调期限与元数据。" />
-                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Style="{StaticResource SectionTitle}" Text="授权场景与有效期" VerticalOptions="Center" />
                             </Grid>
 
                             <VerticalStackLayout Spacing="6">
@@ -649,7 +634,7 @@
                             <Label
                                 IsVisible="{Binding Workspace.IsPermanent}"
                                 Style="{StaticResource Hint}"
-                                Text="当前为永久正式授权，终止日期已自动忽略。" />
+                                Text="永久授权无需终止日期" />
                             <Label
                                 IsVisible="{Binding IsDateRangeValid, Converter={StaticResource InvertedBoolConverter}}"
                                 Style="{StaticResource ErrorText}"
@@ -792,10 +777,9 @@
 
                                     <!--  纯文本模式  -->
                                     <VerticalStackLayout IsVisible="{Binding IsRawClaimsMode}" Spacing="6">
-                                        <Label Style="{StaticResource Hint}" Text="每行一项 key=value，例如 maxDevices=5 或 oemCode=dealer-alpha。" />
                                         <Editor
                                             HeightRequest="76"
-                                            Placeholder="maxDevices=0"
+                                            Placeholder="格式：参数名=值，每行一项"
                                             Style="{StaticResource CodeEditor}"
                                             Text="{Binding Workspace.ClaimsText, Mode=TwoWay}" />
                                     </VerticalStackLayout>
@@ -880,7 +864,7 @@
                                         ColumnSpacing="8"
                                         IsVisible="{Binding HasClaimsBlockingError}">
                                         <Label FontAttributes="Bold" FontSize="11" Text="●" TextColor="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" VerticalOptions="Center" />
-                                        <Label Grid.Column="1" FontSize="12.5" Style="{StaticResource ErrorText}" Text="扩展 Claims 存在格式或重复键错误" />
+                                        <Label Grid.Column="1" FontSize="12.5" Style="{StaticResource ErrorText}" Text="扩展参数有误，请修正" />
                                     </Grid>
 
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -892,7 +876,7 @@
 
                             <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
                                 <CheckBox IsChecked="{Binding SkipLedgerRecording, Mode=TwoWay}" VerticalOptions="Center" />
-                                <Label FontSize="12" Style="{StaticResource Hint}" Text="本次仅测试签发（不计入签发台账）" VerticalOptions="Center" />
+                                <Label FontSize="12" Style="{StaticResource Hint}" Text="仅测试签发（不记台账）" VerticalOptions="Center" />
                             </HorizontalStackLayout>
 
                             <Button
@@ -913,7 +897,7 @@
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <Label Style="{StaticResource SectionTitle}" Text="授权码（UGL3）" VerticalOptions="Center" />
+                                <Label Style="{StaticResource SectionTitle}" Text="授权码" VerticalOptions="Center" />
                                 <Border
                                     Grid.Column="1"
                                     Padding="8,3"
@@ -928,7 +912,7 @@
 
                             <Editor
                                 HeightRequest="156"
-                                Placeholder="点击上方“生成授权”或顶栏“打开已有授权”后在此显示..."
+                                Placeholder="生成或打开授权后在此显示"
                                 Style="{StaticResource CodeEditor}"
                                 Text="{Binding Workspace.LicenseCode, Mode=TwoWay}" />
 

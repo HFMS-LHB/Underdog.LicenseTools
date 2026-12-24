@@ -89,10 +89,10 @@ public partial class LicenseViewModel : ViewModelBase
         SelectedLicenseTypeOption = LicenseTypeOptions[0];
         WarnDaysText = Workspace.WarnDays.ToString(CultureInfo.InvariantCulture);
 
-        MachineCodeSummary = "尚未加载机器码（支持单条、多行或「设备标签,UGM3」批量粘贴）。";
+        MachineCodeSummary = string.Empty;
         InvalidLinesDetail = string.Empty;
         DuplicateWarningText = string.Empty;
-        ClaimsHeaderText = "扩展 Claims（可选）";
+        ClaimsHeaderText = "扩展参数（可选）";
         ClaimsValidationHint = string.Empty;
         WarnDaysError = string.Empty;
         LicenseOutputBadge = "尚未生成";
@@ -186,9 +186,7 @@ public partial class LicenseViewModel : ViewModelBase
                 return string.Empty;
             }
 
-            var expectedKey = KeyRecords.FirstOrDefault(k => k.Id == expectedId);
-            var keyDesc = expectedKey != null ? $"「{expectedKey.Name}」" : "（原绑定密钥已不存在）";
-            return $"⚠ 当前签发密钥与方案「{ActiveProductProfile.Name}」绑定的默认密钥{keyDesc}不一致，请确认是否误选。";
+            return "⚠ 当前密钥与方案默认不一致";
         }
     }
 
@@ -255,8 +253,8 @@ public partial class LicenseViewModel : ViewModelBase
     public partial bool IsKeyAdvancedExpanded { get; set; }
 
     public string KeyAdvancedToggleText => IsKeyAdvancedExpanded
-        ? "收起 PEM 原文与临时导入 ▲"
-        : "展开高级：查看 PEM 原文 / 临时导入私钥或公钥 ▼";
+        ? "收起高级设置 ▲"
+        : "展开高级设置 ▼";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ClaimsToggleText))]
@@ -271,7 +269,7 @@ public partial class LicenseViewModel : ViewModelBase
 
     public bool IsRawClaimsMode => !IsStructuredClaimsMode;
 
-    public string ClaimsModeToggleText => IsStructuredClaimsMode ? "切换纯文本" : "切换结构化表单";
+    public string ClaimsModeToggleText => IsStructuredClaimsMode ? "文本模式" : "表单模式";
 
     public bool HasStructuredSchemaFields => StructuredClaimFields.Count > 0;
 
@@ -313,12 +311,12 @@ public partial class LicenseViewModel : ViewModelBase
     public bool HasKeyRecords => KeyRecords.Count > 0;
 
     public string ActivePrivateKeyStatusText => HasPrivateKey
-        ? (string.IsNullOrWhiteSpace(Workspace.ActiveKeyName) ? "私钥就绪（自定义 PEM）" : $"私钥就绪 · {Workspace.ActiveKeyName}")
+        ? (string.IsNullOrWhiteSpace(Workspace.ActiveKeyName) ? "私钥就绪（临时导入）" : $"私钥就绪 · {Workspace.ActiveKeyName}")
         : "未加载签发私钥";
 
     public string ActivePublicKeyStatusText => HasPublicKey
         ? "校验公钥就绪"
-        : "未配公钥（校验时将自动匹配密钥库）";
+        : "未配公钥（校验时自动匹配）";
 
     public string ValiditySummaryText => Workspace.IsPermanent
         ? "永久正式授权（忽略终止日期）"
@@ -348,12 +346,12 @@ public partial class LicenseViewModel : ViewModelBase
             }
 
             return ValidMachineCodeCount == 0
-                ? (InvalidMachineCodeCount > 0 ? $"机器码无效（{InvalidMachineCodeCount} 行错误）" : "待填入目标机器码（UGM3）")
+                ? (InvalidMachineCodeCount > 0 ? $"机器码无效（{InvalidMachineCodeCount} 行错误）" : "待填入机器码")
                 : (InvalidMachineCodeCount > 0
-                    ? $"有效 {ValidMachineCodeCount} 台，{InvalidMachineCodeCount} 行格式无效"
+                    ? $"有效 {ValidMachineCodeCount} 台，{InvalidMachineCodeCount} 行无效"
                     : (ValidMachineCodeCount == 1
-                        ? (DuplicateMachineCodeCount > 0 ? $"已就绪 · 1 台唯一机器码（含 {DuplicateMachineCodeCount} 条重复将自动去重）" : "已就绪 · 1 台有效机器码")
-                        : (DuplicateMachineCodeCount > 0 ? $"已就绪 · 批量 {ValidMachineCodeCount} 台唯一（另含 {DuplicateMachineCodeCount} 条重复）" : $"已就绪 · 批量 {ValidMachineCodeCount} 台")));
+                        ? (DuplicateMachineCodeCount > 0 ? $"已就绪 · 1 台（{DuplicateMachineCodeCount} 条重复将去重）" : "已就绪 · 1 台")
+                        : (DuplicateMachineCodeCount > 0 ? $"已就绪 · 批量 {ValidMachineCodeCount} 台（{DuplicateMachineCodeCount} 条重复）" : $"已就绪 · 批量 {ValidMachineCodeCount} 台")));
         }
     }
 
@@ -845,14 +843,14 @@ public partial class LicenseViewModel : ViewModelBase
             try
             {
                 ProfileOptions.Clear();
-                ProfileOptions.Add(new ProfilePickerOption(null, "（不使用方案 · 自由模式）", null));
+                ProfileOptions.Add(new ProfilePickerOption(null, "不使用方案", null));
                 foreach (var p in profiles)
                 {
                     ProfileOptions.Add(new ProfilePickerOption(p.Id, $"{p.Name} ({p.ProductCode})", p));
                 }
 
                 CustomerOptions.Clear();
-                CustomerOptions.Add(new CustomerPickerOption(null, "（不指定客户 · 手动输入）", null));
+                CustomerOptions.Add(new CustomerPickerOption(null, "不指定客户", null));
                 foreach (var c in customers)
                 {
                     CustomerOptions.Add(new CustomerPickerOption(c.Id, c.Name, c));
@@ -924,7 +922,7 @@ public partial class LicenseViewModel : ViewModelBase
             OnPropertyChanged(nameof(KeyProfileMismatchText));
             if (!silent)
             {
-                SetStatus("已切换为自由签发模式（不绑定产品方案）。", StatusKind.Info);
+                SetStatus("已取消方案绑定", StatusKind.Info);
             }
             return;
         }
@@ -971,7 +969,7 @@ public partial class LicenseViewModel : ViewModelBase
 
         if (!silent)
         {
-            SetStatus($"已应用产品方案「{profile.Name}」（Product={profile.ProductCode}）。", StatusKind.Success);
+            SetStatus($"已应用方案「{profile.Name}」", StatusKind.Success);
         }
     }
 
@@ -982,7 +980,7 @@ public partial class LicenseViewModel : ViewModelBase
         {
             if (!silent)
             {
-                SetStatus("已取消客户档案绑定，可手动填写客户名称。", StatusKind.Info);
+                SetStatus("已取消客户绑定", StatusKind.Info);
             }
             return;
         }
@@ -992,12 +990,7 @@ public partial class LicenseViewModel : ViewModelBase
 
         if (!silent)
         {
-            var matchedCount = ActiveScopePreset?.Claims?.Count(f => customer.DefaultClaims.ContainsKey(f.Key))
-                ?? customer.DefaultClaims.Count;
-            var hint = matchedCount > 0
-                ? $"已选定客户「{customer.Name}」，并按当前作用域自动回填 {matchedCount} 项默认 Claims。"
-                : $"已选定客户「{customer.Name}」。";
-            SetStatus(hint, StatusKind.Success);
+            SetStatus($"已选定客户「{customer.Name}」", StatusKind.Success);
         }
     }
 
@@ -1133,15 +1126,15 @@ public partial class LicenseViewModel : ViewModelBase
             HasClaimsBlockingError = !result.IsValid;
             if (!result.IsValid)
             {
-                ClaimsHeaderText = $"扩展 Claims（存在 {result.Errors.Count} 处校验错误）";
+                ClaimsHeaderText = $"扩展参数（{result.Errors.Count} 处有误）";
                 ClaimsValidationHint = "⚠ " + string.Join("；", result.Errors.Take(3).Select(e => e.Message))
-                    + (result.Errors.Count > 3 ? $" 等 {result.Errors.Count} 处错误（修正后方可签发）" : "（修正后方可签发）");
+                    + (result.Errors.Count > 3 ? $" 等 {result.Errors.Count} 处有误" : string.Empty);
             }
             else
             {
                 ClaimsHeaderText = result.Claims.Count > 0
-                    ? $"扩展 Claims（{result.Claims.Count} 项生效）"
-                    : "扩展 Claims（可选）";
+                    ? $"扩展参数（{result.Claims.Count} 项）"
+                    : "扩展参数（可选）";
                 ClaimsValidationHint = string.Empty;
             }
 
@@ -1182,10 +1175,7 @@ public partial class LicenseViewModel : ViewModelBase
 
             if (!silent)
             {
-                var msg = hasPub
-                    ? $"已切换签发密钥为“{record.Name}”（私钥 + 公钥均已就绪）。"
-                    : $"已切换签发私钥为“{record.Name}”（该记录未配置公钥，不影响签发）。";
-                SetStatus(msg, StatusKind.Success);
+                SetStatus($"已切换密钥“{record.Name}”", StatusKind.Success);
             }
         }
         else
@@ -1193,7 +1183,7 @@ public partial class LicenseViewModel : ViewModelBase
             Workspace.PublicKey = record.PublicKey.Trim();
             if (!silent)
             {
-                SetStatus($"“{record.Name}”仅含公钥，已载入用于校验；签发授权请选用含私钥的记录。", StatusKind.Warning);
+                SetStatus("该密钥无私钥，请选含私钥的记录", StatusKind.Warning);
             }
         }
 
@@ -1419,20 +1409,20 @@ public partial class LicenseViewModel : ViewModelBase
             ActiveDurationKey = "12";
             NotifyDurationStates();
 
-            var countDesc = handoff.SourceRecords.Count == 1 ? "1 台设备" : $"{handoff.SourceRecords.Count} 台设备";
+            var countDesc = handoff.SourceRecords.Count == 1 ? "1 台" : $"{handoff.SourceRecords.Count} 台";
             RenewalBannerText = range.IsExtendedFromPriorEnd && baseEndDate.HasValue
-                ? $"续期模式（{countDesc}）：已基于原到期日 {baseEndDate.Value:yyyy-MM-dd} 自动顺延，起始日保持立即生效；点击快捷档位将按原到期日顺延。"
+                ? $"续期中（{countDesc}）：从原到期日 {baseEndDate.Value:yyyy-MM-dd} 顺延"
                 : (baseEndDate.HasValue
-                    ? $"续期模式（{countDesc}）：原授权已过期（{baseEndDate.Value:yyyy-MM-dd}），已从今日重新起算。"
-                    : $"续期模式（{countDesc}）：已带入原设备机器码与配置，请确认有效期后签发。");
+                    ? $"续期中（{countDesc}）：原授权已过期，从今日起算"
+                    : $"续期中（{countDesc}）：请确认有效期后签发");
 
-            SetStatus($"已进入续期模式（{countDesc}），有效期已预置至 {range.EndDate:yyyy-MM-dd}。", StatusKind.Success);
+            SetStatus($"已进入续期模式，到期日 {range.EndDate:yyyy-MM-dd}", StatusKind.Success);
         }
         else
         {
             ExitRenewalMode();
             Workspace.SerialNo = string.Empty;
-            SetStatus($"已复用「{(string.IsNullOrWhiteSpace(primary.CustomerName) ? primary.ProductCode : primary.CustomerName)}」的方案与 Claims，请填入新设备机器码。", StatusKind.Success);
+            SetStatus("已带入客户配置，请填写新机器码", StatusKind.Success);
         }
     }
 
@@ -1473,15 +1463,15 @@ public partial class LicenseViewModel : ViewModelBase
             ValidateActiveClaims();
         }
 
-        SetStatus("已开始下一单：已保留当前产品方案与密钥，清空上一客户的机器码与信息以防串单。", StatusKind.Info);
+        SetStatus("已重置客户与机器码，可签发下一单", StatusKind.Info);
     }
 
     [RelayCommand]
     private async Task QuickCreateCustomerAsync()
     {
         var name = await _files.PromptAsync(
-            "快速新建客户档案",
-            "请输入客户 / 经销商名称（后续可在“客户与方案”补充默认 Claims）：",
+            "新建客户档案",
+            "请输入客户名称：",
             initialValue: Workspace.Customer.Trim(),
             placeholder: "例如：星辰科技");
         if (string.IsNullOrWhiteSpace(name))
@@ -1547,7 +1537,7 @@ public partial class LicenseViewModel : ViewModelBase
         {
             var overwrite = await _files.ConfirmAsync(
                 "切换场景模板",
-                "当前已自定义扩展 Claims，切换模板将替换 Claims 内容。是否继续？",
+                "切换模板将覆盖扩展参数，是否继续？",
                 "继续切换",
                 "取消");
             if (!overwrite)
@@ -1564,7 +1554,7 @@ public partial class LicenseViewModel : ViewModelBase
                 Workspace.WarnDays = 15;
                 Workspace.ClaimsText = string.Empty;
                 IsClaimsExpanded = false;
-                SetStatus("已应用「单机软件」模板。", StatusKind.Info);
+                SetStatus("已应用「单机软件」模板", StatusKind.Info);
                 break;
 
             case "server":
@@ -1574,7 +1564,7 @@ public partial class LicenseViewModel : ViewModelBase
                 Workspace.WarnDays = 15;
                 Workspace.ClaimsText = "maxDevices=0";
                 IsClaimsExpanded = true;
-                SetStatus("已应用「C/S 服务端」模板（maxDevices=0 表示不限设备数）。", StatusKind.Info);
+                SetStatus("已应用「C/S 服务端」模板", StatusKind.Info);
                 break;
 
             case "device":
@@ -1584,7 +1574,7 @@ public partial class LicenseViewModel : ViewModelBase
                 Workspace.WarnDays = 15;
                 Workspace.ClaimsText = "model=";
                 IsClaimsExpanded = true;
-                SetStatus("已应用「C/S 设备端」模板，请补充设备型号或按需删除空项。", StatusKind.Info);
+                SetStatus("已应用「C/S 设备端」模板", StatusKind.Info);
                 break;
         }
     }
@@ -1756,7 +1746,7 @@ public partial class LicenseViewModel : ViewModelBase
             profile.UpdatedAtUtc = DateTimeOffset.UtcNow;
 
             await _profileStore.UpsertAsync(profile);
-            SetStatus($"已将当前列映射保存到方案「{profile.Name}」，下次导入同名表头表格将自动匹配。", StatusKind.Success);
+            SetStatus("列映射已保存到方案", StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -1811,10 +1801,7 @@ public partial class LicenseViewModel : ViewModelBase
         }
 
         RebuildTablePreview();
-        var hitHint = suggestion.MatchedSavedPreset
-            ? $"（已自动命中方案保存的列映射「{suggestion.MatchedPresetName}」）"
-            : "（已自动猜测列映射，可展开微调并保存到方案）";
-        SetStatus($"已载入表格「{fileName}」共 {data.Rows.Count} 行{hitHint}。", StatusKind.Success);
+        SetStatus($"已载入表格，共 {data.Rows.Count} 行", StatusKind.Success);
     }
 
     private void RebuildTableClaimMappingItems(IReadOnlyList<string> headers, Dictionary<string, string>? suggested)
@@ -1925,7 +1912,7 @@ public partial class LicenseViewModel : ViewModelBase
     [RelayCommand]
     private async Task OpenPrivateKeyAsync()
     {
-        var text = await _files.PickTextFileAsync("选择私钥 PEM 文件（临时载入）");
+        var text = await _files.PickTextFileAsync("选择私钥文件（临时载入）");
         if (text == null)
         {
             return;
@@ -1934,7 +1921,7 @@ public partial class LicenseViewModel : ViewModelBase
         var check = RsaKeyValidator.ValidatePrivateKeyPem(text);
         if (!check.IsValid)
         {
-            SetStatus(check.Error ?? "私钥 PEM 文件格式无效。", StatusKind.Error);
+            SetStatus(check.Error ?? "私钥文件无效，请重新选择", StatusKind.Error);
             return;
         }
 
@@ -2260,11 +2247,8 @@ public partial class LicenseViewModel : ViewModelBase
             }
 
             LicenseOutputBadge = artifacts.Count == 1
-                ? "已生成 1 份 UGL3 授权"
-                : $"已批量生成 {artifacts.Count} 份 UGL3 授权";
-
-            var dedupSuffix = skippedDuplicates > 0 ? $"（已自动去重跳过 {skippedDuplicates} 条重复机器码）" : string.Empty;
-            var ledgerSuffix = ledgerRecorded ? "，已记入签发台账" : (SkipLedgerRecording ? "（测试模式未入台账）" : string.Empty);
+                ? "已生成 1 份授权"
+                : $"已生成 {artifacts.Count} 份授权";
 
             if (!string.IsNullOrEmpty(ledgerWarning))
             {
@@ -2273,8 +2257,8 @@ public partial class LicenseViewModel : ViewModelBase
             else
             {
                 var successMsg = artifacts.Count == 1
-                    ? $"授权已生成{dedupSuffix}{ledgerSuffix}，可复制或规范另存为 .lic / .zip / 对照表。"
-                    : $"已批量生成 {artifacts.Count} 份授权码{dedupSuffix}{ledgerSuffix}，支持合并 .lic、分设备 .zip 与 Excel 对照表交付。";
+                    ? "授权已生成，可复制或导出"
+                    : $"已批量生成 {artifacts.Count} 份授权";
                 SetStatus(successMsg, StatusKind.Success);
 
                 if (ledgerRecorded)
@@ -2282,7 +2266,7 @@ public partial class LicenseViewModel : ViewModelBase
                     var backupRes = await _backupCoordinator.AutoBackupIfEnabledAsync();
                     if (backupRes is { Success: false })
                     {
-                        SetStatus($"{successMsg} 但 WebDAV 自动备份失败：{backupRes.Message}", StatusKind.Warning, autoDismiss: false);
+                        SetStatus($"{successMsg}，但自动备份失败：{backupRes.Message}", StatusKind.Warning, autoDismiss: false);
                     }
                 }
             }
@@ -2366,11 +2350,7 @@ public partial class LicenseViewModel : ViewModelBase
             var saved = await _files.SaveFileAsync(suggested, zipBytes, "分设备授权压缩包 (.zip)", ".zip");
             if (saved != null)
             {
-                SetStatus(
-                    OperatingSystem.IsWindows()
-                        ? $"已导出分设备 ZIP 交付包（含 {artifacts.Count} 份独立 .lic 与 manifest.csv）：{saved}"
-                        : $"已导出分设备 ZIP 交付包：{suggested}",
-                    StatusKind.Success);
+                SetStatus($"已导出分设备 ZIP（{artifacts.Count} 份）", StatusKind.Success);
             }
         }
         catch (Exception ex)
@@ -2413,11 +2393,7 @@ public partial class LicenseViewModel : ViewModelBase
             var saved = await _files.SaveFileAsync(suggested, excelBytes, "授权对照清单 (.xlsx)", ".xlsx");
             if (saved != null)
             {
-                SetStatus(
-                    OperatingSystem.IsWindows()
-                        ? $"已导出 Excel 结果对照表（共 {artifacts.Count} 条）：{saved}"
-                        : $"已导出 Excel 结果对照表：{suggested}",
-                    StatusKind.Success);
+                SetStatus($"已导出对照表（{artifacts.Count} 条）", StatusKind.Success);
             }
         }
         catch (Exception ex)
@@ -2498,7 +2474,7 @@ public partial class LicenseViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(Workspace.LicenseCode))
         {
-            SetStatus("请先在右侧授权码框粘贴 UGL3 授权码，再点击“反解回填”。", StatusKind.Warning);
+            SetStatus("请先在右侧粘贴授权码", StatusKind.Warning);
             return;
         }
 
@@ -2576,15 +2552,8 @@ public partial class LicenseViewModel : ViewModelBase
                 ? $"已解析 {parsed.TokenCount} 份 · 签名有效"
                 : $"已解析 {parsed.TokenCount} 份 · 待验签";
 
-            var keyMsg = parsed.SignatureVerified
-                ? (parsed.MatchedKey != null ? $"（已自动匹配密钥「{parsed.MatchedKey.Name}」验签通过）" : "（当前公钥验签通过）")
-                : "（本机密钥库未匹配到对应验签公钥）";
-
-            var actionName = fromFile ? "授权文件已载入并回填表单" : "已从授权码反解并回填表单";
             SetStatus(
-                parsed.TokenCount == 1
-                    ? $"{actionName}{keyMsg}。"
-                    : $"{actionName}（共 {parsed.TokenCount} 份，已还原全部机器码，表单按首条配置回填）{keyMsg}。",
+                parsed.SignatureVerified ? "已解析并回填，签名有效" : "已解析并回填，未匹配到验签公钥",
                 parsed.SignatureVerified ? StatusKind.Success : StatusKind.Warning);
         }
         catch (Exception ex)
@@ -2733,7 +2702,7 @@ public partial class LicenseViewModel : ViewModelBase
             HasMachineCodeError = false;
             InvalidLinesDetail = string.Empty;
             DuplicateWarningText = string.Empty;
-            MachineCodeSummary = "尚未加载机器码（支持单条、多行或「设备标签,UGM3」批量粘贴）。";
+            MachineCodeSummary = string.Empty;
         }
         else if (batch.TotalNonEmptyCount == 1)
         {
@@ -2748,8 +2717,8 @@ public partial class LicenseViewModel : ViewModelBase
                 IsMachineDetailExpanded = false;
                 IsMachineCodeReady = false;
                 HasMachineCodeError = true;
-                InvalidLinesDetail = only.Error ?? $"第 {only.LineNumber} 行格式无法识别（需要 UGM3. 开头）。";
-                MachineCodeSummary = "机器码格式无效，请检查是否粘贴完整。";
+                InvalidLinesDetail = only.Error ?? $"第 {only.LineNumber} 行机器码无效，请核对";
+                MachineCodeSummary = "机器码无效，请检查是否粘贴完整";
             }
             else
             {
@@ -2765,7 +2734,7 @@ public partial class LicenseViewModel : ViewModelBase
                 }
 
                 var labelPrefix = string.IsNullOrEmpty(only.TargetLabel) ? string.Empty : $"[{only.TargetLabel}] ";
-                MachineCodeSummary = $"{labelPrefix}有效机器码 · 参与硬件 {only.Detail.Components.Count} 项（{only.Detail.MatchRequirementText}）：{only.Detail.ComponentSummary}";
+                MachineCodeSummary = $"{labelPrefix}有效 · 硬件 {only.Detail.Components.Count} 项（{only.Detail.MatchRequirementText}）";
             }
         }
         else
@@ -2782,22 +2751,20 @@ public partial class LicenseViewModel : ViewModelBase
             {
                 InvalidLinesDetail = string.Empty;
                 MachineCodeSummary = batch.DuplicateCount > 0
-                    ? $"批量模式：已识别 {batch.ValidUniqueLines.Count} 台唯一有效机器码，另检测到 {batch.DuplicateCount} 条重复行。"
-                    : $"批量模式：已识别 {batch.ValidUniqueLines.Count} 台有效 UGM3 机器码，将一次性批量签发。";
+                    ? $"已识别 {batch.ValidUniqueLines.Count} 台（{batch.DuplicateCount} 条重复）"
+                    : $"已识别 {batch.ValidUniqueLines.Count} 台有效机器码";
             }
             else
             {
                 var shown = string.Join("、", batch.InvalidLines.Take(5).Select(l => l.LineNumber));
                 var more = batch.InvalidCount > 5 ? $" 等 {batch.InvalidCount} 行" : string.Empty;
-                InvalidLinesDetail = $"第 {shown}{more} 行格式无效（需以 UGM3. 开头，已按编辑器真实行号定位）。";
-                MachineCodeSummary = $"批量模式：共 {batch.TotalNonEmptyCount} 行，有效唯一 {batch.ValidUniqueLines.Count} 台，无效 {batch.InvalidCount} 行。";
+                InvalidLinesDetail = $"第 {shown}{more} 行机器码无效，请核对";
+                MachineCodeSummary = $"有效 {batch.ValidUniqueLines.Count} 台，无效 {batch.InvalidCount} 行";
             }
 
             if (batch.DuplicateCount > 0)
             {
-                var dupPreview = string.Join("、", batch.DuplicateLines.Take(4).Select(d => $"第 {d.LineNumber} 行（同第 {d.DuplicateOfLineNumber} 行）"));
-                var moreDup = batch.DuplicateCount > 4 ? $" 等 {batch.DuplicateCount} 条" : string.Empty;
-                DuplicateWarningText = $"⚠ 检测到重复机器码：{dupPreview}{moreDup}（可点“去重”清理，签发时亦会自动跳过重复项）。";
+                DuplicateWarningText = $"⚠ 有 {batch.DuplicateCount} 条重复，可点击“去重”";
             }
             else
             {
@@ -2816,19 +2783,19 @@ public partial class LicenseViewModel : ViewModelBase
         HasClaimsBlockingError = !result.IsValid;
         if (!result.IsValid)
         {
-            ClaimsHeaderText = $"扩展 Claims（存在 {result.Errors.Count} 处错误）";
+            ClaimsHeaderText = $"扩展参数（{result.Errors.Count} 处有误）";
             ClaimsValidationHint = "⚠ " + string.Join("；", result.Errors.Take(3).Select(e => e.Message))
-                + (result.Errors.Count > 3 ? $" 等 {result.Errors.Count} 处错误（修正后方可签发）" : "（修正后方可签发）");
+                + (result.Errors.Count > 3 ? $" 等 {result.Errors.Count} 处有误" : string.Empty);
             OnPropertyChanged(nameof(CanGenerateLicense));
             return result;
         }
 
         var emptyValueKeys = ExtractEmptyValueClaimKeys(text);
         ClaimsHeaderText = result.Claims.Count > 0
-            ? $"扩展 Claims（{result.Claims.Count} 项生效）"
-            : "扩展 Claims（可选）";
+            ? $"扩展参数（{result.Claims.Count} 项）"
+            : "扩展参数（可选）";
         ClaimsValidationHint = emptyValueKeys.Count > 0
-            ? $"提示：{string.Join("、", emptyValueKeys.Take(3))} 留空，签发时将自动省略不写入。"
+            ? $"{string.Join("、", emptyValueKeys.Take(3))} 留空将不写入"
             : string.Empty;
         OnPropertyChanged(nameof(CanGenerateLicense));
         return result;

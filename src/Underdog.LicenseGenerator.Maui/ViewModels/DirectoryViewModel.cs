@@ -32,11 +32,11 @@ public partial class EditableClaimSchemaRow : ObservableObject
 {
     public static ClaimValueTypeOption[] AllValueTypes { get; } =
     [
-        new(ClaimValueType.String, "文本 (String)"),
-        new(ClaimValueType.Integer, "整数 (Integer)"),
-        new(ClaimValueType.Slug, "小写标识 (Slug)"),
-        new(ClaimValueType.Enum, "枚举 (Enum)"),
-        new(ClaimValueType.Boolean, "布尔 (Boolean)"),
+        new(ClaimValueType.String, "文本"),
+        new(ClaimValueType.Integer, "整数"),
+        new(ClaimValueType.Slug, "字母数字标识"),
+        new(ClaimValueType.Enum, "下拉选项"),
+        new(ClaimValueType.Boolean, "是/否"),
     ];
 
     public EditableClaimSchemaRow()
@@ -175,7 +175,7 @@ public partial class CustomerListItem : ObservableObject
         : Record.Contact;
 
     public string ClaimsSummary => Record.DefaultClaims.Count == 0
-        ? "未配置默认 Claims"
+        ? "无默认参数"
         : string.Join(" · ", Record.DefaultClaims.Take(3).Select(kv => $"{kv.Key}={kv.Value}"))
           + (Record.DefaultClaims.Count > 3 ? $" 等 {Record.DefaultClaims.Count} 项" : string.Empty);
 
@@ -211,8 +211,8 @@ public partial class ProductProfileListItem : ObservableObject
             var fieldCount = Profile.ScopePresets.Values.Sum(p => p.Claims?.Count ?? 0);
             var scopeCount = Profile.ScopePresets.Count(kv => (kv.Value.Claims?.Count ?? 0) > 0);
             return fieldCount == 0
-                ? "未定义 Claims 字段"
-                : $"{scopeCount} 个作用域 · 共 {fieldCount} 个 Claim 字段";
+                ? "未配置参数"
+                : $"{scopeCount} 个场景 · {fieldCount} 个参数";
         }
     }
 
@@ -294,8 +294,8 @@ public partial class DirectoryViewModel : ViewModelBase
     public bool IsProfilesTab => ActiveTab == "profiles";
 
     public string HeaderSummaryText => IsCustomersTab
-        ? $"共 {_allCustomers.Count} 个客户档案 · 维护客户默认 Claims（如 OEM 渠道标识）"
-        : $"共 {_allProfiles.Count} 个产品方案 · 绑定产品标识、默认密钥与各 Scope Claims 规范";
+        ? $"共 {_allCustomers.Count} 个客户"
+        : $"共 {_allProfiles.Count} 个方案";
 
     // ----- 客户档案属性 -----
 
@@ -899,16 +899,16 @@ public partial class DirectoryViewModel : ViewModelBase
             var json = DirectoryValidators.ExportProductProfileJson(item.Profile, _allKeys);
             var safeFileName = SanitizeFileName($"{item.Profile.ProductCode}-profile.json");
             await _files.CopyTextAsync(json);
-            var saved = await _files.SaveTextFileAsync(safeFileName, json, "产品方案 JSON", ".json");
+            var saved = await _files.SaveTextFileAsync(safeFileName, json, "产品方案", ".json");
             SetStatus(
                 saved != null
-                    ? $"已导出并复制方案“{item.Name}”JSON（不含任何私钥）：{saved}"
-                    : $"已复制方案“{item.Name}”JSON 到剪贴板（未另存为文件）。",
+                    ? $"已导出方案“{item.Name}”"
+                    : $"已复制方案“{item.Name}”",
                 StatusKind.Success);
         }
         catch (Exception ex)
         {
-            SetStatus("导出方案 JSON 失败：" + ex.Message, StatusKind.Error);
+            SetStatus("导出方案失败：" + ex.Message, StatusKind.Error);
         }
     }
 
@@ -922,7 +922,7 @@ public partial class DirectoryViewModel : ViewModelBase
 
         try
         {
-            var json = await _files.PickTextFileAsync("选择产品方案 JSON 文件");
+            var json = await _files.PickTextFileAsync("选择产品方案文件");
             if (json == null)
             {
                 return;
@@ -931,7 +931,7 @@ public partial class DirectoryViewModel : ViewModelBase
             var result = DirectoryValidators.ImportProductProfileJson(json, _allProfiles, _allKeys);
             if (!result.Success || result.Profile == null)
             {
-                SetStatus(result.Error ?? "导入方案 JSON 失败。", StatusKind.Error);
+                SetStatus(result.Error ?? "方案文件无效，请重新选择", StatusKind.Error);
                 return;
             }
 
@@ -950,9 +950,9 @@ public partial class DirectoryViewModel : ViewModelBase
 
             OnPropertyChanged(nameof(HeaderSummaryText));
             var keyHint = string.IsNullOrEmpty(result.MatchedKeyName)
-                ? "（未匹配到同指纹本机密钥，请按需手动绑定）"
-                : $"（已按公钥指纹自动关联密钥“{result.MatchedKeyName}”）";
-            SetStatus($"已导入产品方案“{result.Profile.Name}”{keyHint}。", StatusKind.Success);
+                ? "，请手动绑定默认密钥"
+                : $"，已关联密钥“{result.MatchedKeyName}”";
+            SetStatus($"已导入方案“{result.Profile.Name}”{keyHint}", StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -1181,7 +1181,7 @@ public partial class DirectoryViewModel : ViewModelBase
         OnPropertyChanged(nameof(ProfileEditorTitle));
         if (showStatus)
         {
-            SetStatus("已切换为新建产品方案模式：可按作用域分别配置 Claims 字段规则。", StatusKind.Info);
+            SetStatus("请填写新方案信息", StatusKind.Info);
         }
     }
 

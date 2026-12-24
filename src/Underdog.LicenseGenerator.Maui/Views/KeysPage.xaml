@@ -51,12 +51,6 @@
                     Padding="20,16,12,24"
                     Spacing="12">
 
-                    <Border Style="{StaticResource WarningCallout}">
-                        <Label
-                            Style="{StaticResource WarningText}"
-                            Text="🔒 私钥在本机通过系统安全存储加密保存（Windows DPAPI / Android Keystore）；如启用云端 WebDAV 备份，请仅使用受控可信存储。" />
-                    </Border>
-
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -76,10 +70,7 @@
                             <Border
                                 IsVisible="{Binding HasAnyRecords, Converter={StaticResource InvertedBoolConverter}}"
                                 Style="{StaticResource SubCard}">
-                                <VerticalStackLayout Spacing="4">
-                                    <Label FontAttributes="Bold" FontSize="13" Text="还没有密钥记录" />
-                                    <Label Style="{StaticResource Hint}" Text="点击“生成新密钥对”快速创建 2048 位 RSA 密钥，或手动粘贴已有 PEM。" />
-                                </VerticalStackLayout>
+                                <Label FontAttributes="Bold" FontSize="13" Text="暂无密钥记录" />
                             </Border>
 
                             <VerticalStackLayout
@@ -176,22 +167,19 @@
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                                        <Label Style="{StaticResource SectionTitle}" Text="{Binding EditorTitleText}" />
-                                        <Border
-                                            IsVisible="{Binding IsDirty}"
-                                            Padding="7,2"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}"
-                                            Stroke="{AppThemeBinding Light={StaticResource WarningBorderLight}, Dark={StaticResource WarningBorderDark}}"
-                                            StrokeShape="RoundRectangle 10"
-                                            StrokeThickness="1"
-                                            VerticalOptions="Center">
-                                            <Label FontAttributes="Bold" FontSize="10" Style="{StaticResource WarningText}" Text="未保存" />
-                                        </Border>
-                                    </HorizontalStackLayout>
-                                    <Label Style="{StaticResource Hint}" Text="修改后点击“保存密钥”生效；支持仅存私钥或公钥。" />
-                                </VerticalStackLayout>
+                                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                                    <Label Style="{StaticResource SectionTitle}" Text="{Binding EditorTitleText}" />
+                                    <Border
+                                        IsVisible="{Binding IsDirty}"
+                                        Padding="7,2"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}"
+                                        Stroke="{AppThemeBinding Light={StaticResource WarningBorderLight}, Dark={StaticResource WarningBorderDark}}"
+                                        StrokeShape="RoundRectangle 10"
+                                        StrokeThickness="1"
+                                        VerticalOptions="Center">
+                                        <Label FontAttributes="Bold" FontSize="10" Style="{StaticResource WarningText}" Text="未保存" />
+                                    </Border>
+                                </HorizontalStackLayout>
 
                                 <Button
                                     Grid.Column="1"
@@ -216,12 +204,12 @@
 
                             <VerticalStackLayout Spacing="6">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                    <Label Style="{StaticResource FieldLabel}" Text="私钥（PKCS#8 PEM · 签发授权用）" VerticalOptions="Center" />
+                                    <Label Style="{StaticResource FieldLabel}" Text="签发私钥" VerticalOptions="Center" />
                                     <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                                         <Button
                                             Command="{Binding ImportPrivateKeyFileCommand}"
                                             Style="{StaticResource GhostButton}"
-                                            Text="导入 PEM" />
+                                            Text="导入文件" />
                                         <Button
                                             Command="{Binding TogglePrivateKeyRevealCommand}"
                                             Style="{StaticResource GhostButton}"
@@ -245,17 +233,17 @@
 
                             <VerticalStackLayout Spacing="6">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                    <Label Style="{StaticResource FieldLabel}" Text="公钥（PEM · 嵌入客户端 / 校验授权用）" VerticalOptions="Center" />
+                                    <Label Style="{StaticResource FieldLabel}" Text="校验公钥" VerticalOptions="Center" />
                                     <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                                         <Button
                                             Command="{Binding ImportPublicKeyFileCommand}"
                                             Style="{StaticResource GhostButton}"
-                                            Text="导入 PEM" />
+                                            Text="导入文件" />
                                         <Button
                                             Command="{Binding DerivePublicKeyCommand}"
                                             IsEnabled="{Binding HasEditorPrivateKey}"
                                             Style="{StaticResource GhostButton}"
-                                            Text="由私钥派生" />
+                                            Text="从私钥生成" />
                                         <Button
                                             Command="{Binding CopyPublicKeyCommand}"
                                             IsEnabled="{Binding HasEditorPublicKey}"

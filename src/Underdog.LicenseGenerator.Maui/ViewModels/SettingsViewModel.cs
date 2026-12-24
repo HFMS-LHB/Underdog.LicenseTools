@@ -13,7 +13,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _webDavSettingsStore = webDavSettingsStore;
         CurrentTheme = ThemeService.Load();
-        WebDavSummaryText = "密钥记录保存在本机；可备份到 WebDAV 或从云端合并恢复。";
+        WebDavSummaryText = "未配置";
     }
 
     [ObservableProperty]
@@ -55,19 +55,19 @@ public sealed partial class SettingsViewModel : ObservableObject
             var settings = await _webDavSettingsStore.LoadAsync();
             if (!WebDavBackupService.IsConfigured(settings))
             {
-                WebDavSummaryText = "尚未配置 WebDAV 服务器；点击进入设置地址与凭据。";
+                WebDavSummaryText = "未配置";
                 return;
             }
 
-            var autoText = settings.AutoBackupEnabled ? "自动备份已开启" : "手动备份";
+            var autoText = settings.AutoBackupEnabled ? "自动备份" : "手动备份";
             var lastText = settings.LastBackupUtc is { } time
-                ? $"上次备份：{time.ToLocalTime():yyyy-MM-dd HH:mm}"
-                : "尚未执行过备份";
-            WebDavSummaryText = $"已配置 WebDAV · {autoText} · {lastText}";
+                ? $"上次 {time.ToLocalTime():MM-dd HH:mm}"
+                : "尚未备份";
+            WebDavSummaryText = $"{autoText} · {lastText}";
         }
         catch (Exception)
         {
-            WebDavSummaryText = "密钥记录保存在本机；可备份到 WebDAV 或从云端合并恢复。";
+            WebDavSummaryText = "未配置";
         }
     }
 }

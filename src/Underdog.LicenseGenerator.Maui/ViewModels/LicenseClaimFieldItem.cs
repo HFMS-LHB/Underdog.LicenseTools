@@ -29,9 +29,9 @@ public partial class StructuredClaimFieldItem : ObservableObject
         TypeBadgeText = schema.ValueType switch
         {
             ClaimValueType.Integer => "整数",
-            ClaimValueType.Slug => "小写标识",
-            ClaimValueType.Enum => "枚举",
-            ClaimValueType.Boolean => "布尔",
+            ClaimValueType.Slug => "字母数字",
+            ClaimValueType.Enum => "选项",
+            ClaimValueType.Boolean => "开关",
             _ => "文本",
         };
         Description = schema.Description ?? string.Empty;

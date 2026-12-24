@@ -37,7 +37,7 @@ public partial class MachineCodeViewModel : ViewModelBase
 
         MatchRequirements = new ObservableCollection<MatchRequirementOption>
         {
-            new(-1, "自动 N-1 容错（推荐）"),
+            new(-1, "允许变动 1 项硬件（推荐）"),
             new(0, "全部一致（严格）"),
             new(2, "至少 2 项"),
             new(1, "至少 1 项"),
@@ -83,8 +83,8 @@ public partial class MachineCodeViewModel : ViewModelBase
     public partial bool IsDiagnosticExpanded { get; set; }
 
     public string DiagnosticToggleText => IsDiagnosticExpanded
-        ? "收起完整硬件诊断 ▲"
-        : "展开完整硬件诊断 ▼";
+        ? "收起诊断 ▲"
+        : "展开诊断 ▼";
 
     public HardwareComponent SelectedComponents
         => HardwareItems
@@ -160,16 +160,14 @@ public partial class MachineCodeViewModel : ViewModelBase
             var serialNo = await Task.Run(() => Client.GenSerialNo(options));
             if (string.IsNullOrEmpty(serialNo))
             {
-                SetStatus("生成机器码失败：没有采集到有效硬件，或当前系统不支持。", StatusKind.Error);
+                SetStatus("未读取到硬件，请重新读取或更换勾选项", StatusKind.Error);
                 return;
             }
 
             Workspace.SerialNo = serialNo;
             var detail = LicenseCore.GetSerialNoDetail(serialNo);
             ParsedMachineCodeText = detail?.ToDisplayString() ?? "机器码解析失败。";
-            SetStatus(
-                $"机器码已生成（参与硬件 {detail?.Components.Count ?? 0} 项），并已同步至“授权签发”页。",
-                StatusKind.Success);
+            SetStatus("已生成并同步至授权签发页", StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -266,11 +264,11 @@ public partial class MachineCodeViewModel : ViewModelBase
             Workspace.SerialNo = serialNo;
 
             var detail = LicenseCore.GetSerialNoDetail(serialNo);
-            ParsedMachineCodeText = detail?.ToDisplayString() ?? "无法解析该机器码（需 UGM3. 格式）。";
+            ParsedMachineCodeText = detail?.ToDisplayString() ?? "机器码格式无效，请检查文件。";
             SetStatus(
                 detail == null
-                    ? "机器码格式无法识别。"
-                    : $"已加载机器码，参与硬件 {detail.Components.Count} 项。",
+                    ? "机器码格式无效，请核对"
+                    : $"已加载机器码（{detail.Components.Count} 项硬件）",
                 detail == null ? StatusKind.Error : StatusKind.Success);
         }
         catch (Exception ex)
@@ -300,7 +298,7 @@ public partial class MachineCodeViewModel : ViewModelBase
             item.IsSelected = item.IsDefault;
         }
 
-        SetStatus("已重置为推荐的稳定硬件组合。", StatusKind.Info);
+        SetStatus("已恢复推荐硬件组合", StatusKind.Info);
     }
 
     [RelayCommand]
@@ -330,8 +328,8 @@ public partial class MachineCodeViewModel : ViewModelBase
             : (ruleVal == 0 || ruleVal >= availableSelected ? availableSelected : ruleVal);
 
         var unavailableCount = selected.Count - availableSelected;
-        var warn = unavailableCount > 0 ? $"（其中 {unavailableCount} 项当前不可用将自动跳过）" : string.Empty;
-        SelectionRuleSummary = $"已勾选 {selected.Count} 项（可用 {availableSelected} 项），生成后将要求至少匹配 {effectiveCount} 项{warn}。";
+        var warn = unavailableCount > 0 ? $"（{unavailableCount} 项不可用）" : string.Empty;
+        SelectionRuleSummary = $"已选 {selected.Count} 项，至少匹配 {effectiveCount} 项{warn}";
     }
 
     private void UpdateParsedSummary()
@@ -355,7 +353,7 @@ public partial class MachineCodeViewModel : ViewModelBase
         var components = SelectedComponents;
         if (components == HardwareComponent.None)
         {
-            SetStatus("请至少勾选一项参与机器码的硬件。", StatusKind.Warning);
+            SetStatus("请至少勾选 1 项硬件", StatusKind.Warning);
             return null;
         }
 

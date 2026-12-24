@@ -178,10 +178,8 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
             {
                 using var serverResponse = await SendPropFindAsync(serverUri, "0", settings, cancellationToken);
                 return IsSuccess(serverResponse)
-                    ? new WebDavTestResult(
-                        true,
-                        $"连接成功，服务器可访问（备份文件夹“{folderDisplay}”尚未创建，首次备份时会自动创建）。")
-                    : new WebDavTestResult(false, FormatError("连接测试失败", serverResponse));
+                    ? new WebDavTestResult(true, "连接成功")
+                    : new WebDavTestResult(false, FormatError("连接失败", serverResponse));
             }
 
             return new WebDavTestResult(false, FormatError("连接测试失败", response));
@@ -332,7 +330,7 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
 
         if (settings.EncryptBackup && string.IsNullOrWhiteSpace(settings.BackupPassphrase))
         {
-            return new WebDavBackupResult(false, "已开启云端加密备份，请先填写备份加密口令后再备份。");
+            return new WebDavBackupResult(false, "请先填写备份加密口令");
         }
 
         await _gate.WaitAsync(cancellationToken);
@@ -367,14 +365,14 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
                 var pruned = await TryPruneOldWorkspaceBackupsAsync(settings, backupUri, settings.MaxRetainedBackups, cancellationToken);
                 if (pruned > 0)
                 {
-                    prunedNote = $"，已按保留策略清理 {pruned} 份旧备份";
+                    prunedNote = $"，已清理 {pruned} 份旧备份";
                 }
             }
 
-            var encTag = settings.EncryptBackup ? "（已 AES-256-GCM 加密）" : "（未加密）";
+            var encTag = settings.EncryptBackup ? "（已加密）" : string.Empty;
             return new WebDavBackupResult(
                 true,
-                $"已上传 v2 工作区备份：{fileName}{encTag}{prunedNote}",
+                $"备份已上传{encTag}{prunedNote}",
                 fileName,
                 fileUri);
         }
@@ -846,14 +844,14 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
     {
         var hint = (int)response.StatusCode switch
         {
-            401 => "，认证失败，请检查用户名和密码",
-            403 => "，账号没有写入权限",
-            404 => "，地址不存在",
-            409 => "，父目录不存在或目录冲突",
-            507 => "，WebDAV 空间不足",
-            _ => string.Empty,
+            401 => "认证失败，请检查用户名和密码",
+            403 => "账号没有写入权限，请检查权限设置",
+            404 => "地址不存在，请检查服务器地址",
+            409 => "目录冲突，请检查备份文件夹名称",
+            507 => "云端存储空间不足，请清理旧备份",
+            _ => $"服务器返回错误（{(int)response.StatusCode}）",
         };
 
-        return $"{action}：HTTP {(int)response.StatusCode} {response.ReasonPhrase}{hint}";
+        return $"{action}：{hint}";
     }
 }

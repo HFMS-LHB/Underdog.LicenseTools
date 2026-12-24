@@ -14,10 +14,7 @@
             IsVisible="{OnPlatform Default=False, WinUI=True}"
             Spacing="0">
             <Border Style="{StaticResource PageHeaderBar}">
-                <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
-                    <Label Style="{StaticResource PageTitle}" Text="关于" VerticalOptions="Center" />
-                    <Label Style="{StaticResource Hint}" Text="版本信息、v3 授权架构与安全说明" VerticalOptions="Center" />
-                </HorizontalStackLayout>
+                <Label Style="{StaticResource PageTitle}" Text="关于" VerticalOptions="Center" />
             </Border>
             <BoxView HeightRequest="1" />
         </VerticalStackLayout>
@@ -47,7 +44,7 @@
                         </Border>
                         <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                             <Label Style="{StaticResource PageTitle}" Text="码上授权" />
-                            <Label Style="{StaticResource Hint}" Text="v3 离线授权签发工具（Windows / Android）" />
+                            <Label Style="{StaticResource Hint}" Text="离线授权签发工具" />
                             <HorizontalStackLayout Spacing="8">
                                 <Label Style="{StaticResource Hint}" Text="{Binding VersionText}" />
                                 <Label Style="{StaticResource Hint}" Text="·" />
@@ -55,39 +52,6 @@
                             </HorizontalStackLayout>
                         </VerticalStackLayout>
                     </HorizontalStackLayout>
-                </Border>
-
-                <Border Style="{StaticResource Card}">
-                    <VerticalStackLayout Spacing="8">
-                        <Label Style="{StaticResource SectionTitle}" Text="核心能力" />
-                        <Label
-                            FontSize="13"
-                            Text="支持单机软件与 C/S 服务端/设备端 v3 离线授权签发：粘贴或导入 UGM3 机器码（支持多行批量）、选择内部 RSA 私钥、配置场景模板与有效期，一键生成并交付 UGL3 授权文件；Windows 桌面端同时支持采集本机硬件生成机器码。" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <Border Style="{StaticResource Card}">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Style="{StaticResource SectionTitle}" Text="技术架构" />
-                        <Label FontSize="13" Text="• .NET 11 / .NET MAUI（Windows 桌面端、Android 移动端）" />
-                        <Label FontSize="13" Text="• CommunityToolkit.Mvvm 8.4.2" />
-                        <Label FontSize="13" Text="• Avalonia 12.1.6（跨平台客户端机器码示例）" />
-                        <Label FontSize="13" Text="• Underdog.LicenseClient / Core / Signing：net8.0 / net10.0 / net11.0" />
-                        <Label FontSize="13" Text="• UGL3 全载荷 JSON + RSA-SHA256 防篡改签名（覆盖硬件指纹、产品/范围、有效期与 Claims）" />
-                        <Label FontSize="13" Text="• SQLite 工作区存储（产品方案、客户档案、签发台账、本地加密密钥库）" />
-                        <Label FontSize="13" Text="• WebDAV v2 全量工作区加密备份（PBKDF2-SHA256 + AES-256-GCM）与跨端无损合并恢复" />
-                        <BoxView Margin="0,6" HeightRequest="1" />
-                        <Label Style="{StaticResource Hint}" Text="{Binding RuntimeText}" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <Border Style="{StaticResource WarningCallout}">
-                    <VerticalStackLayout Spacing="4">
-                        <Label FontAttributes="Bold" Style="{StaticResource WarningText}" Text="🔒 私钥与备份安全说明" />
-                        <Label
-                            Style="{StaticResource WarningText}"
-                            Text="本机密钥库、WebDAV 密码与备份加密口令均通过平台安全存储透明加密（Windows DPAPI / Android Keystore）。在「备份与恢复」中开启口令加密后，上传至 WebDAV 的 v2 工作区备份亦采用 AES-256-GCM 端到端加密。" />
-                    </VerticalStackLayout>
                 </Border>
 
             </VerticalStackLayout>

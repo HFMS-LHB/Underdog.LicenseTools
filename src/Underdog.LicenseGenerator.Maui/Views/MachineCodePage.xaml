@@ -17,10 +17,7 @@
             Spacing="0">
             <Border Style="{StaticResource PageHeaderBar}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
-                        <Label Style="{StaticResource PageTitle}" Text="本机机器码" VerticalOptions="Center" />
-                        <Label Style="{StaticResource Hint}" Text="读取 Windows 本机硬件生成 UGM3 机器码，并自动同步至签发页" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                    <Label Style="{StaticResource PageTitle}" Text="本机机器码" VerticalOptions="Center" />
                     <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
                         <Button
                             Command="{Binding RefreshHardwareCommand}"
@@ -134,10 +131,10 @@
 
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource SectionTitle}" Text="机器码结果（UGM3）" />
+                            <Label Style="{StaticResource SectionTitle}" Text="本机机器码" />
                             <Editor
                                 HeightRequest="116"
-                                Placeholder="点击左侧“生成本机机器码”或顶栏“打开机器码文件”..."
+                                Placeholder="生成或打开后在此显示"
                                 Style="{StaticResource CodeEditor}"
                                 Text="{Binding Workspace.SerialNo, Mode=TwoWay}" />
 

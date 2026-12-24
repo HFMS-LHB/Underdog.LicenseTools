@@ -295,18 +295,26 @@ var token = LicenseSigner.IssueLicense(
 
 ## 跨平台发证工具「码上授权」（MAUI）
 
-`Underdog.LicenseGenerator.Maui` 为厂商提供开箱即用的桌面端（Windows）与移动端（Android）发证应用：
+`Underdog.LicenseGenerator.Maui`（搭配核心层 `Underdog.LicenseGenerator.Core`）为厂商提供面向多产品、多客户与批量交付的桌面端（Windows）与移动端（Android）离线发证工作台：
 
-- **机器码页**（Windows）：勾选硬件项与匹配策略、采集本机硬件明细、生成/导入/复制/解析 `UGM3` 机器码。
-- **授权文件页**：
-  - 提供「单机软件」「C/S 服务端」「C/S 设备端」快捷模板按钮，一键切换 `scope` 与默认配置；
-  - 支持单条机器码或**多行批量签发**（每行一个 `UGM3` 机器码，批量生成对应多行 `UGL3` 授权码）；
-  - 支持试用/正式类型、永久有效开关、一个月/三个月/半年/一年快捷周期、提前预警天数、客户名称与 `key=value` 扩展声明；
-  - 一键从密钥库选择私钥/公钥，生成后可复制、保存 `.lic` 或调用系统分享面板发送，并支持「测试授权」即时验签和查看载荷明细。
-- **密钥管理页**：保存多组 `[名称 | 私钥 | 公钥]` 记录，支持一键生成 RSA 密钥对、新增、编辑、**重命名**与删除。
-- **设置与 WebDAV 备份**：
+- **授权签发工作台**：
+  - 顶部支持**产品方案与客户上下文**快选（重启自动记忆上次方案与密钥、支持页内快速新建客户、提供「开始下一单」防串单重置，密钥与方案绑定不一致时显式告警）；
+  - 支持单条、多行文本（含 `设备编号,UGM3`、真实行号定位与一键去重）以及 **CSV / Excel (`.xlsx`) 批量表格导入与列映射**（自动识别/保存列映射至产品方案、跳过空机器码与重复行、按行覆写差异化 Claims）；
+  - 支持 **Schema 驱动的结构化 Claims 表单**（按 Scope 自动合并客户级默认 Claims，强校验整数/枚举/小写标识 Slug/保留字/必填项，支持自由增行与纯文本双向切换）；
+  - 支持试用/正式类型、当天 1 天临时证、快捷期限与永久有效；签发后自动落入签发台账（提供「测试签发不入台账」可选开关）；
+  - **多形态规范交付**：Windows 原生「另存为」与智能命名（`客户_产品_范围_日期`），支持 **合并 `.lic` / 分设备打包 `.zip`（含 `manifest.csv`）/ Excel 对照表 `.xlsx`**；Android 端支持系统分享与完整 `UGM3` 硬件因子明细查看；
+  - **增强验签与反解**：支持任意粘贴的 `UGL3` 一键反解回填表单，并自动匹配本机公钥校验签名、产品/范围一致性及目标 `UGM3` 逐项硬件匹配结果。
+- **签发台账**：
+  - 提供「签发流水」与「设备最新状态（批量续期）」双视图，支持按关键词/产品/客户/到期状态（`即将到期 / 已过期 / 永久`）筛选；
+  - 支持免重签直接复制/重导历史授权码、「同客户签新机」复用配置，以及单台/多选设备的**智能顺延续期**（未到期授权保持起始日立即生效并从原到期日顺延，已过期从今日起算）。
+- **客户与方案管理**：
+  - 客户档案集中维护联系人、备注与客户级默认 Claims（可一键勾选产品方案中的已知字段）；
+  - 产品方案绑定 `ProductCode`、默认签发密钥、各 Scope 的 Claims Schema 与表格列映射，支持便携 JSON 导入/导出（不含私钥，跨机导入按公钥指纹自动回绑本机密钥）。
+- **密钥管理**：统一本地加密 SQLite 密钥库，支持一键生成 2048 位 RSA 密钥对、导入 PEM 文件、从私钥派生公钥、保存前 PEM 语法与公私钥配对校验、公钥 SHA-256 指纹展示（首次升级自动无损迁移旧版 `keys.json` 与孤立 PEM 文件）。
+- **本机机器码**（Windows）：勾选硬件项与匹配策略、采集本机硬件明细、生成/导入/复制/解析 `UGM3` 机器码。
+- **设置与 WebDAV v2 加密同步**：
   - 支持跟随系统 / 浅色 / 深色主题切换；
-  - 支持配置 WebDAV 服务器地址与备份文件夹（留空默认 `UnderdogLicense`）、测试连接、手动/变更自动备份密钥记录（`license-keys-{windows|android}-{yyyyMMdd-HHmmss}.json`）及**无覆盖合并恢复**（同名同内容自动跳过，同名不同内容自动改名保留，不删除本机记录）。
+  - WebDAV 升级为 **v2 全量工作区备份**（`license-workspace-{windows|android}-{yyyyMMdd-HHmmss}.v2.json`，覆盖密钥 + 产品方案 + 客户档案 + 可选签发台账），支持 **PBKDF2-SHA256 + AES-256-GCM 端到端口令加密**、云端保留份数自动清理与手动删除，以及跨端**无损合并恢复**（同时向下兼容读取旧版 v1 `license-keys-*.json`）。
 
 ### 界面预览
 
@@ -314,7 +322,7 @@ var token = LicenseSigner.IssueLicense(
 | :---: | :---: | :---: |
 | ![Android 授权页](doc/assets/ui-maui-android.png) | ![Android 密钥管理](doc/assets/ui-maui-keys.png) | ![Windows 授权页](doc/assets/ui-maui-win-license.png) |
 
-> **私钥安全提示**：当前应用将数据保存在本机应用私有目录（Windows 为 `%LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data`，Android 已设置 `allowBackup=false`）。请妥善保管设备与私钥备份，仅在可信服务器上使用 WebDAV 备份功能。
+> **安全说明**：本机工作区存储于应用私有目录（Windows 为 `%LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data\license_workspace.db`，Android 已设置 `allowBackup=false`），私钥、WebDAV 密码与备份加密口令均通过平台安全机制透明加密（Windows DPAPI `CurrentUser` / Android Keystore + AES-256-GCM）。云端同步建议开启 WebDAV v2 口令加密并托管于受控可信服务器。
 
 ---
 
@@ -331,8 +339,9 @@ var token = LicenseSigner.IssueLicense(
 # 构建解决方案
 dotnet build src\Underdog.LicenseTools.slnx
 
-# 运行单元测试
+# 运行单元测试（协议核心 + 工作区服务）
 dotnet test src\Underdog.LicenseClient.Tests\Underdog.LicenseClient.Tests.csproj
+dotnet test src\Underdog.LicenseGenerator.Tests\Underdog.LicenseGenerator.Tests.csproj
 
 # 运行 Windows MAUI 发证工具
 dotnet build src\Underdog.LicenseGenerator.Maui\Underdog.LicenseGenerator.Maui.csproj -f net11.0-windows10.0.19041.0

@@ -78,6 +78,7 @@ jobs:
           dotnet-version: '11.0.x'
 
       - run: dotnet test src/Underdog.LicenseClient.Tests/Underdog.LicenseClient.Tests.csproj -c Release --nologo
+      - run: dotnet test src/Underdog.LicenseGenerator.Tests/Underdog.LicenseGenerator.Tests.csproj -c Release --nologo
 
   # Android：优先使用 GitHub Secrets 固定 Release Keystore 签名，未配置时回退到缓存 debug keystore；只出 arm64
   android:

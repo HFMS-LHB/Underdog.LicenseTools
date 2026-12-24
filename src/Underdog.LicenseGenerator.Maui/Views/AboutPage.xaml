@@ -74,7 +74,8 @@
                         <Label FontSize="13" Text="• Avalonia 12.1.6（跨平台客户端机器码示例）" />
                         <Label FontSize="13" Text="• Underdog.LicenseClient / Core / Signing：net8.0 / net10.0 / net11.0" />
                         <Label FontSize="13" Text="• UGL3 全载荷 JSON + RSA-SHA256 防篡改签名（覆盖硬件指纹、产品/范围、有效期与 Claims）" />
-                        <Label FontSize="13" Text="• WebDAV 云端备份与不覆盖合并恢复（手动 / 数据变更自动备份）" />
+                        <Label FontSize="13" Text="• SQLite 工作区存储（产品方案、客户档案、签发台账、本地加密密钥库）" />
+                        <Label FontSize="13" Text="• WebDAV v2 全量工作区加密备份（PBKDF2-SHA256 + AES-256-GCM）与跨端无损合并恢复" />
                         <BoxView Margin="0,6" HeightRequest="1" />
                         <Label Style="{StaticResource Hint}" Text="{Binding RuntimeText}" />
                     </VerticalStackLayout>
@@ -85,7 +86,7 @@
                         <Label FontAttributes="Bold" Style="{StaticResource WarningText}" Text="🔒 私钥与备份安全说明" />
                         <Label
                             Style="{StaticResource WarningText}"
-                            Text="本机密钥库与 WebDAV 密码已通过平台安全机制加密存储（Windows DPAPI / Android Keystore）。当前 WebDAV 云端备份仍为 v1 格式，建议仅备份至受控可信的私有 WebDAV 存储。" />
+                            Text="本机密钥库、WebDAV 密码与备份加密口令均通过平台安全存储透明加密（Windows DPAPI / Android Keystore）。在「备份与恢复」中开启口令加密后，上传至 WebDAV 的 v2 工作区备份亦采用 AES-256-GCM 端到端加密。" />
                     </VerticalStackLayout>
                 </Border>
 

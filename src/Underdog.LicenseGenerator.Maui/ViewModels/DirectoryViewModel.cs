@@ -225,6 +225,7 @@ public partial class DirectoryViewModel : ViewModelBase
     private readonly ICustomerStore _customerStore;
     private readonly IProductProfileStore _profileStore;
     private readonly IKeyStore _keyStore;
+    private readonly IBackupCoordinator _backupCoordinator;
     private readonly IFileService _files;
     private readonly LicenseWorkspace _workspace;
 
@@ -242,12 +243,14 @@ public partial class DirectoryViewModel : ViewModelBase
         ICustomerStore customerStore,
         IProductProfileStore profileStore,
         IKeyStore keyStore,
+        IBackupCoordinator backupCoordinator,
         IFileService files,
         LicenseWorkspace workspace)
     {
         _customerStore = customerStore;
         _profileStore = profileStore;
         _keyStore = keyStore;
+        _backupCoordinator = backupCoordinator;
         _files = files;
         _workspace = workspace;
 
@@ -587,7 +590,9 @@ public partial class DirectoryViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
-            SetStatus($"客户档案“{target.Name}”已保存。", StatusKind.Success);
+            var msg = $"客户档案“{target.Name}”已保存。";
+            SetStatus(msg, StatusKind.Success);
+            await TriggerAutoBackupAsync(msg);
         }
         catch (Exception ex)
         {
@@ -635,7 +640,9 @@ public partial class DirectoryViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
-            SetStatus($"客户档案“{name}”已删除。", StatusKind.Success);
+            var msg = $"客户档案“{name}”已删除。";
+            SetStatus(msg, StatusKind.Success);
+            await TriggerAutoBackupAsync(msg);
         }
         catch (Exception ex)
         {
@@ -810,7 +817,9 @@ public partial class DirectoryViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
-            SetStatus($"产品方案“{target.Name}”已保存。", StatusKind.Success);
+            var msg = $"产品方案“{target.Name}”已保存。";
+            SetStatus(msg, StatusKind.Success);
+            await TriggerAutoBackupAsync(msg);
         }
         catch (Exception ex)
         {
@@ -859,7 +868,9 @@ public partial class DirectoryViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(HeaderSummaryText));
-            SetStatus($"产品方案“{name}”已删除。", StatusKind.Success);
+            var msg = $"产品方案“{name}”已删除。";
+            SetStatus(msg, StatusKind.Success);
+            await TriggerAutoBackupAsync(msg);
         }
         catch (Exception ex)
         {
@@ -1276,5 +1287,14 @@ public partial class DirectoryViewModel : ViewModelBase
         var invalid = Path.GetInvalidFileNameChars();
         var chars = name.Select(c => invalid.Contains(c) ? '_' : c).ToArray();
         return new string(chars);
+    }
+
+    private async Task TriggerAutoBackupAsync(string baseMsg)
+    {
+        var res = await _backupCoordinator.AutoBackupIfEnabledAsync();
+        if (res is { Success: false })
+        {
+            SetStatus($"{baseMsg} 但 WebDAV 自动备份失败：{res.Message}", StatusKind.Warning, autoDismiss: false);
+        }
     }
 }

@@ -1,9 +1,10 @@
 using Underdog.LicenseGenerator.Core.Models;
+using Underdog.LicenseGenerator.Core.Services;
 
 namespace Underdog.LicenseGenerator.Maui.Services;
 
 /// <summary>
-/// WebDAV 备份文件内容。文件名形如 license-keys-android-20261113-173005.json。
+/// WebDAV v1 备份文件内容。文件名形如 license-keys-android-20261113-173005.json。
 /// </summary>
 public sealed class KeyBackupDocument
 {
@@ -27,6 +28,8 @@ public sealed record WebDavBackupEntry(string FileName, Uri Uri, DateTimeOffset?
 
 public sealed record WebDavTestResult(bool Success, string Message);
 
+public sealed record WebDavOperationResult(bool Success, string Message);
+
 public sealed record WebDavListResult(
     bool Success,
     string Message,
@@ -36,3 +39,10 @@ public sealed record WebDavDownloadResult(
     bool Success,
     string Message,
     KeyBackupDocument? Document = null);
+
+public sealed record WebDavRawDownloadResult(
+    bool Success,
+    string Message,
+    string? RawJson = null,
+    BackupInspectionResult? Inspection = null,
+    KeyBackupDocument? LegacyDocument = null);

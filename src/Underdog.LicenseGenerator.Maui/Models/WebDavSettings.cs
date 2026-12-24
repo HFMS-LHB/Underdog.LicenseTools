@@ -1,8 +1,7 @@
 namespace Underdog.LicenseGenerator.Maui.Models;
 
 /// <summary>
-/// WebDAV 备份配置。密码当前与私钥同级：明文保存在本机应用数据目录，
-/// 仅建议使用权限受限的 WebDAV 账号。
+/// WebDAV 备份配置。密码与备份加密口令均在落盘时由平台安全存储（Windows DPAPI / Android Keystore）透明加密。
 /// </summary>
 public sealed class WebDavSettings
 {
@@ -19,6 +18,18 @@ public sealed class WebDavSettings
     public string Password { get; set; } = string.Empty;
 
     public bool AutoBackupEnabled { get; set; }
+
+    /// <summary>v2 全量备份是否包含签发台账（默认 true）。</summary>
+    public bool IncludeLedgerInBackup { get; set; } = true;
+
+    /// <summary>是否使用口令对云端 v2 备份进行 PBKDF2-SHA256 + AES-256-GCM 端到端加密。</summary>
+    public bool EncryptBackup { get; set; }
+
+    /// <summary>云端备份加密口令（内存中明文，落盘时由 ISecretProtector 加密）。</summary>
+    public string BackupPassphrase { get; set; } = string.Empty;
+
+    /// <summary>云端最多保留的备份份数（0 表示不自动清理，默认保留最近 30 份）。</summary>
+    public int MaxRetainedBackups { get; set; } = 30;
 
     public DateTimeOffset? LastBackupUtc { get; set; }
 

@@ -63,6 +63,19 @@
                     Padding="20,16,12,24"
                     Spacing="12">
 
+                    <!--  续期模式提示条（由签发台账触发一键续期时显示）  -->
+                    <Border IsVisible="{Binding IsRenewalMode}" Style="{StaticResource InfoCallout}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label FontSize="12.5" Text="{Binding RenewalBannerText}" VerticalOptions="Center" />
+                            <Button
+                                Grid.Column="1"
+                                Command="{Binding ExitRenewalModeCommand}"
+                                Style="{StaticResource GhostButton}"
+                                Text="退出续期"
+                                VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+
                     <!--  方案与客户上下文（防串单 & 一键带出默认 Claims）  -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
@@ -726,6 +739,11 @@
                                     </Grid>
                                 </VerticalStackLayout>
                             </Border>
+
+                            <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                <CheckBox IsChecked="{Binding SkipLedgerRecording, Mode=TwoWay}" VerticalOptions="Center" />
+                                <Label FontSize="12" Style="{StaticResource Hint}" Text="本次仅测试签发（不计入签发台账）" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
 
                             <Button
                                 Command="{Binding GenerateLicenseCommand}"

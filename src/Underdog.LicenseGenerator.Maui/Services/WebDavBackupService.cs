@@ -6,18 +6,21 @@ using System.Text.Json;
 using System.Xml.Linq;
 
 using Underdog.LicenseGenerator.Core.Models;
+using Underdog.LicenseGenerator.Core.Services;
 using Underdog.LicenseGenerator.Maui.Models;
 
 namespace Underdog.LicenseGenerator.Maui.Services;
 
 /// <summary>
-/// 最小 WebDAV 客户端：只做备份需要的 MKCOL / PUT / PROPFIND / GET。
-/// 备份文件名格式：license-keys-{windows|android}-{yyyyMMdd-HHmmss}.json。
+/// 最小 WebDAV 客户端：支持 MKCOL / PUT / PROPFIND / GET / DELETE。
+/// 兼容旧版 v1（license-keys-*.json）与新版 v2 全量工作区备份（license-workspace-*.v2.json）。
 /// </summary>
 public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
 {
     private const string BackupFilePrefix = "license-keys-";
     private const string BackupFileSuffix = ".json";
+    private const string WorkspaceBackupFilePrefix = "license-workspace-";
+    private const string WorkspaceBackupFileSuffix = ".v2.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -307,6 +310,212 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
         }
     }
 
+    public async Task<WebDavBackupResult> BackupWorkspaceAsync(
+        WebDavSettings settings,
+        WorkspaceBackupDocumentV2 document,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(document);
+
+        if (!TryBuildTargetUris(
+                settings.ServerUrl,
+                settings.BackupFolder,
+                out var serverUri,
+                out var backupUri,
+                out var folderSegments,
+                out _,
+                out var error))
+        {
+            return new WebDavBackupResult(false, error);
+        }
+
+        if (settings.EncryptBackup && string.IsNullOrWhiteSpace(settings.BackupPassphrase))
+        {
+            return new WebDavBackupResult(false, "已开启云端加密备份，请先填写备份加密口令后再备份。");
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var ensureResult = await EnsureBackupDirectoryAsync(serverUri, backupUri, folderSegments, settings, cancellationToken);
+            if (ensureResult != null)
+            {
+                return ensureResult;
+            }
+
+            var now = DateTimeOffset.Now;
+            document.Source = PlatformName;
+            document.ExportedAtUtc = now.ToUniversalTime();
+            var fileName = $"{WorkspaceBackupFilePrefix}{PlatformName}-{now:yyyyMMdd-HHmmss}{WorkspaceBackupFileSuffix}";
+            var fileUri = new Uri(backupUri, fileName);
+
+            var payload = WorkspaceBackupCodec.SerializeV2(
+                document,
+                settings.EncryptBackup ? settings.BackupPassphrase : null);
+            using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+            using var response = await SendAsync(HttpMethod.Put, fileUri, settings, content, cancellationToken);
+
+            if (!IsSuccess(response))
+            {
+                return new WebDavBackupResult(false, FormatError("上传工作区备份失败", response));
+            }
+
+            var prunedNote = string.Empty;
+            if (settings.MaxRetainedBackups > 0)
+            {
+                var pruned = await TryPruneOldWorkspaceBackupsAsync(settings, backupUri, settings.MaxRetainedBackups, cancellationToken);
+                if (pruned > 0)
+                {
+                    prunedNote = $"，已按保留策略清理 {pruned} 份旧备份";
+                }
+            }
+
+            var encTag = settings.EncryptBackup ? "（已 AES-256-GCM 加密）" : "（未加密）";
+            return new WebDavBackupResult(
+                true,
+                $"已上传 v2 工作区备份：{fileName}{encTag}{prunedNote}",
+                fileName,
+                fileUri);
+        }
+        catch (OperationCanceledException)
+        {
+            return new WebDavBackupResult(false, "备份超时或已取消。");
+        }
+        catch (HttpRequestException ex)
+        {
+            return new WebDavBackupResult(false, "无法连接 WebDAV：" + ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return new WebDavBackupResult(false, "工作区备份失败：" + ex.Message);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<WebDavRawDownloadResult> DownloadRawBackupAsync(
+        WebDavSettings settings,
+        WebDavBackupEntry entry,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(entry);
+
+        try
+        {
+            using var response = await SendAsync(HttpMethod.Get, entry.Uri, settings, content: null, cancellationToken);
+            if (!IsSuccess(response))
+            {
+                return new WebDavRawDownloadResult(false, FormatError("下载备份失败", response));
+            }
+
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
+            var inspection = WorkspaceBackupCodec.Inspect(json);
+            if (inspection.Kind == BackupFormatKind.Unknown)
+            {
+                return new WebDavRawDownloadResult(false, "备份文件格式无法识别。");
+            }
+
+            KeyBackupDocument? legacyDoc = inspection.Kind == BackupFormatKind.LegacyV1Keys
+                ? ParseBackup(json)
+                : null;
+
+            return new WebDavRawDownloadResult(true, $"已下载 {entry.FileName}。", json, inspection, legacyDoc);
+        }
+        catch (OperationCanceledException)
+        {
+            return new WebDavRawDownloadResult(false, "下载备份超时或已取消。");
+        }
+        catch (HttpRequestException ex)
+        {
+            return new WebDavRawDownloadResult(false, "无法连接 WebDAV：" + ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return new WebDavRawDownloadResult(false, "下载备份失败：" + ex.Message);
+        }
+    }
+
+    public async Task<WebDavOperationResult> DeleteBackupAsync(
+        WebDavSettings settings,
+        WebDavBackupEntry entry,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(entry);
+
+        try
+        {
+            using var response = await SendAsync(HttpMethod.Delete, entry.Uri, settings, content: null, cancellationToken);
+            if (IsSuccess(response) || response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return new WebDavOperationResult(true, $"已删除云端备份：{entry.FileName}");
+            }
+
+            return new WebDavOperationResult(false, FormatError("删除云端备份失败", response));
+        }
+        catch (OperationCanceledException)
+        {
+            return new WebDavOperationResult(false, "删除超时或已取消。");
+        }
+        catch (HttpRequestException ex)
+        {
+            return new WebDavOperationResult(false, "无法连接 WebDAV：" + ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return new WebDavOperationResult(false, "删除失败：" + ex.Message);
+        }
+    }
+
+    private async Task<int> TryPruneOldWorkspaceBackupsAsync(
+        WebDavSettings settings,
+        Uri backupUri,
+        int maxRetained,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await SendPropFindAsync(backupUri, "1", settings, cancellationToken);
+
+            if (!IsSuccess(response))
+            {
+                return 0;
+            }
+
+            var xml = await response.Content.ReadAsStringAsync(cancellationToken);
+            var workspaceEntries = ParsePropFind(xml, backupUri)
+                .Where(e => e.FileName.StartsWith(WorkspaceBackupFilePrefix, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(e => e.LastModified ?? DateTimeOffset.MinValue)
+                .ThenByDescending(e => e.FileName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (workspaceEntries.Count <= maxRetained)
+            {
+                return 0;
+            }
+
+            var deleted = 0;
+            foreach (var stale in workspaceEntries.Skip(maxRetained))
+            {
+                using var delResp = await SendAsync(HttpMethod.Delete, stale.Uri, settings, content: null, cancellationToken);
+                if (IsSuccess(delResp))
+                {
+                    deleted++;
+                }
+            }
+
+            return deleted;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
     public void Dispose()
     {
         _gate.Dispose();
@@ -404,8 +613,11 @@ public sealed class WebDavBackupService : IWebDavBackupService, IDisposable
             }
 
             var fileName = Uri.UnescapeDataString(uri.Segments.LastOrDefault() ?? string.Empty).TrimEnd('/');
-            if (!fileName.StartsWith(BackupFilePrefix, StringComparison.OrdinalIgnoreCase)
-                || !fileName.EndsWith(BackupFileSuffix, StringComparison.OrdinalIgnoreCase))
+            var isV1 = fileName.StartsWith(BackupFilePrefix, StringComparison.OrdinalIgnoreCase)
+                && fileName.EndsWith(BackupFileSuffix, StringComparison.OrdinalIgnoreCase);
+            var isV2 = fileName.StartsWith(WorkspaceBackupFilePrefix, StringComparison.OrdinalIgnoreCase)
+                && fileName.EndsWith(WorkspaceBackupFileSuffix, StringComparison.OrdinalIgnoreCase);
+            if (!isV1 && !isV2)
             {
                 continue;
             }

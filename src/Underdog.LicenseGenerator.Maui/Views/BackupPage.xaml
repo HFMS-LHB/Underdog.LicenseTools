@@ -18,9 +18,19 @@
                 Spacing="14">
 
                 <Border Style="{StaticResource WarningCallout}">
-                    <Label
-                        Style="{StaticResource WarningText}"
-                        Text="⚠ 备份文件包含 RSA 私钥，请仅保存至可信 WebDAV；恢复时仅合并新增，同名但内容不同的记录会自动改名，绝不覆盖本机已有密钥。" />
+                    <Border.Triggers>
+                        <DataTrigger Binding="{Binding IsEncryptionActive}" TargetType="Border" Value="True">
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBgLight}, Dark={StaticResource SuccessBgDark}}" />
+                            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource SuccessBorderLight}, Dark={StaticResource SuccessBorderDark}}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Label Style="{StaticResource WarningText}" Text="{Binding SecurityBannerText}">
+                        <Label.Triggers>
+                            <DataTrigger Binding="{Binding IsEncryptionActive}" TargetType="Label" Value="True">
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
                 </Border>
 
                 <Grid
@@ -90,16 +100,69 @@
                             </VerticalStackLayout>
 
                             <Border Style="{StaticResource SubCard}">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                        <Label FontAttributes="Bold" FontSize="13" Text="数据变化后自动备份" />
-                                        <Label Style="{StaticResource Hint}" Text="每次保存或删除密钥记录后自动上传一份备份。" />
-                                    </VerticalStackLayout>
-                                    <Switch
-                                        Grid.Column="1"
-                                        IsToggled="{Binding WebDavAutoBackup, Mode=TwoWay}"
-                                        VerticalOptions="Center" />
-                                </Grid>
+                                <VerticalStackLayout Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label FontAttributes="Bold" FontSize="13" Text="云端备份口令加密（AES-256-GCM · 推荐）" />
+                                            <Label Style="{StaticResource Hint}" Text="开启后使用 PBKDF2-SHA256 派生密钥加密整个 v2 工作区备份，口令在本机由系统安全存储加密托管。" />
+                                        </VerticalStackLayout>
+                                        <Switch
+                                            Grid.Column="1"
+                                            IsToggled="{Binding EncryptBackup, Mode=TwoWay}"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding EncryptBackup}">
+                                        <Entry
+                                            IsPassword="{Binding IsPassphraseHidden}"
+                                            Placeholder="设置备份加密口令（跨设备恢复需输入同一口令）"
+                                            Text="{Binding BackupPassphrase, Mode=TwoWay}" />
+                                        <Button
+                                            Grid.Column="1"
+                                            Command="{Binding TogglePassphraseVisibilityCommand}"
+                                            Style="{StaticResource SecondaryButton}"
+                                            Text="{Binding PassphraseToggleText}"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <Border Style="{StaticResource SubCard}">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label FontAttributes="Bold" FontSize="13" Text="数据变化后自动备份" />
+                                            <Label Style="{StaticResource Hint}" Text="每次保存/删除密钥、方案、客户或签发入账后自动上传 v2 备份。" />
+                                        </VerticalStackLayout>
+                                        <Switch
+                                            Grid.Column="1"
+                                            IsToggled="{Binding WebDavAutoBackup, Mode=TwoWay}"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label FontAttributes="Bold" FontSize="13" Text="备份包含签发台账" />
+                                            <Label Style="{StaticResource Hint}" Text="关闭时仅同步密钥、产品方案与客户档案，减少流量占用。" />
+                                        </VerticalStackLayout>
+                                        <Switch
+                                            Grid.Column="1"
+                                            IsToggled="{Binding IncludeLedgerInBackup, Mode=TwoWay}"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="*,110" ColumnSpacing="8">
+                                        <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                            <Label FontSize="12.5" Text="云端最多保留 v2 备份份数" />
+                                            <Label Style="{StaticResource Hint}" Text="0 表示不自动清理，默认保留最新 30 份。" />
+                                        </VerticalStackLayout>
+                                        <Entry
+                                            Grid.Column="1"
+                                            Keyboard="Numeric"
+                                            Placeholder="30"
+                                            Text="{Binding MaxRetainedBackupsText, Mode=TwoWay}" />
+                                    </Grid>
+                                </VerticalStackLayout>
                             </Border>
 
                             <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
@@ -164,23 +227,36 @@
                                     <DataTemplate x:DataType="vm:RemoteBackupItem">
                                         <Border Style="{StaticResource SubCard}">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                                    <Label
-                                                        FontAttributes="Bold"
-                                                        FontSize="12.5"
-                                                        LineBreakMode="MiddleTruncation"
-                                                        MaxLines="1"
-                                                        Text="{Binding FileName}" />
-                                                    <Label Style="{StaticResource Hint}" Text="{Binding TimeText}" />
+                                                <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                                        <Label
+                                                            FontAttributes="Bold"
+                                                            FontSize="12.5"
+                                                            LineBreakMode="MiddleTruncation"
+                                                            MaxLines="1"
+                                                            Text="{Binding FileName}"
+                                                            VerticalOptions="Center" />
+                                                    </HorizontalStackLayout>
+                                                    <HorizontalStackLayout Spacing="8">
+                                                        <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding FormatBadgeText}" />
+                                                        <Label FontSize="11" Style="{StaticResource Hint}" Text="·" />
+                                                        <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding TimeText}" />
+                                                    </HorizontalStackLayout>
                                                 </VerticalStackLayout>
-                                                <Button
-                                                    Grid.Column="1"
-                                                    Command="{Binding BindingContext.RestoreCommand, Source={x:Reference PageRoot}}"
-                                                    CommandParameter="{Binding .}"
-                                                    IsEnabled="{Binding BindingContext.IsNotBusy, Source={x:Reference PageRoot}}"
-                                                    Style="{StaticResource SecondaryButton}"
-                                                    Text="合并恢复"
-                                                    VerticalOptions="Center" />
+                                                <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                                    <Button
+                                                        Command="{Binding BindingContext.RestoreCommand, Source={x:Reference PageRoot}}"
+                                                        CommandParameter="{Binding .}"
+                                                        IsEnabled="{Binding BindingContext.IsNotBusy, Source={x:Reference PageRoot}}"
+                                                        Style="{StaticResource SecondaryButton}"
+                                                        Text="合并恢复" />
+                                                    <Button
+                                                        Command="{Binding BindingContext.DeleteRemoteBackupCommand, Source={x:Reference PageRoot}}"
+                                                        CommandParameter="{Binding .}"
+                                                        IsEnabled="{Binding BindingContext.IsNotBusy, Source={x:Reference PageRoot}}"
+                                                        Style="{StaticResource GhostButton}"
+                                                        Text="删除" />
+                                                </HorizontalStackLayout>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>

@@ -1,0 +1,382 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Underdog.LicenseGenerator.Maui.Views.LedgerPage"
+    x:Name="PageRoot"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Underdog.LicenseGenerator.Maui.Views.Controls"
+    xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
+    x:DataType="vm:LedgerViewModel"
+    Title="签发台账">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!--  Windows 桌面顶栏  -->
+        <VerticalStackLayout
+            Grid.Row="0"
+            IsVisible="{OnPlatform Default=False, WinUI=True}"
+            Spacing="0">
+            <Border Style="{StaticResource PageHeaderBar}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                        <Label Style="{StaticResource PageTitle}" Text="签发台账" VerticalOptions="Center" />
+                        <Label Style="{StaticResource Hint}" Text="{Binding HeaderSummaryText}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Button
+                        Grid.Column="1"
+                        Command="{Binding RefreshCommand}"
+                        Style="{StaticResource SecondaryButton}"
+                        Text="刷新台账"
+                        VerticalOptions="Center" />
+                </Grid>
+            </Border>
+            <BoxView HeightRequest="1" />
+        </VerticalStackLayout>
+
+        <!--  视图切换 + 到期筛选条  -->
+        <Border
+            Grid.Row="1"
+            Padding="20,10"
+            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+            StrokeShape="Rectangle"
+            StrokeThickness="0">
+            <FlexLayout Direction="Row" JustifyContent="SpaceBetween" Wrap="Wrap">
+                <HorizontalStackLayout Margin="0,0,12,4" Spacing="8" VerticalOptions="Center">
+                    <Button
+                        Command="{Binding SwitchViewCommand}"
+                        CommandParameter="timeline"
+                        Style="{StaticResource ChipButton}"
+                        Text="签发流水">
+                        <Button.Triggers>
+                            <DataTrigger Binding="{Binding IsTimelineView}" TargetType="Button" Value="True">
+                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
+                                <Setter Property="FontAttributes" Value="Bold" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button
+                        Command="{Binding SwitchViewCommand}"
+                        CommandParameter="devices"
+                        Style="{StaticResource ChipButton}"
+                        Text="设备最新状态（批量续期）">
+                        <Button.Triggers>
+                            <DataTrigger Binding="{Binding IsDeviceView}" TargetType="Button" Value="True">
+                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
+                                <Setter Property="FontAttributes" Value="Bold" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                </HorizontalStackLayout>
+
+                <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                    <Button
+                        Margin="0,0,6,4"
+                        Command="{Binding SetExpiryFilterCommand}"
+                        CommandParameter="all"
+                        Style="{StaticResource ChipButton}"
+                        Text="全部">
+                        <Button.Triggers>
+                            <DataTrigger Binding="{Binding IsFilterAll}" TargetType="Button" Value="True">
+                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
+                                <Setter Property="FontAttributes" Value="Bold" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button
+                        Margin="0,0,6,4"
+                        Command="{Binding SetExpiryFilterCommand}"
+                        CommandParameter="expiring"
+                        Style="{StaticResource ChipButton}"
+                        Text="{Binding ExpiringChipText}">
+                        <Button.Triggers>
+                            <DataTrigger Binding="{Binding IsFilterExpiring}" TargetType="Button" Value="True">
+                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}" />
+                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource WarningBorderLight}, Dark={StaticResource WarningBorderDark}}" />
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
+                                <Setter Property="FontAttributes" Value="Bold" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button
+                        Margin="0,0,6,4"
+                        Command="{Binding SetExpiryFilterCommand}"
+                        CommandParameter="expired"
+                        Style="{StaticResource ChipButton}"
+                        Text="{Binding ExpiredChipText}">
+                        <Button.Triggers>
+                            <DataTrigger Binding="{Binding IsFilterExpired}" TargetType="Button" Value="True">
+                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource ErrorBgLight}, Dark={StaticResource ErrorBgDark}}" />
+                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource ErrorBorderLight}, Dark={StaticResource ErrorBorderDark}}" />
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                <Setter Property="FontAttributes" Value="Bold" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button
+                        Margin="0,0,0,4"
+                        Command="{Binding SetExpiryFilterCommand}"
+                        CommandParameter="permanent"
+                        Style="{StaticResource ChipButton}"
+                        Text="永久">
+                        <Button.Triggers>
+                            <DataTrigger Binding="{Binding IsFilterPermanent}" TargetType="Button" Value="True">
+                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBgLight}, Dark={StaticResource SuccessBgDark}}" />
+                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource SuccessBorderLight}, Dark={StaticResource SuccessBorderDark}}" />
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                <Setter Property="FontAttributes" Value="Bold" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                </FlexLayout>
+            </FlexLayout>
+        </Border>
+
+        <!--  主体双栏  -->
+        <Grid
+            x:Name="LedgerGrid"
+            Grid.Row="2"
+            ColumnDefinitions="*"
+            ColumnSpacing="0"
+            RowDefinitions="*">
+
+            <!--  左栏：筛选与台账列表  -->
+            <ScrollView x:Name="ListScrollView" Grid.Row="0" Grid.Column="0">
+                <VerticalStackLayout
+                    x:Name="ListColumn"
+                    Padding="20,14,12,24"
+                    Spacing="12">
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="10">
+                            <Entry
+                                Placeholder="搜索客户、产品、设备编号、授权编号或 Claims（如 oemCode）..."
+                                Text="{Binding SearchText, Mode=TwoWay}" />
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Picker
+                                    HorizontalOptions="Fill"
+                                    ItemDisplayBinding="{Binding Label, x:DataType=vm:LedgerFilterOption}"
+                                    ItemsSource="{Binding ProductFilterOptions}"
+                                    SelectedItem="{Binding SelectedProductFilter, Mode=TwoWay}" />
+                                <Picker
+                                    Grid.Column="1"
+                                    HorizontalOptions="Fill"
+                                    ItemDisplayBinding="{Binding Label, x:DataType=vm:LedgerFilterOption}"
+                                    ItemsSource="{Binding CustomerFilterOptions}"
+                                    SelectedItem="{Binding SelectedCustomerFilter, Mode=TwoWay}" />
+                            </Grid>
+
+                            <!--  设备视图多选批量续期操作条  -->
+                            <Border IsVisible="{Binding HasCheckedDevices}" Style="{StaticResource InfoCallout}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Button
+                                        Command="{Binding BatchRenewCheckedCommand}"
+                                        HorizontalOptions="Start"
+                                        Text="{Binding BatchRenewButtonText}" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{Binding ClearCheckedDevicesCommand}"
+                                        Style="{StaticResource GhostButton}"
+                                        Text="取消勾选"
+                                        VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border
+                                IsVisible="{Binding HasAnyVisibleItems, Converter={StaticResource InvertedBoolConverter}}"
+                                Style="{StaticResource SubCard}">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label FontAttributes="Bold" FontSize="13" Text="暂无符合条件的签发记录" />
+                                    <Label Style="{StaticResource Hint}" Text="在「授权签发」生成授权后将自动记入台账，支持随时回查、重发与智能顺延续期。" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <VerticalStackLayout
+                                BindableLayout.ItemsSource="{Binding VisibleItems}"
+                                IsVisible="{Binding HasAnyVisibleItems}"
+                                Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:LedgerRecordItem">
+                                        <Border
+                                            Padding="12,10"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
+                                            Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
+                                            StrokeShape="RoundRectangle 8"
+                                            StrokeThickness="1">
+                                            <Border.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected}" TargetType="Border" Value="True">
+                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer
+                                                    Command="{Binding BindingContext.SelectItemCommand, Source={x:Reference PageRoot}}"
+                                                    CommandParameter="{Binding .}" />
+                                            </Border.GestureRecognizers>
+
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                <CheckBox
+                                                    IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                    IsVisible="{Binding BindingContext.IsDeviceView, Source={x:Reference PageRoot}}"
+                                                    VerticalOptions="Start" />
+
+                                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                        <Label
+                                                            FontAttributes="Bold"
+                                                            FontSize="13.5"
+                                                            LineBreakMode="TailTruncation"
+                                                            MaxLines="1"
+                                                            Text="{Binding TitleText}"
+                                                            VerticalOptions="Center" />
+                                                        <Border
+                                                            Grid.Column="1"
+                                                            Padding="6,2"
+                                                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+                                                            Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
+                                                            StrokeShape="RoundRectangle 10"
+                                                            StrokeThickness="1"
+                                                            VerticalOptions="Center">
+                                                            <Border.Triggers>
+                                                                <DataTrigger Binding="{Binding IsExpiringSoon}" TargetType="Border" Value="True">
+                                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}" />
+                                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource WarningBorderLight}, Dark={StaticResource WarningBorderDark}}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsExpired}" TargetType="Border" Value="True">
+                                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource ErrorBgLight}, Dark={StaticResource ErrorBgDark}}" />
+                                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource ErrorBorderLight}, Dark={StaticResource ErrorBorderDark}}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsPermanent}" TargetType="Border" Value="True">
+                                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBgLight}, Dark={StaticResource SuccessBgDark}}" />
+                                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource SuccessBorderLight}, Dark={StaticResource SuccessBorderDark}}" />
+                                                                </DataTrigger>
+                                                            </Border.Triggers>
+                                                            <Label FontSize="10.5" Text="{Binding ExpiryBadgeText}">
+                                                                <Label.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsExpiringSoon}" TargetType="Label" Value="True">
+                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsExpired}" TargetType="Label" Value="True">
+                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsPermanent}" TargetType="Label" Value="True">
+                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                                                    </DataTrigger>
+                                                                </Label.Triggers>
+                                                            </Label>
+                                                        </Border>
+                                                    </Grid>
+
+                                                    <HorizontalStackLayout Spacing="8">
+                                                        <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding SubtitleText}" />
+                                                        <Label FontSize="11.5" IsVisible="{Binding HasHistoryCount}" Style="{StaticResource Hint}" Text="{Binding HistoryCountText}" />
+                                                    </HorizontalStackLayout>
+                                                    <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding ValidityText}" />
+                                                    <Label FontFamily="Consolas" FontSize="11" IsVisible="{Binding HasClaimsSummary}" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsSummary}" />
+
+                                                    <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                                                        <Button
+                                                            Command="{Binding BindingContext.RenewItemCommand, Source={x:Reference PageRoot}}"
+                                                            CommandParameter="{Binding .}"
+                                                            Style="{StaticResource GhostButton}"
+                                                            Text="一键续期 →" />
+                                                    </FlexLayout>
+                                                </VerticalStackLayout>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!--  右栏：记录详情与重发/续期操作  -->
+            <ScrollView x:Name="DetailScrollView" Grid.Row="0" Grid.Column="1" IsVisible="False">
+                <VerticalStackLayout
+                    x:Name="DetailColumn"
+                    Padding="8,14,20,24"
+                    Spacing="12">
+
+                    <Border IsVisible="{Binding HasSelectedRecord}" Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="12">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Style="{StaticResource SectionTitle}" Text="{Binding DetailTitle}" />
+                                <Label Style="{StaticResource Hint}" Text="{Binding DetailMetaSummary}" />
+                                <Label FontFamily="Consolas" FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding DetailLicenseId}" />
+                            </VerticalStackLayout>
+
+                            <Border Style="{StaticResource SubCard}">
+                                <VerticalStackLayout Spacing="5">
+                                    <Label FontSize="12.5" Text="{Binding DetailValiditySummary}" />
+                                    <Label FontSize="12" Style="{StaticResource Hint}" Text="{Binding DetailKeySummary}" />
+                                    <Label FontSize="12" Style="{StaticResource Hint}" Text="{Binding DetailHardwareText}" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabel}" Text="扩展 Claims 快照" />
+                                <Border Style="{StaticResource SubCard}">
+                                    <Label FontFamily="Consolas" FontSize="12" Text="{Binding DetailClaimsText}" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabel}" Text="已归档授权码（UGL3 · 可直接免重签重发）" />
+                                <Editor
+                                    HeightRequest="120"
+                                    IsReadOnly="True"
+                                    Style="{StaticResource CodeEditor}"
+                                    Text="{Binding DetailLicenseToken}" />
+                            </VerticalStackLayout>
+
+                            <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                                <Button
+                                    Margin="0,0,8,6"
+                                    Command="{Binding RenewSelectedCommand}"
+                                    Text="一键续期 →" />
+                                <Button
+                                    Margin="0,0,8,6"
+                                    Command="{Binding IssueNewDeviceFromSelectedCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="同客户签新机 →" />
+                                <Button
+                                    Margin="0,0,8,6"
+                                    Command="{Binding CopySelectedTokenCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="复制授权码" />
+                                <Button
+                                    Margin="0,0,8,6"
+                                    Command="{Binding ExportSelectedTokenCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="重新导出文件" />
+                                <Button
+                                    Margin="0,0,0,6"
+                                    Command="{Binding DeleteSelectedCommand}"
+                                    Style="{StaticResource DangerButton}"
+                                    Text="删除记录" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                </VerticalStackLayout>
+            </ScrollView>
+
+        </Grid>
+
+        <controls:StatusBanner
+            Grid.Row="3"
+            DismissCommand="{Binding ClearStatusCommand}"
+            Kind="{Binding StatusKind}"
+            Message="{Binding StatusMessage}" />
+    </Grid>
+</ContentPage>

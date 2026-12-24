@@ -69,14 +69,21 @@ public sealed class WebDavSettingsStore : IWebDavSettingsStore
             }
 
             var storedPassword = loaded.Password ?? string.Empty;
-            var needsEncryptionUpgrade = !string.IsNullOrEmpty(storedPassword) && !_protector.IsProtected(storedPassword);
+            var storedPassphrase = loaded.BackupPassphrase ?? string.Empty;
+            var needsEncryptionUpgrade =
+                (!string.IsNullOrEmpty(storedPassword) && !_protector.IsProtected(storedPassword))
+                || (!string.IsNullOrEmpty(storedPassphrase) && !_protector.IsProtected(storedPassphrase));
+
             loaded.Password = string.IsNullOrEmpty(storedPassword)
                 ? string.Empty
                 : _protector.Unprotect(storedPassword);
+            loaded.BackupPassphrase = string.IsNullOrEmpty(storedPassphrase)
+                ? string.Empty
+                : _protector.Unprotect(storedPassphrase);
 
             if (needsEncryptionUpgrade)
             {
-                // 首次读取到旧版明文密码时，透明升级为密文写回磁盘。
+                // 首次读取到旧版明文凭据时，透明升级为密文写回磁盘。
                 await WriteEncryptedCoreAsync(loaded).ConfigureAwait(false);
             }
 
@@ -130,6 +137,12 @@ public sealed class WebDavSettingsStore : IWebDavSettingsStore
                 ? string.Empty
                 : _protector.Protect(settings.Password),
             AutoBackupEnabled = settings.AutoBackupEnabled,
+            IncludeLedgerInBackup = settings.IncludeLedgerInBackup,
+            EncryptBackup = settings.EncryptBackup,
+            BackupPassphrase = string.IsNullOrEmpty(settings.BackupPassphrase)
+                ? string.Empty
+                : _protector.Protect(settings.BackupPassphrase),
+            MaxRetainedBackups = Math.Max(0, settings.MaxRetainedBackups),
             LastBackupUtc = settings.LastBackupUtc,
             LastBackupFileName = settings.LastBackupFileName,
         };

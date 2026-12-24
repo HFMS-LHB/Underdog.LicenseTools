@@ -1,9 +1,13 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Security.Cryptography;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Underdog.LicenseGenerator.Core.Models;
+using Underdog.LicenseGenerator.Core.Services;
+using Underdog.LicenseGenerator.Core.Storage;
 using Underdog.LicenseGenerator.Maui.Models;
 using Underdog.LicenseGenerator.Maui.Services;
 
@@ -11,9 +15,14 @@ namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
 public partial class BackupViewModel : ViewModelBase, IDisposable
 {
+    private readonly WorkspaceInitializer _initializer;
     private readonly IWebDavBackupService _backup;
     private readonly IWebDavSettingsStore _settingsStore;
     private readonly IKeyStore _keyStore;
+    private readonly IKeyRepository _keyRepository;
+    private readonly IProductProfileRepository _profileRepository;
+    private readonly ICustomerRepository _customerRepository;
+    private readonly ILedgerRepository _ledgerRepository;
     private readonly IFileService _files;
     private readonly List<RemoteBackupItem> _allBackups = new();
 
@@ -28,21 +37,36 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
     private string? _lastBackupFileName;
 
     public BackupViewModel(
+        WorkspaceInitializer initializer,
         IWebDavBackupService backup,
         IWebDavSettingsStore settingsStore,
         IKeyStore keyStore,
+        IKeyRepository keyRepository,
+        IProductProfileRepository profileRepository,
+        ICustomerRepository customerRepository,
+        ILedgerRepository ledgerRepository,
         IFileService files)
     {
+        _initializer = initializer;
         _backup = backup;
         _settingsStore = settingsStore;
         _keyStore = keyStore;
+        _keyRepository = keyRepository;
+        _profileRepository = profileRepository;
+        _customerRepository = customerRepository;
+        _ledgerRepository = ledgerRepository;
         _files = files;
 
         WebDavServerUrl = string.Empty;
         WebDavBackupFolder = string.Empty;
         WebDavUserName = string.Empty;
         WebDavPassword = string.Empty;
+        IncludeLedgerInBackup = true;
+        EncryptBackup = false;
+        BackupPassphrase = string.Empty;
+        MaxRetainedBackupsText = "30";
         IsPasswordHidden = true;
+        IsPassphraseHidden = true;
         SettingsSavedHint = string.Empty;
         LastBackupText = "尚未备份。";
         EmptyListText = "填写 WebDAV 地址后点击“刷新”获取云端备份列表。";
@@ -70,10 +94,38 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
     public partial bool WebDavAutoBackup { get; set; }
 
     [ObservableProperty]
+    public partial bool IncludeLedgerInBackup { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEncryptionActive))]
+    [NotifyPropertyChangedFor(nameof(SecurityBannerText))]
+    public partial bool EncryptBackup { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEncryptionActive))]
+    [NotifyPropertyChangedFor(nameof(SecurityBannerText))]
+    public partial string BackupPassphrase { get; set; }
+
+    [ObservableProperty]
+    public partial string MaxRetainedBackupsText { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PasswordToggleText))]
     public partial bool IsPasswordHidden { get; set; }
 
     public string PasswordToggleText => IsPasswordHidden ? "显示" : "隐藏";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PassphraseToggleText))]
+    public partial bool IsPassphraseHidden { get; set; }
+
+    public string PassphraseToggleText => IsPassphraseHidden ? "显示" : "隐藏";
+
+    public bool IsEncryptionActive => EncryptBackup && !string.IsNullOrWhiteSpace(BackupPassphrase);
+
+    public string SecurityBannerText => IsEncryptionActive
+        ? "🔒 已启用云端端到端加密（PBKDF2-SHA256 + AES-256-GCM）：上传的 v2 工作区备份全程加密，换新设备恢复时输入同一口令解密即可。"
+        : "⚠ 当前未启用云端备份加密，上传的备份文件将包含明文私钥与客户台账。强烈建议开启下方“云端备份口令加密”或仅使用受控私有 WebDAV。";
 
     [ObservableProperty]
     public partial string SettingsSavedHint { get; set; }
@@ -120,20 +172,20 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
     }
 
     partial void OnWebDavServerUrlChanged(string value) => ScheduleSettingsSave();
-
     partial void OnWebDavBackupFolderChanged(string value) => ScheduleSettingsSave();
-
     partial void OnWebDavUserNameChanged(string value) => ScheduleSettingsSave();
-
     partial void OnWebDavPasswordChanged(string value) => ScheduleSettingsSave();
-
     partial void OnWebDavAutoBackupChanged(bool value) => ScheduleSettingsSave();
+    partial void OnIncludeLedgerInBackupChanged(bool value) => ScheduleSettingsSave();
+    partial void OnEncryptBackupChanged(bool value) => ScheduleSettingsSave();
+    partial void OnBackupPassphraseChanged(string value) => ScheduleSettingsSave();
+    partial void OnMaxRetainedBackupsTextChanged(string value) => ScheduleSettingsSave();
 
     [RelayCommand]
-    private void TogglePasswordVisibility()
-    {
-        IsPasswordHidden = !IsPasswordHidden;
-    }
+    private void TogglePasswordVisibility() => IsPasswordHidden = !IsPasswordHidden;
+
+    [RelayCommand]
+    private void TogglePassphraseVisibility() => IsPassphraseHidden = !IsPassphraseHidden;
 
     [RelayCommand]
     private async Task TestConnectionAsync()
@@ -194,6 +246,12 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        if (settings.EncryptBackup && string.IsNullOrWhiteSpace(settings.BackupPassphrase))
+        {
+            SetStatus("已开启云端加密备份，请先填写备份加密口令。", StatusKind.Warning);
+            return;
+        }
+
         try
         {
             await _settingsStore.SaveAsync(settings);
@@ -206,29 +264,38 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        IReadOnlyList<KeyRecord> records;
+        WorkspaceBackupDocumentV2 doc;
         try
         {
-            records = await _keyStore.LoadAsync();
+            await _initializer.EnsureInitializedAsync();
+            var snapshot = await LoadLocalSnapshotAsync(settings.IncludeLedgerInBackup);
+            if (snapshot.Keys.Count == 0
+                && snapshot.ProductProfiles.Count == 0
+                && snapshot.Customers.Count == 0
+                && snapshot.Records.Count == 0)
+            {
+                SetStatus("当前工作区暂无可备份的密钥、方案、客户或台账数据。", StatusKind.Warning);
+                return;
+            }
+
+            doc = new WorkspaceBackupDocumentV2
+            {
+                IncludesLedger = settings.IncludeLedgerInBackup,
+                Snapshot = snapshot,
+            };
         }
         catch (Exception ex)
         {
-            SetStatus("读取密钥失败：" + ex.Message, StatusKind.Error);
-            return;
-        }
-
-        if (records.Count == 0)
-        {
-            SetStatus("当前没有可备份的密钥记录。", StatusKind.Warning);
+            SetStatus("读取本地工作区数据失败：" + ex.Message, StatusKind.Error);
             return;
         }
 
         IsBusy = true;
-        SetStatus("正在上传密钥备份…", StatusKind.Info, autoDismiss: false);
+        SetStatus("正在上传 v2 全量工作区备份…", StatusKind.Info, autoDismiss: false);
         WebDavBackupResult? result = null;
         try
         {
-            result = await _backup.BackupAsync(settings, records);
+            result = await _backup.BackupWorkspaceAsync(settings, doc);
             if (result.Success)
             {
                 await RememberBackupAsync(result.FileName);
@@ -342,6 +409,58 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
+    private async Task DeleteRemoteBackupAsync(RemoteBackupItem? item)
+    {
+        if (IsBusy || item == null)
+        {
+            return;
+        }
+
+        var settings = BuildSettings();
+        if (!WebDavBackupService.IsConfigured(settings))
+        {
+            SetStatus("请先填写 WebDAV 地址。", StatusKind.Warning);
+            return;
+        }
+
+        if (!await _files.ConfirmAsync(
+                "删除云端备份",
+                $"确定从 WebDAV 永久删除备份文件？\n{item.FileName}",
+                "删除",
+                "取消"))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var res = await _backup.DeleteBackupAsync(settings, item.Entry);
+            if (!res.Success)
+            {
+                SetStatus(res.Message, StatusKind.Error);
+                return;
+            }
+
+            _allBackups.Remove(item);
+            _visibleBackupCount = Math.Min(_visibleBackupCount, _allBackups.Count);
+            RefreshVisibleBackups();
+            BackupCountText = BuildBackupCountText();
+            EmptyListText = _allBackups.Count == 0 ? "云端还没有备份文件。" : string.Empty;
+            OnPropertyChanged(nameof(HasMoreBackups));
+            SetStatus(res.Message, StatusKind.Success);
+        }
+        catch (Exception ex)
+        {
+            SetStatus("删除云端备份失败：" + ex.Message, StatusKind.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
     private async Task RestoreAsync(RemoteBackupItem? item)
     {
         if (IsBusy || item == null)
@@ -360,43 +479,120 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
         try
         {
             SetStatus("正在下载 " + item.FileName + "…", StatusKind.Info, autoDismiss: false);
-            var download = await _backup.DownloadBackupAsync(settings, item.Entry);
-            if (!download.Success || download.Document == null)
+            var download = await _backup.DownloadRawBackupAsync(settings, item.Entry);
+            if (!download.Success || string.IsNullOrEmpty(download.RawJson) || download.Inspection == null)
             {
                 SetStatus(download.Message, StatusKind.Error);
                 return;
             }
 
-            var current = await _keyStore.LoadAsync();
-            var merge = KeyBackupMerger.Merge(current, download.Document.Records);
-            var summary =
-                $"备份：{item.FileName}\n" +
-                $"来源：{DisplaySource(download.Document.Source)}\n" +
-                $"新增 {merge.Added} 条，跳过 {merge.Skipped} 条完全相同记录，重命名 {merge.Renamed} 条同名但内容不同的记录。";
-            if (merge.RenamedDetails.Count > 0)
+            if (download.Inspection.Kind == BackupFormatKind.LegacyV1Keys)
             {
-                summary += "\n\n重命名明细：\n" + string.Join("\n", merge.RenamedDetails.Take(10));
+                await RestoreLegacyV1Async(item, download.LegacyDocument);
+                return;
             }
 
-            if (merge.Added == 0)
+            WorkspaceBackupDocumentV2? doc = null;
+            if (download.Inspection.Kind == BackupFormatKind.V2Encrypted)
             {
-                SetStatus("没有需要导入的新记录，本机密钥未改动。", StatusKind.Info);
-                await _files.ShowAlertAsync("恢复备份", summary + "\n\n未修改本机密钥。");
+                // 优先尝试本机保存的备份口令；若为空或不匹配则弹窗输入
+                var passphrase = settings.BackupPassphrase;
+                if (!string.IsNullOrEmpty(passphrase))
+                {
+                    try
+                    {
+                        doc = WorkspaceBackupCodec.DeserializeV2(download.RawJson, passphrase);
+                    }
+                    catch (CryptographicException)
+                    {
+                        doc = null;
+                    }
+                }
+
+                if (doc == null)
+                {
+                    var entered = await _files.PromptAsync(
+                        "输入备份解密口令",
+                        $"备份「{item.FileName}」已加密，请输入创建该备份时的加密口令：",
+                        placeholder: "备份加密口令");
+                    if (string.IsNullOrEmpty(entered))
+                    {
+                        SetStatus("已取消恢复加密备份。", StatusKind.Info);
+                        return;
+                    }
+
+                    try
+                    {
+                        doc = WorkspaceBackupCodec.DeserializeV2(download.RawJson, entered);
+                    }
+                    catch (CryptographicException)
+                    {
+                        SetStatus("解密失败：备份口令不正确或文件已损坏。", StatusKind.Error);
+                        return;
+                    }
+                }
+            }
+            else
+            {
+                doc = WorkspaceBackupCodec.DeserializeV2(download.RawJson, passphrase: null);
+            }
+
+            await _initializer.EnsureInitializedAsync();
+            var localSnapshot = await LoadLocalSnapshotAsync(includeLedger: true);
+            var merge = WorkspaceBackupMerger.Merge(localSnapshot, doc.Snapshot);
+
+            var summary =
+                $"备份：{item.FileName}\n" +
+                $"来源：{DisplaySource(doc.Source)}（{(download.Inspection.Kind == BackupFormatKind.V2Encrypted ? "AES-GCM 加密" : "明文 v2")}）\n" +
+                $"• 密钥：新增 {merge.KeysAdded} / 更新 {merge.KeysUpdated} / 冲突改名 {merge.KeysRenamed}\n" +
+                $"• 产品方案：新增 {merge.ProfilesAdded} / 更新 {merge.ProfilesUpdated} / 冲突改名 {merge.ProfilesRenamed}\n" +
+                $"• 客户档案：新增 {merge.CustomersAdded} / 更新 {merge.CustomersUpdated} / 冲突改名 {merge.CustomersRenamed}\n" +
+                $"• 签发台账：新增 {merge.RecordsAdded} 条（批次 +{merge.BatchesAdded}）";
+
+            if (merge.Details.Count > 0)
+            {
+                summary += "\n\n冲突改名明细：\n" + string.Join("\n", merge.Details.Take(8));
+            }
+
+            if (merge.TotalChanges == 0)
+            {
+                SetStatus("本机数据已与云端备份完全一致，无需改动。", StatusKind.Info);
+                await _files.ShowAlertAsync("合并恢复预览", summary + "\n\n没有新增或待更新的数据。");
                 return;
             }
 
             if (!await _files.ConfirmAsync(
-                    "恢复备份",
-                    summary + "\n\n是否合并到本机密钥？（不会覆盖已有记录）",
-                    "合并导入",
+                    "确认合并恢复 v2 工作区",
+                    summary + "\n\n是否无损合并到本机？（台账按 LicenseId 并集保留，同名不同项自动改名不覆盖）",
+                    "合并恢复",
                     "取消"))
             {
                 SetStatus("已取消恢复。", StatusKind.Info);
                 return;
             }
 
-            await _keyStore.SaveAsync(merge.Records);
-            SetStatus($"已从 {item.FileName} 合并恢复：新增 {merge.Added} 条记录。", StatusKind.Success);
+            // 按外键依赖顺序写入：密钥 → 产品方案 & 客户 → 台账批次与明细
+            foreach (var key in merge.Merged.Keys)
+            {
+                await _keyRepository.UpsertAsync(key);
+            }
+
+            foreach (var profile in merge.Merged.ProductProfiles)
+            {
+                await _profileRepository.UpsertAsync(profile);
+            }
+
+            foreach (var customer in merge.Merged.Customers)
+            {
+                await _customerRepository.UpsertAsync(customer);
+            }
+
+            if (merge.Merged.Batches.Count > 0 || merge.Merged.Records.Count > 0)
+            {
+                await _ledgerRepository.MergeAllAsync(merge.Merged.Batches, merge.Merged.Records);
+            }
+
+            SetStatus($"已从 {item.FileName} 完成 v2 合并恢复（共变更 {merge.TotalChanges} 项）。", StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -406,6 +602,68 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
         {
             IsBusy = false;
         }
+    }
+
+    private async Task RestoreLegacyV1Async(RemoteBackupItem item, KeyBackupDocument? legacyDoc)
+    {
+        if (legacyDoc == null)
+        {
+            SetStatus("旧版 v1 备份文件解析失败。", StatusKind.Error);
+            return;
+        }
+
+        var current = await _keyStore.LoadAsync();
+        var merge = KeyBackupMerger.Merge(current, legacyDoc.Records);
+        var summary =
+            $"旧版 v1 密钥备份：{item.FileName}\n" +
+            $"来源：{DisplaySource(legacyDoc.Source)}\n" +
+            $"新增 {merge.Added} 条，跳过 {merge.Skipped} 条完全相同记录，重命名 {merge.Renamed} 条同名但内容不同的记录。";
+        if (merge.RenamedDetails.Count > 0)
+        {
+            summary += "\n\n重命名明细：\n" + string.Join("\n", merge.RenamedDetails.Take(10));
+        }
+
+        if (merge.Added == 0)
+        {
+            SetStatus("没有需要导入的新密钥，本机未改动。", StatusKind.Info);
+            await _files.ShowAlertAsync("恢复备份", summary + "\n\n未修改本机密钥。");
+            return;
+        }
+
+        if (!await _files.ConfirmAsync(
+                "恢复旧版 v1 密钥备份",
+                summary + "\n\n是否合并到本机密钥？（不会覆盖已有记录）",
+                "合并导入",
+                "取消"))
+        {
+            SetStatus("已取消恢复。", StatusKind.Info);
+            return;
+        }
+
+        await _keyStore.SaveAsync(merge.Records);
+        SetStatus($"已从旧版 v1 备份 {item.FileName} 合并恢复：新增 {merge.Added} 条密钥。", StatusKind.Success);
+    }
+
+    private async Task<WorkspaceSnapshot> LoadLocalSnapshotAsync(bool includeLedger)
+    {
+        var keys = (await _keyRepository.LoadAllAsync(includeDeleted: true)).ToList();
+        var profiles = (await _profileRepository.LoadAllAsync(includeDeleted: true)).ToList();
+        var customers = (await _customerRepository.LoadAllAsync(includeDeleted: true)).ToList();
+        var batches = includeLedger
+            ? (await _ledgerRepository.LoadBatchesAsync(includeDeleted: true)).ToList()
+            : new List<IssuanceBatch>();
+        var records = includeLedger
+            ? (await _ledgerRepository.LoadRecordsAsync(new LedgerQuery(IncludeDeleted: true))).ToList()
+            : new List<IssuanceRecord>();
+
+        return new WorkspaceSnapshot
+        {
+            Keys = keys,
+            ProductProfiles = profiles,
+            Customers = customers,
+            Batches = batches,
+            Records = records
+        };
     }
 
     private void RefreshVisibleBackups()
@@ -435,6 +693,10 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
             WebDavUserName = settings.UserName;
             WebDavPassword = settings.Password;
             WebDavAutoBackup = settings.AutoBackupEnabled;
+            IncludeLedgerInBackup = settings.IncludeLedgerInBackup;
+            EncryptBackup = settings.EncryptBackup;
+            BackupPassphrase = settings.BackupPassphrase ?? string.Empty;
+            MaxRetainedBackupsText = Math.Max(0, settings.MaxRetainedBackups).ToString(CultureInfo.InvariantCulture);
             _lastBackupUtc = settings.LastBackupUtc;
             _lastBackupFileName = settings.LastBackupFileName;
             UpdateLastBackupText();
@@ -445,16 +707,28 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private WebDavSettings BuildSettings() => new()
+    private WebDavSettings BuildSettings()
     {
-        ServerUrl = WebDavServerUrl.Trim(),
-        BackupFolder = WebDavBackupFolder.Trim(),
-        UserName = WebDavUserName.Trim(),
-        Password = WebDavPassword,
-        AutoBackupEnabled = WebDavAutoBackup,
-        LastBackupUtc = _lastBackupUtc,
-        LastBackupFileName = _lastBackupFileName,
-    };
+        var maxRetained = int.TryParse(MaxRetainedBackupsText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            && parsed >= 0
+            ? parsed
+            : 30;
+
+        return new WebDavSettings
+        {
+            ServerUrl = WebDavServerUrl.Trim(),
+            BackupFolder = WebDavBackupFolder.Trim(),
+            UserName = WebDavUserName.Trim(),
+            Password = WebDavPassword,
+            AutoBackupEnabled = WebDavAutoBackup,
+            IncludeLedgerInBackup = IncludeLedgerInBackup,
+            EncryptBackup = EncryptBackup,
+            BackupPassphrase = BackupPassphrase,
+            MaxRetainedBackups = maxRetained,
+            LastBackupUtc = _lastBackupUtc,
+            LastBackupFileName = _lastBackupFileName,
+        };
+    }
 
     private void ScheduleSettingsSave()
     {
@@ -463,7 +737,6 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        // 在 UI 线程立即捕获不可变配置快照，避免后台定时器线程并发读取可观察属性。
         _pendingSettings = BuildSettings();
         SettingsSavedHint = "正在保存配置…";
         _settingsSaveTimer ??= new Timer(
@@ -485,7 +758,7 @@ public partial class BackupViewModel : ViewModelBase, IDisposable
         try
         {
             await _settingsStore.SaveAsync(snapshot);
-            MainThread.BeginInvokeOnMainThread(() => SettingsSavedHint = "✓ 配置已自动保存（密码已加密）");
+            MainThread.BeginInvokeOnMainThread(() => SettingsSavedHint = "✓ 配置已自动保存（凭据已加密）");
         }
         catch (Exception ex)
         {

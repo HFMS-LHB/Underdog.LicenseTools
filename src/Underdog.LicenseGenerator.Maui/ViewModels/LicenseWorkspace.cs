@@ -1,8 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Underdog.LicenseClient;
+using Underdog.LicenseGenerator.Core.Models;
 
 namespace Underdog.LicenseGenerator.Maui.ViewModels;
+
+/// <summary>由签发台账触发“一键续期”或“同客户签新机”时传递给签发工作台的一次性上下文。</summary>
+public sealed record LedgerIssuanceHandoff(
+    IReadOnlyList<IssuanceRecord> SourceRecords,
+    bool IsRenewalMode);
 
 public partial class LicenseWorkspace : ObservableObject
 {
@@ -50,6 +56,9 @@ public partial class LicenseWorkspace : ObservableObject
 
     /// <summary>由“客户与方案”页点击“去签发”时写入的一次性交接目标。</summary>
     public Guid? PendingSelectCustomerId { get; set; }
+
+    /// <summary>由“签发台账”页点击“一键续期”或“同客户签新机”时写入的一次性交接目标。</summary>
+    public LedgerIssuanceHandoff? PendingLedgerHandoff { get; set; }
 
     [ObservableProperty]
     public partial string LicenseCode { get; set; }

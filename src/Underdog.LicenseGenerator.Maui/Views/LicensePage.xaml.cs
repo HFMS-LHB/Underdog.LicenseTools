@@ -25,6 +25,7 @@ public partial class LicensePage : ContentPage
         ApplyResponsiveLayout(Width);
         await _viewModel.InitializeAsync();
         await _viewModel.RefreshKeyRecordsAsync();
+        await _viewModel.RefreshDirectoryContextAsync();
     }
 
     private void OnPageSizeChanged(object? sender, EventArgs e)

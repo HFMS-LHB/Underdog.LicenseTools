@@ -51,6 +51,7 @@ public partial class KeyRecordItem : ObservableObject
 public partial class KeysViewModel : ViewModelBase
 {
     private readonly IKeyStore _keyStore;
+    private readonly IProductProfileStore _profileStore;
     private readonly IPreferenceStore _preferences;
     private readonly IFileService _files;
     private readonly IBackupCoordinator _backupCoordinator;
@@ -64,12 +65,14 @@ public partial class KeysViewModel : ViewModelBase
 
     public KeysViewModel(
         IKeyStore keyStore,
+        IProductProfileStore profileStore,
         IPreferenceStore preferences,
         IFileService files,
         IBackupCoordinator backupCoordinator,
         LicenseWorkspace workspace)
     {
         _keyStore = keyStore;
+        _profileStore = profileStore;
         _preferences = preferences;
         _files = files;
         _backupCoordinator = backupCoordinator;
@@ -537,7 +540,13 @@ public partial class KeysViewModel : ViewModelBase
         var name = SelectedItem.Name;
         var id = SelectedItem.Id;
         var isActive = _workspace.ActiveKeyId == id;
+        var profiles = await _profileStore.LoadAsync();
+        var referencingProfiles = profiles.Where(p => p.DefaultKeyId == id).Select(p => p.Name).ToList();
         var extraHint = isActive ? "\n\n注意：该密钥当前正被签发页使用，删除后将同步清空签发页中已加载的密钥。" : string.Empty;
+        if (referencingProfiles.Count > 0)
+        {
+            extraHint += $"\n\n注意：产品方案「{string.Join("、", referencingProfiles)}」绑定了此密钥作为默认密钥，删除后需在方案中重新绑定。";
+        }
         if (!await _files.ConfirmAsync(
                 "删除密钥",
                 $"确定删除密钥记录“{name}”？\n删除后将无法用该私钥继续签发或兼容既有配置。{extraHint}",

@@ -40,6 +40,18 @@ public partial class LicenseWorkspace : ObservableObject
     public partial string ActiveKeyName { get; set; }
 
     [ObservableProperty]
+    public partial Guid? ActiveProductProfileId { get; set; }
+
+    [ObservableProperty]
+    public partial Guid? ActiveCustomerId { get; set; }
+
+    /// <summary>由“客户与方案”页点击“去签发”时写入的一次性交接目标。</summary>
+    public Guid? PendingSelectProductProfileId { get; set; }
+
+    /// <summary>由“客户与方案”页点击“去签发”时写入的一次性交接目标。</summary>
+    public Guid? PendingSelectCustomerId { get; set; }
+
+    [ObservableProperty]
     public partial string LicenseCode { get; set; }
 
     [ObservableProperty]

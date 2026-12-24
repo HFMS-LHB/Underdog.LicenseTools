@@ -30,6 +30,8 @@ public static class MauiProgram
         builder.Services.AddSingleton(_ => new WorkspaceDatabase(dbPath));
         builder.Services.AddSingleton<ISecretProtector>(_ => PlatformSecretProtectorFactory.Create());
         builder.Services.AddSingleton<IKeyRepository, SqliteKeyRepository>();
+        builder.Services.AddSingleton<IProductProfileRepository, SqliteProductProfileRepository>();
+        builder.Services.AddSingleton<ICustomerRepository, SqliteCustomerRepository>();
         builder.Services.AddSingleton<IPreferenceStore, SqlitePreferenceStore>();
         builder.Services.AddSingleton(sp => new LegacyDataMigrator(
             FileSystem.AppDataDirectory,
@@ -39,11 +41,14 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<IFileService, MauiFileService>();
         builder.Services.AddSingleton<IKeyStore, KeyStoreService>();
+        builder.Services.AddSingleton<IProductProfileStore, ProductProfileStoreService>();
+        builder.Services.AddSingleton<ICustomerStore, CustomerStoreService>();
         builder.Services.AddSingleton<IWebDavBackupService, WebDavBackupService>();
         builder.Services.AddSingleton<IWebDavSettingsStore, WebDavSettingsStore>();
         builder.Services.AddSingleton<IBackupCoordinator, BackupCoordinator>();
         builder.Services.AddSingleton<LicenseWorkspace>();
         builder.Services.AddSingleton<LicenseViewModel>();
+        builder.Services.AddSingleton<DirectoryViewModel>();
         builder.Services.AddSingleton<KeysViewModel>();
         builder.Services.AddSingleton<MachineCodeViewModel>();
         builder.Services.AddSingleton<SettingsViewModel>();
@@ -51,6 +56,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<AboutViewModel>();
 
         builder.Services.AddSingleton<LicensePage>();
+        builder.Services.AddSingleton<DirectoryPage>();
         builder.Services.AddSingleton<KeysPage>();
         builder.Services.AddSingleton<MachineCodePage>();
         builder.Services.AddSingleton<SettingsPage>();

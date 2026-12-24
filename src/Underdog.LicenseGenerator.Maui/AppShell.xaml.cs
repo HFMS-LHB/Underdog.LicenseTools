@@ -6,6 +6,7 @@ public partial class AppShell : Shell
 {
     public AppShell(
         LicensePage licensePage,
+        DirectoryPage directoryPage,
         KeysPage keysPage,
         MachineCodePage machineCodePage,
         SettingsPage settingsPage,
@@ -19,12 +20,14 @@ public partial class AppShell : Shell
             // 一级页面隐藏默认大号 Shell NavBar，改用紧凑一致的页面顶栏。
             FlyoutBehavior = FlyoutBehavior.Locked;
             SetNavBarIsVisible(licensePage, false);
+            SetNavBarIsVisible(directoryPage, false);
             SetNavBarIsVisible(keysPage, false);
             SetNavBarIsVisible(machineCodePage, false);
             SetNavBarIsVisible(settingsPage, false);
             SetNavBarIsVisible(aboutPage, false);
 
             Items.Add(CreateFlyoutItem("授权签发", "license", "\uE8A5", licensePage));
+            Items.Add(CreateFlyoutItem("客户与方案", "directory", "\uE77B", directoryPage));
             Items.Add(CreateFlyoutItem("密钥管理", "keys", "\uE8D7", keysPage));
             Items.Add(CreateFlyoutItem("本机机器码", "machine", "\uE7F4", machineCodePage));
             Items.Add(CreateFlyoutItem("设置", "settings", "\uE713", settingsPage));
@@ -36,6 +39,7 @@ public partial class AppShell : Shell
             FlyoutBehavior = FlyoutBehavior.Disabled;
             var tabBar = new TabBar();
             tabBar.Items.Add(CreateShellSection("授权", "license", licensePage));
+            tabBar.Items.Add(CreateShellSection("档案", "directory", directoryPage));
             tabBar.Items.Add(CreateShellSection("密钥", "keys", keysPage));
             tabBar.Items.Add(CreateShellSection("设置", "settings", settingsPage));
             Items.Add(tabBar);

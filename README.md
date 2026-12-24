@@ -13,7 +13,7 @@
 - **单机与 C/S 架构通吃**：内置 `standalone`、`server`、`device` 授权范围、`trial` / `official` 授权类型、永久授权、提前预警（`warnDays`）以及通用键值字典 `claims`（如 `maxDevices`、`deviceModel`、`features`），并提供跨端硬件指纹比对 `LicenseCore.MatchHardware`。
 - **只读 `.lic` + 独立防篡改高水位状态**：校验时不修改原始授权文件；防时钟回拨状态独立落盘（Windows 使用 DPAPI 保护，Linux 使用机器指纹派生密钥的 HMAC-SHA256 签名封套），默认容忍 10 分钟正常校时抖动。
 - **零外部加密依赖 & 多目标框架**：核心库与签名库仅依赖 .NET BCL（`System.Security.Cryptography`、`System.Text.Json`），同时面向 `net8.0`、`net10.0`、`net11.0` 发布 NuGet 包。
-- **跨平台签发工具「码上授权」（.NET MAUI）**：同时支持 Windows 与 Android，内置密钥管理（生成、保存、编辑、重命名、删除）、场景快捷模板、单条/多行批量签发、即时验签、深浅主题与 WebDAV 云备份合并恢复。
+- **跨平台签发工具「码上授权」（.NET MAUI）**：同时支持 Windows 与 Android，内置产品方案与客户档案、密钥管理、单条/多行/Excel 批量签发、签发台账与安全批量续期、独立授权校验工具、深浅主题及 WebDAV v2 加密云备份合并恢复。
 
 ---
 
@@ -24,9 +24,11 @@
 | `src/Underdog.LicenseCore` | `net8.0;net10.0;net11.0` | 跨平台核心库：`UGM3` 机器码编解码、`UGL3` 载荷解析与 RSA-SHA256 验签、跨端硬件比对（无平台依赖） | 是 |
 | `src/Underdog.LicenseClient` | `net8.0;net10.0;net11.0` | 客户端集成库：Windows / Linux 硬件采集、本机授权校验、`VerifyAndTrack` 防回拨高水位维护 | 是 |
 | `src/Underdog.LicenseSigning` | `net8.0;net10.0;net11.0` | 厂商侧签发库：RSA 密钥对生成、签发 `UGL3` 授权码、解析授权载荷 | **否（仅厂商侧使用）** |
-| `src/Underdog.LicenseGenerator.Maui` | `net11.0-windows10.0.19041.0`<br>`net11.0-android` | 跨平台发证工具「码上授权」：Windows 桌面端与 Android 移动端发证、密钥管理与 WebDAV 备份 | **否（仅厂商侧使用）** |
+| `src/Underdog.LicenseGenerator.Core` | `net11.0` | 发证工具核心库：SQLite 本地加密工作区、产品方案与客户档案、参数规则引擎、CSV/Excel 批量导入、安全批量续期、多形态交付打包与 WebDAV v2 加密同步 | **否（仅厂商侧使用）** |
+| `src/Underdog.LicenseGenerator.Maui` | `net11.0-windows10.0.19041.0`<br>`net11.0-android` | 跨平台发证工具「码上授权」：Windows 桌面端与 Android 移动端发证工作台、签发台账、客户与方案、密钥管理、辅助工具与 WebDAV 备份 | **否（仅厂商侧使用）** |
 | `src/samples/Underdog.LicenseClient.Avalonia` | `net11.0` | Avalonia 桌面/CLI 示例（Windows / Linux x64 采码与验签演示） | 示例项目 |
-| `src/Underdog.LicenseClient.Tests` | `net11.0` | xUnit 单元测试（机器码、跨端比对、签发/验签、高水位回拨、Linux 硬件与容器前缀采集） | 仅开发测试 |
+| `src/Underdog.LicenseClient.Tests` | `net11.0` | 协议层 xUnit 单元测试（机器码、跨端比对、签发/验签、高水位回拨、Linux 硬件与容器前缀采集） | 仅开发测试 |
+| `src/Underdog.LicenseGenerator.Tests` | `net11.0` | 工作区层 xUnit 单元测试（加密存储与迁移、方案与参数校验、表格批量导入、安全批量续期、交付打包与 WebDAV v2 合并） | 仅开发测试 |
 | `src/Underdog.LicenseTools.slnx` | — | 解决方案文件（.NET 11 SDK，`slnx` 格式） | — |
 
 > 注：`src/Underdog.LicenseGenerator` 为历史 WPF 原型，已归档且不参与解决方案构建；Windows 端请统一使用 `Underdog.LicenseGenerator.Maui`。
@@ -297,30 +299,27 @@ var token = LicenseSigner.IssueLicense(
 
 `Underdog.LicenseGenerator.Maui`（搭配核心层 `Underdog.LicenseGenerator.Core`）为厂商提供面向多产品、多客户与批量交付的桌面端（Windows）与移动端（Android）离线发证工作台：
 
-- **授权签发工作台**：
-  - 顶部支持**产品方案与客户上下文**快选（重启自动记忆上次方案与密钥、支持页内快速新建客户、提供「开始下一单」防串单重置，密钥与方案绑定不一致时显式告警）；
-  - 支持单条、多行文本（含 `设备编号,UGM3`、真实行号定位与一键去重）以及 **CSV / Excel (`.xlsx`) 批量表格导入与列映射**（自动识别/保存列映射至产品方案、跳过空机器码与重复行、按行覆写差异化 Claims）；
-  - 支持 **Schema 驱动的结构化 Claims 表单**（按 Scope 自动合并客户级默认 Claims，强校验整数/枚举/小写标识 Slug/保留字/必填项，支持自由增行与纯文本双向切换）；
-  - 支持试用/正式类型、当天 1 天临时证、快捷期限与永久有效；签发后自动落入签发台账（提供「测试签发不入台账」可选开关）；
-  - **多形态规范交付**：Windows 原生「另存为」与智能命名（`客户_产品_范围_日期`），支持 **合并 `.lic` / 分设备打包 `.zip`（含 `manifest.csv`）/ Excel 对照表 `.xlsx`**；Android 端支持系统分享与完整 `UGM3` 硬件因子明细查看；
-  - **增强验签与反解**：支持任意粘贴的 `UGL3` 一键反解回填表单，并自动匹配本机公钥校验签名、产品/范围一致性及目标 `UGM3` 逐项硬件匹配结果。
+- **授权签发**：
+  - 顶部统一选择**产品方案与客户档案**（重启自动记忆上次方案与密钥、支持快速新建客户与「开始下一单」防串单重置；选定方案/客户后直接生效，切回自由/手动模式才展开手填框）；
+  - 严格遵守产品方案边界：仅展示方案已启用的授权场景（单场景自动锁定），并按方案策略锁定授权类型（`不限 / 仅限正式 / 仅限试用`）及永久档位；
+  - 支持单条、多行文本（含 `设备编号,机器码`、行号定位与一键去重）以及 **CSV / Excel (`.xlsx`) 批量表格导入与列映射**（自动匹配/保存列映射至产品方案、跳过空码与重复行、预览阶段实时展示最终合并参数并逐行校验）；
+  - 支持结构化扩展参数表单与纯文本双向切换（自动按场景合并客户级默认参数，强校验整数/下拉选项/字母数字标识/禁用值/必填项，必填项已映射表格列时自动放行）；
+  - 仅列含私钥的签发密钥（临时导入或手改私钥自动同步派生公钥防错配）；签发后自动记入台账（可选「仅测试签发不记台账」）；
+  - **多形态规范交付**：Windows 原生「另存为」与智能命名（`客户_产品_场景_日期`），支持 **合并 `.lic` / 分设备打包 `.zip`（含 `manifest.csv`）/ Excel 对照表 `.xlsx`**，并支持一键自校验本单结果；Android 端支持系统分享与硬件因子明细查看。
 - **签发台账**：
-  - 提供「签发流水」与「设备最新状态（批量续期）」双视图，支持按关键词/产品/客户/到期状态（`即将到期 / 已过期 / 永久`）筛选；
-  - 支持免重签直接复制/重导历史授权码、「同客户签新机」复用配置，以及单台/多选设备的**智能顺延续期**（未到期授权保持起始日立即生效并从原到期日顺延，已过期从今日起算）。
-- **客户与方案管理**：
-  - 客户档案集中维护联系人、备注与客户级默认 Claims（可一键勾选产品方案中的已知字段）；
-  - 产品方案绑定 `ProductCode`、默认签发密钥、各 Scope 的 Claims Schema 与表格列映射，支持便携 JSON 导入/导出（不含私钥，跨机导入按公钥指纹自动回绑本机密钥）。
-- **密钥管理**：统一本地加密 SQLite 密钥库，支持一键生成 2048 位 RSA 密钥对、导入 PEM 文件、从私钥派生公钥、保存前 PEM 语法与公私钥配对校验、公钥 SHA-256 指纹展示（首次升级自动无损迁移旧版 `keys.json` 与孤立 PEM 文件）。
-- **本机机器码**（Windows）：勾选硬件项与匹配策略、采集本机硬件明细、生成/导入/复制/解析 `UGM3` 机器码。
+  - 提供「签发流水」与「按设备查看」双视图，支持按关键词、产品、客户及到期状态（`即将到期 / 已过期 / 永久`，计数随当前筛选实时对齐）检索；
+  - 支持免重签复制/重导历史授权码、「同客户签新机」（重置默认 1 年有效期且不拷贝旧设备单机参数）；
+  - 支持单台与**安全批量续期**（强校验同产品 + 同场景、拦截永久授权；多台续期时每台独立保留原客户、原专属参数，并按各自原到期日独立顺延）。
+- **客户与方案**：
+  - 客户档案集中维护联系人、备注与客户级默认扩展参数（常用字段标注来源方案与场景），并支持一键跳转「查看台账」定向筛选该客户记录；
+  - 产品方案绑定产品标识、默认签发密钥、显式勾选启用场景、各场景授权类型策略与参数规则（按单机/服务端/设备端提供对应快捷参数模板），支持查看/删除已保存的表格列映射，以及便携 JSON 导入/导出（不含私钥，跨机导入按公钥指纹自动回绑本机密钥）。
+- **密钥管理**：统一本地加密 SQLite 密钥库，支持一键生成 2048 位 RSA 密钥对、导入密钥文件、从私钥生成公钥、保存前语法与公私钥配对校验、公钥指纹展示（首次升级自动无损迁移旧版 `keys.json` 与孤立密钥文件）。
+- **辅助工具**（独立于签发表单，不覆盖正在编辑的签发单）：
+  - **授权校验与反解**（全端）：打开或粘贴外部授权码，默认自动匹配本机密钥库公钥验签并可选对照目标机器码，经二次确认后才带入签发页；
+  - **本机机器码**（Windows）：独立采集本机硬件、自定义硬件组合与容错规则、生成/解析机器码，并支持一键带入签发页。
 - **设置与 WebDAV v2 加密同步**：
-  - 支持跟随系统 / 浅色 / 深色主题切换；
-  - WebDAV 升级为 **v2 全量工作区备份**（`license-workspace-{windows|android}-{yyyyMMdd-HHmmss}.v2.json`，覆盖密钥 + 产品方案 + 客户档案 + 可选签发台账），支持 **PBKDF2-SHA256 + AES-256-GCM 端到端口令加密**、云端保留份数自动清理与手动删除，以及跨端**无损合并恢复**（同时向下兼容读取旧版 v1 `license-keys-*.json`）。
-
-### 界面预览
-
-| Android 授权页 | Android 密钥管理 | Windows 授权页 |
-| :---: | :---: | :---: |
-| ![Android 授权页](doc/assets/ui-maui-android.png) | ![Android 密钥管理](doc/assets/ui-maui-keys.png) | ![Windows 授权页](doc/assets/ui-maui-win-license.png) |
+  - 集成外观主题（跟随系统 / 浅色 / 深色）、版本关于信息与 WebDAV 备份入口（Android 端同时提供「授权校验与反解」入口）；
+  - WebDAV 采用 **v2 全量工作区备份**（`license-workspace-{windows|android}-{yyyyMMdd-HHmmss}.v2.json`，覆盖密钥 + 产品方案 + 客户档案 + 可选签发台账），支持 **PBKDF2-SHA256 + AES-256-GCM 端到端口令加密**、云端保留份数自动清理与手动删除，以及跨端**无损合并恢复**（向下兼容旧版 v1 `license-keys-*.json`）。
 
 > **安全说明**：本机工作区存储于应用私有目录（Windows 为 `%LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data\license_workspace.db`，Android 已设置 `allowBackup=false`），私钥、WebDAV 密码与备份加密口令均通过平台安全机制透明加密（Windows DPAPI `CurrentUser` / Android Keystore + AES-256-GCM）。云端同步建议开启 WebDAV v2 口令加密并托管于受控可信服务器。
 

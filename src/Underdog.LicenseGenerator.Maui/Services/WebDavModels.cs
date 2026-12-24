@@ -1,4 +1,4 @@
-using Underdog.LicenseGenerator.Maui.Models;
+using Underdog.LicenseGenerator.Core.Models;
 
 namespace Underdog.LicenseGenerator.Maui.Services;
 

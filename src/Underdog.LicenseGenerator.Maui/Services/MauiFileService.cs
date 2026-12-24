@@ -32,6 +32,7 @@ public sealed class MauiFileService : IFileService
 
     public async Task SaveAppDataTextAsync(string fileName, string content)
     {
+        Directory.CreateDirectory(FileSystem.AppDataDirectory);
         var path = Path.Combine(FileSystem.AppDataDirectory, fileName);
         await File.WriteAllTextAsync(path, content, Encoding.UTF8);
     }

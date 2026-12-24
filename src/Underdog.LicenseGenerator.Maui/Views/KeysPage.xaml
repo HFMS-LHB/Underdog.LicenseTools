@@ -54,7 +54,7 @@
                     <Border Style="{StaticResource WarningCallout}">
                         <Label
                             Style="{StaticResource WarningText}"
-                            Text="⚠ 私钥明文存于本机应用数据目录，请勿在不受控设备长期保存生产私钥。" />
+                            Text="🔒 私钥在本机通过系统安全存储加密保存（Windows DPAPI / Android Keystore）；如启用云端 WebDAV 备份，请仅使用受控可信存储。" />
                     </Border>
 
                     <Border Style="{StaticResource Card}">
@@ -135,6 +135,13 @@
                                                     <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding PublicBadgeText}" />
                                                 </HorizontalStackLayout>
 
+                                                <Label
+                                                    FontFamily="Consolas"
+                                                    FontSize="11"
+                                                    IsVisible="{Binding HasFingerprint}"
+                                                    Style="{StaticResource Hint}"
+                                                    Text="{Binding FingerprintText}" />
+
                                                 <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                                     <Button
                                                         Margin="0,0,6,0"
@@ -199,16 +206,27 @@
                             <VerticalStackLayout Spacing="4">
                                 <Label Style="{StaticResource FieldLabel}" Text="密钥名称" />
                                 <Entry Placeholder="例如：客户A-2026" Text="{Binding KeyName, Mode=TwoWay}" />
+                                <Label
+                                    FontFamily="Consolas"
+                                    FontSize="11.5"
+                                    IsVisible="{Binding HasEditorFingerprint}"
+                                    Style="{StaticResource Hint}"
+                                    Text="{Binding EditorFingerprintText}" />
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="6">
-                                <Grid ColumnDefinitions="*,Auto">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                     <Label Style="{StaticResource FieldLabel}" Text="私钥（PKCS#8 PEM · 签发授权用）" VerticalOptions="Center" />
-                                    <Button
-                                        Grid.Column="1"
-                                        Command="{Binding TogglePrivateKeyRevealCommand}"
-                                        Style="{StaticResource GhostButton}"
-                                        Text="{Binding RevealPrivateKeyButtonText}" />
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                        <Button
+                                            Command="{Binding ImportPrivateKeyFileCommand}"
+                                            Style="{StaticResource GhostButton}"
+                                            Text="导入 PEM" />
+                                        <Button
+                                            Command="{Binding TogglePrivateKeyRevealCommand}"
+                                            Style="{StaticResource GhostButton}"
+                                            Text="{Binding RevealPrivateKeyButtonText}" />
+                                    </HorizontalStackLayout>
                                 </Grid>
 
                                 <Border
@@ -226,14 +244,24 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="6">
-                                <Grid ColumnDefinitions="*,Auto">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                     <Label Style="{StaticResource FieldLabel}" Text="公钥（PEM · 嵌入客户端 / 校验授权用）" VerticalOptions="Center" />
-                                    <Button
-                                        Grid.Column="1"
-                                        Command="{Binding CopyPublicKeyCommand}"
-                                        IsEnabled="{Binding HasEditorPublicKey}"
-                                        Style="{StaticResource GhostButton}"
-                                        Text="一键复制公钥" />
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                        <Button
+                                            Command="{Binding ImportPublicKeyFileCommand}"
+                                            Style="{StaticResource GhostButton}"
+                                            Text="导入 PEM" />
+                                        <Button
+                                            Command="{Binding DerivePublicKeyCommand}"
+                                            IsEnabled="{Binding HasEditorPrivateKey}"
+                                            Style="{StaticResource GhostButton}"
+                                            Text="由私钥派生" />
+                                        <Button
+                                            Command="{Binding CopyPublicKeyCommand}"
+                                            IsEnabled="{Binding HasEditorPublicKey}"
+                                            Style="{StaticResource GhostButton}"
+                                            Text="复制公钥" />
+                                    </HorizontalStackLayout>
                                 </Grid>
 
                                 <Editor

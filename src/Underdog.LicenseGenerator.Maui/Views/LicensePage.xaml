@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:Underdog.LicenseGenerator.Maui.Views.Controls"
-    xmlns:models="clr-namespace:Underdog.LicenseGenerator.Maui.Models"
+    xmlns:models="clr-namespace:Underdog.LicenseGenerator.Core.Models;assembly=Underdog.LicenseGenerator.Core"
     xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
     x:DataType="vm:LicenseViewModel"
     Title="授权签发">
@@ -77,6 +77,11 @@
                                         Style="{StaticResource GhostButton}"
                                         Text="复制" />
                                     <Button
+                                        Command="{Binding DeduplicateMachineCodesCommand}"
+                                        IsVisible="{Binding HasDuplicateMachineCodes}"
+                                        Style="{StaticResource GhostButton}"
+                                        Text="去重" />
+                                    <Button
                                         Command="{Binding ClearMachineCodeCommand}"
                                         IsVisible="{Binding HasSerialNo}"
                                         Style="{StaticResource GhostButton}"
@@ -105,6 +110,11 @@
                                 IsVisible="{Binding HasInvalidLinesDetail}"
                                 Style="{StaticResource ErrorText}"
                                 Text="{Binding InvalidLinesDetail}" />
+
+                            <Label
+                                IsVisible="{Binding HasDuplicateMachineCodes}"
+                                Style="{StaticResource WarningText}"
+                                Text="{Binding DuplicateWarningText}" />
                         </VerticalStackLayout>
                     </Border>
 
@@ -466,7 +476,13 @@
                                     <Label
                                         IsVisible="{Binding HasClaimsWarning}"
                                         Style="{StaticResource WarningText}"
-                                        Text="{Binding ClaimsValidationHint}" />
+                                        Text="{Binding ClaimsValidationHint}">
+                                        <Label.Triggers>
+                                            <DataTrigger Binding="{Binding HasClaimsBlockingError}" TargetType="Label" Value="True">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
                                 </VerticalStackLayout>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
@@ -524,6 +540,14 @@
                                         <Label Grid.Column="1" FontSize="12.5" Text="{Binding ChecklistConfigText}" />
                                     </Grid>
 
+                                    <Grid
+                                        ColumnDefinitions="Auto,*"
+                                        ColumnSpacing="8"
+                                        IsVisible="{Binding HasClaimsBlockingError}">
+                                        <Label FontAttributes="Bold" FontSize="11" Text="●" TextColor="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" FontSize="12.5" Style="{StaticResource ErrorText}" Text="扩展 Claims 存在格式或重复键错误" />
+                                    </Grid>
+
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                         <Label FontSize="11" Style="{StaticResource Hint}" Text="○" VerticalOptions="Center" />
                                         <Label Grid.Column="1" Style="{StaticResource Hint}" Text="{Binding ActivePublicKeyStatusText}" />
@@ -535,7 +559,7 @@
                                 Command="{Binding GenerateLicenseCommand}"
                                 FontSize="14"
                                 HeightRequest="42"
-                                IsEnabled="{Binding IsNotBusy}"
+                                IsEnabled="{Binding CanGenerateLicense}"
                                 Text="{Binding GenerateButtonText}" />
 
                             <ActivityIndicator

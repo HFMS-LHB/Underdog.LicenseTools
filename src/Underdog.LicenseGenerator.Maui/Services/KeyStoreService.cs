@@ -1,62 +1,43 @@
-using System.Text.Json;
-
-using Underdog.LicenseGenerator.Maui.Models;
+using Underdog.LicenseGenerator.Core.Models;
+using Underdog.LicenseGenerator.Core.Storage;
 
 namespace Underdog.LicenseGenerator.Maui.Services;
 
 /// <summary>
-/// 密钥记录存储：应用私有目录下的 keys.json。
-/// 当前按临时方案明文保存私钥，正式使用前应改为加密存储 / Android Keystore。
+/// MAUI 密钥存储门面：底层统一委托给加密 SQLite 仓储，并在首次访问前自动执行旧版数据迁移。
 /// </summary>
 public sealed class KeyStoreService : IKeyStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        PropertyNameCaseInsensitive = true,
-    };
+    private readonly WorkspaceInitializer _initializer;
+    private readonly IKeyRepository _repository;
 
-    private readonly string _path;
-
-    public KeyStoreService()
-        : this(Path.Combine(FileSystem.AppDataDirectory, "keys.json"))
+    public KeyStoreService(WorkspaceInitializer initializer, IKeyRepository repository)
     {
-    }
-
-    internal KeyStoreService(string path)
-    {
-        _path = path;
+        _initializer = initializer;
+        _repository = repository;
     }
 
     public async Task<IReadOnlyList<KeyRecord>> LoadAsync()
     {
-        try
-        {
-            if (!File.Exists(_path))
-            {
-                return Array.Empty<KeyRecord>();
-            }
-
-            await using var stream = File.OpenRead(_path);
-            return await JsonSerializer.DeserializeAsync<List<KeyRecord>>(stream, JsonOptions)
-                ?? new List<KeyRecord>();
-        }
-        catch (Exception)
-        {
-            // 文件损坏/权限问题时返回空列表，避免页面启动失败。
-            return Array.Empty<KeyRecord>();
-        }
+        await _initializer.EnsureInitializedAsync().ConfigureAwait(false);
+        return await _repository.LoadAllAsync(includeDeleted: false).ConfigureAwait(false);
     }
 
     public async Task SaveAsync(IReadOnlyList<KeyRecord> records)
     {
-        var directory = Path.GetDirectoryName(_path);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
+        await _initializer.EnsureInitializedAsync().ConfigureAwait(false);
+        await _repository.SaveAllAsync(records).ConfigureAwait(false);
+    }
 
-        await using var stream = File.Create(_path);
-        await JsonSerializer.SerializeAsync(stream, records, JsonOptions);
+    public async Task UpsertAsync(KeyRecord record)
+    {
+        await _initializer.EnsureInitializedAsync().ConfigureAwait(false);
+        await _repository.UpsertAsync(record).ConfigureAwait(false);
+    }
+
+    public async Task DeleteAsync(Guid id)
+    {
+        await _initializer.EnsureInitializedAsync().ConfigureAwait(false);
+        await _repository.SoftDeleteAsync(id).ConfigureAwait(false);
     }
 }

@@ -82,10 +82,10 @@
 
                 <Border Style="{StaticResource WarningCallout}">
                     <VerticalStackLayout Spacing="4">
-                        <Label FontAttributes="Bold" Style="{StaticResource WarningText}" Text="⚠ 私钥安全提示" />
+                        <Label FontAttributes="Bold" Style="{StaticResource WarningText}" Text="🔒 私钥与备份安全说明" />
                         <Label
                             Style="{StaticResource WarningText}"
-                            Text="当前版本将 RSA 私钥明文保存在应用私有数据目录，未启用系统 Keystore 或生物识别加密。请勿在不受控设备上长期保存生产私钥，并仅将密钥备份至受控可信的 WebDAV 存储。" />
+                            Text="本机密钥库与 WebDAV 密码已通过平台安全机制加密存储（Windows DPAPI / Android Keystore）。当前 WebDAV 云端备份仍为 v1 格式，建议仅备份至受控可信的私有 WebDAV 存储。" />
                     </VerticalStackLayout>
                 </Border>
 

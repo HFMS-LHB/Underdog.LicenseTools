@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Underdog.LicenseGenerator.Core.Security;
 using Underdog.LicenseGenerator.Maui.Models;
 
 namespace Underdog.LicenseGenerator.Maui.Services;
@@ -13,6 +14,7 @@ public interface IWebDavSettingsStore
 
 /// <summary>
 /// WebDAV 配置存储：应用私有目录下的 webdav.json。
+/// 密码落盘时通过 <see cref="ISecretProtector"/> 透明加密，原子写入，保存失败显式抛给调用方提示。
 /// </summary>
 public sealed class WebDavSettingsStore : IWebDavSettingsStore
 {
@@ -23,20 +25,30 @@ public sealed class WebDavSettingsStore : IWebDavSettingsStore
     };
 
     private readonly string _path;
+    private readonly ISecretProtector _protector;
+    private readonly WorkspaceInitializer? _initializer;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public WebDavSettingsStore()
-        : this(Path.Combine(FileSystem.AppDataDirectory, "webdav.json"))
+    public WebDavSettingsStore(ISecretProtector protector, WorkspaceInitializer initializer)
+        : this(Path.Combine(FileSystem.AppDataDirectory, "webdav.json"), protector, initializer)
     {
     }
 
-    internal WebDavSettingsStore(string path)
+    internal WebDavSettingsStore(string path, ISecretProtector protector, WorkspaceInitializer? initializer = null)
     {
         _path = path;
+        _protector = protector ?? throw new ArgumentNullException(nameof(protector));
+        _initializer = initializer;
     }
 
     public async Task<WebDavSettings> LoadAsync()
     {
+        if (_initializer != null)
+        {
+            await _initializer.EnsureInitializedAsync().ConfigureAwait(false);
+        }
+
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             if (!File.Exists(_path))
@@ -44,38 +56,87 @@ public sealed class WebDavSettingsStore : IWebDavSettingsStore
                 return new WebDavSettings();
             }
 
-            await using var stream = File.OpenRead(_path);
-            return await JsonSerializer.DeserializeAsync<WebDavSettings>(stream, JsonOptions)
-                ?? new WebDavSettings();
-        }
-        catch (Exception)
-        {
-            // 配置损坏时退回默认值，避免页面启动失败。
-            return new WebDavSettings();
-        }
-    }
-
-    public async Task SaveAsync(WebDavSettings settings)
-    {
-        await _gate.WaitAsync();
-        try
-        {
-            var directory = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(directory))
+            WebDavSettings? loaded;
+            await using (var stream = File.OpenRead(_path))
             {
-                Directory.CreateDirectory(directory);
+                loaded = await JsonSerializer.DeserializeAsync<WebDavSettings>(stream, JsonOptions)
+                    .ConfigureAwait(false);
             }
 
-            var json = JsonSerializer.Serialize(settings, JsonOptions);
-            await File.WriteAllTextAsync(_path, json);
+            if (loaded == null)
+            {
+                return new WebDavSettings();
+            }
+
+            var storedPassword = loaded.Password ?? string.Empty;
+            var needsEncryptionUpgrade = !string.IsNullOrEmpty(storedPassword) && !_protector.IsProtected(storedPassword);
+            loaded.Password = string.IsNullOrEmpty(storedPassword)
+                ? string.Empty
+                : _protector.Unprotect(storedPassword);
+
+            if (needsEncryptionUpgrade)
+            {
+                // 首次读取到旧版明文密码时，透明升级为密文写回磁盘。
+                await WriteEncryptedCoreAsync(loaded).ConfigureAwait(false);
+            }
+
+            return loaded;
         }
-        // 保存失败由调用方按需提示；这里不抛到 UI 线程外面。
         catch (Exception)
         {
+            // 配置文件损坏时退回默认值，避免页面无法打开。
+            return new WebDavSettings();
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    public async Task SaveAsync(WebDavSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (_initializer != null)
+        {
+            await _initializer.EnsureInitializedAsync().ConfigureAwait(false);
+        }
+
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await WriteEncryptedCoreAsync(settings).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task WriteEncryptedCoreAsync(WebDavSettings settings)
+    {
+        var directory = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var toPersist = new WebDavSettings
+        {
+            ServerUrl = settings.ServerUrl,
+            BackupFolder = settings.BackupFolder,
+            UserName = settings.UserName,
+            Password = string.IsNullOrEmpty(settings.Password)
+                ? string.Empty
+                : _protector.Protect(settings.Password),
+            AutoBackupEnabled = settings.AutoBackupEnabled,
+            LastBackupUtc = settings.LastBackupUtc,
+            LastBackupFileName = settings.LastBackupFileName,
+        };
+
+        var json = JsonSerializer.Serialize(toPersist, JsonOptions);
+        var tempPath = _path + ".tmp";
+        await File.WriteAllTextAsync(tempPath, json).ConfigureAwait(false);
+        File.Move(tempPath, _path, overwrite: true);
     }
 }

@@ -1,12 +1,10 @@
-using Underdog.LicenseGenerator.Maui.Models;
-
 namespace Underdog.LicenseGenerator.Maui.Services;
 
 public interface IBackupCoordinator
 {
     /// <summary>
     /// 若用户开启自动备份且配置完整，就把当前密钥记录上传一份新备份。
-    /// 未开启或未配置时返回 null；任何失败都不会抛出到调用方。
+    /// 未开启或未配置时返回 null；开启但执行失败时返回 <see cref="WebDavBackupResult.Success"/> == false 供调用方提示。
     /// </summary>
     Task<WebDavBackupResult?> AutoBackupIfEnabledAsync(CancellationToken cancellationToken = default);
 }
@@ -51,15 +49,21 @@ public sealed class BackupCoordinator : IBackupCoordinator
             {
                 settings.LastBackupUtc = DateTimeOffset.UtcNow;
                 settings.LastBackupFileName = result.FileName;
-                await _settingsStore.SaveAsync(settings);
+                try
+                {
+                    await _settingsStore.SaveAsync(settings);
+                }
+                catch
+                {
+                    // 元数据记录失败不影响本次云端上传成功。
+                }
             }
 
             return result;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // 自动备份是尽力而为，不打断密钥保存流程。
-            return null;
+            return new WebDavBackupResult(false, "自动备份异常：" + ex.Message);
         }
     }
 }

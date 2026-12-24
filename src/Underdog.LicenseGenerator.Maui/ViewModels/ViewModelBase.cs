@@ -27,6 +27,12 @@ public abstract partial class ViewModelBase : ObservableObject
 
     public bool IsNotBusy => !IsBusy;
 
+    partial void OnIsBusyChanged(bool value) => OnBusyStateChanged(value);
+
+    protected virtual void OnBusyStateChanged(bool isBusy)
+    {
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatus))]
     public partial string StatusMessage { get; set; }

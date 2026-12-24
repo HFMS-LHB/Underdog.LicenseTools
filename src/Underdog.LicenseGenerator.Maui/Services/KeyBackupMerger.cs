@@ -1,4 +1,5 @@
-using Underdog.LicenseGenerator.Maui.Models;
+using Underdog.LicenseGenerator.Core.Models;
+using Underdog.LicenseGenerator.Core.Services;
 
 namespace Underdog.LicenseGenerator.Maui.Services;
 
@@ -58,12 +59,20 @@ public static class KeyBackupMerger
                 renamedDetails.Add($"{name} → {finalName}");
             }
 
+            var now = DateTimeOffset.UtcNow;
             records.Add(new KeyRecord
             {
                 Id = Guid.NewGuid(),
                 Name = finalName,
                 PrivateKey = privateKey,
                 PublicKey = publicKey,
+                PublicKeyFingerprint = !string.IsNullOrWhiteSpace(source.PublicKeyFingerprint)
+                    ? source.PublicKeyFingerprint
+                    : RsaKeyValidator.ComputePublicKeyFingerprint(!string.IsNullOrWhiteSpace(publicKey) ? publicKey : privateKey),
+                Notes = source.Notes ?? string.Empty,
+                CreatedAtUtc = source.CreatedAtUtc == default ? now : source.CreatedAtUtc,
+                UpdatedAtUtc = now,
+                IsDeleted = false,
             });
             added++;
         }
@@ -77,6 +86,11 @@ public static class KeyBackupMerger
         Name = source.Name,
         PrivateKey = source.PrivateKey,
         PublicKey = source.PublicKey,
+        PublicKeyFingerprint = source.PublicKeyFingerprint,
+        Notes = source.Notes,
+        CreatedAtUtc = source.CreatedAtUtc,
+        UpdatedAtUtc = source.UpdatedAtUtc,
+        IsDeleted = source.IsDeleted,
     };
 
     private static bool KeysEqual(KeyRecord record, string privateKey, string publicKey)

@@ -45,8 +45,13 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
   </ItemGroup>
 
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Underdog.LicenseCore\Underdog.LicenseCore.csproj" />
+    <ProjectReference Include="..\Underdog.LicenseGenerator.Core\Underdog.LicenseGenerator.Core.csproj" />
     <ProjectReference Include="..\Underdog.LicenseSigning\Underdog.LicenseSigning.csproj" />
   </ItemGroup>
 

@@ -23,6 +23,12 @@ public partial class BackupPage : ContentPage
         await _viewModel.RefreshOnAppearingAsync();
     }
 
+    protected override async void OnDisappearing()
+    {
+        base.OnDisappearing();
+        await _viewModel.FlushPendingSaveAsync();
+    }
+
     private void OnPageSizeChanged(object? sender, EventArgs e)
     {
         ApplyResponsiveLayout(Width);

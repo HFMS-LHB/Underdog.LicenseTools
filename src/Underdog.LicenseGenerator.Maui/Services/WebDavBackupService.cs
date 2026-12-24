@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 
+using Underdog.LicenseGenerator.Core.Models;
 using Underdog.LicenseGenerator.Maui.Models;
 
 namespace Underdog.LicenseGenerator.Maui.Services;

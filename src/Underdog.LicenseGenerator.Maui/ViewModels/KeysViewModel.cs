@@ -4,7 +4,9 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using Underdog.LicenseGenerator.Maui.Models;
+using Underdog.LicenseGenerator.Core.Models;
+using Underdog.LicenseGenerator.Core.Services;
+using Underdog.LicenseGenerator.Core.Storage;
 using Underdog.LicenseGenerator.Maui.Services;
 using Underdog.LicenseSigning;
 
@@ -33,6 +35,12 @@ public partial class KeyRecordItem : ObservableObject
 
     public string PublicBadgeText => HasPublicKey ? "公钥 ✓" : "无公钥";
 
+    public bool HasFingerprint => !string.IsNullOrWhiteSpace(Record.PublicKeyFingerprint);
+
+    public string FingerprintText => HasFingerprint
+        ? $"指纹 {Record.PublicKeyFingerprint}"
+        : string.Empty;
+
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
@@ -43,6 +51,7 @@ public partial class KeyRecordItem : ObservableObject
 public partial class KeysViewModel : ViewModelBase
 {
     private readonly IKeyStore _keyStore;
+    private readonly IPreferenceStore _preferences;
     private readonly IFileService _files;
     private readonly IBackupCoordinator _backupCoordinator;
     private readonly LicenseWorkspace _workspace;
@@ -55,11 +64,13 @@ public partial class KeysViewModel : ViewModelBase
 
     public KeysViewModel(
         IKeyStore keyStore,
+        IPreferenceStore preferences,
         IFileService files,
         IBackupCoordinator backupCoordinator,
         LicenseWorkspace workspace)
     {
         _keyStore = keyStore;
+        _preferences = preferences;
         _files = files;
         _backupCoordinator = backupCoordinator;
         _workspace = workspace;
@@ -96,18 +107,34 @@ public partial class KeysViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasEditorPrivateKey))]
     [NotifyPropertyChangedFor(nameof(PrivateKeyMaskSummary))]
+    [NotifyPropertyChangedFor(nameof(EditorFingerprintText))]
+    [NotifyPropertyChangedFor(nameof(HasEditorFingerprint))]
     public partial string KeyPrivate { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasEditorPublicKey))]
+    [NotifyPropertyChangedFor(nameof(EditorFingerprintText))]
+    [NotifyPropertyChangedFor(nameof(HasEditorFingerprint))]
     public partial string KeyPublic { get; set; }
 
     public bool HasEditorPrivateKey => !string.IsNullOrWhiteSpace(KeyPrivate);
 
     public bool HasEditorPublicKey => !string.IsNullOrWhiteSpace(KeyPublic);
 
+    public string EditorFingerprintText
+    {
+        get
+        {
+            var source = HasEditorPublicKey ? KeyPublic : (HasEditorPrivateKey ? KeyPrivate : null);
+            var fp = RsaKeyValidator.ComputePublicKeyFingerprint(source);
+            return string.IsNullOrEmpty(fp) ? string.Empty : $"公钥 SHA-256 指纹：{fp}";
+        }
+    }
+
+    public bool HasEditorFingerprint => !string.IsNullOrEmpty(EditorFingerprintText);
+
     public string PrivateKeyMaskSummary => HasEditorPrivateKey
-        ? $"已存储 RSA 私钥（约 {KeyPrivate.Trim().Length} 字符，默认隐藏以防误触或窥屏）"
+        ? $"已加密保存 RSA 私钥（约 {KeyPrivate.Trim().Length} 字符，默认隐藏以防误触或窥屏）"
         : "尚未填写私钥";
 
     [ObservableProperty]
@@ -205,6 +232,102 @@ public partial class KeysViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task ImportPrivateKeyFileAsync()
+    {
+        try
+        {
+            var text = await _files.PickTextFileAsync("选择 RSA 私钥 PEM 文件");
+            if (text == null)
+            {
+                return;
+            }
+
+            var check = RsaKeyValidator.ValidatePrivateKeyPem(text);
+            if (!check.IsValid)
+            {
+                SetStatus(check.Error ?? "私钥 PEM 文件无效。", StatusKind.Error);
+                return;
+            }
+
+            KeyPrivate = NormalizeLineEndings(text.Trim());
+            IsPrivateKeyRevealed = true;
+
+            if (string.IsNullOrWhiteSpace(KeyPublic))
+            {
+                KeyPublic = NormalizeLineEndings(RsaKeyValidator.DerivePublicKeyPem(text));
+                SetStatus($"已导入 {check.KeySizeBits} 位私钥 PEM 并自动派生对应公钥，请确认名称后保存。", StatusKind.Success);
+            }
+            else if (!RsaKeyValidator.AreKeysPaired(KeyPrivate, KeyPublic))
+            {
+                SetStatus("已导入私钥，但当前公钥栏与该私钥不配对，可点击“由私钥派生”更新公钥。", StatusKind.Warning);
+            }
+            else
+            {
+                SetStatus($"已导入 {check.KeySizeBits} 位私钥 PEM（与当前公钥配对一致），请点击保存。", StatusKind.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus("导入私钥失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportPublicKeyFileAsync()
+    {
+        try
+        {
+            var text = await _files.PickTextFileAsync("选择 RSA 公钥 PEM 文件");
+            if (text == null)
+            {
+                return;
+            }
+
+            var check = RsaKeyValidator.ValidatePublicKeyPem(text);
+            if (!check.IsValid)
+            {
+                SetStatus(check.Error ?? "公钥 PEM 文件无效。", StatusKind.Error);
+                return;
+            }
+
+            KeyPublic = NormalizeLineEndings(text.Trim());
+            if (!string.IsNullOrWhiteSpace(KeyPrivate) && !RsaKeyValidator.AreKeysPaired(KeyPrivate, KeyPublic))
+            {
+                SetStatus("已导入公钥，但与当前私钥不配对，请核对。", StatusKind.Warning);
+            }
+            else
+            {
+                SetStatus($"已导入 {check.KeySizeBits} 位公钥 PEM，请确认后保存。", StatusKind.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus("导入公钥失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    [RelayCommand]
+    private void DerivePublicKey()
+    {
+        var check = RsaKeyValidator.ValidatePrivateKeyPem(KeyPrivate);
+        if (!check.IsValid)
+        {
+            SetStatus(check.Error ?? "请先填写有效的 RSA 私钥。", StatusKind.Warning);
+            return;
+        }
+
+        try
+        {
+            KeyPublic = NormalizeLineEndings(RsaKeyValidator.DerivePublicKeyPem(KeyPrivate));
+            SetStatus("已从私钥自动派生 SubjectPublicKeyInfo 公钥，请点击“保存密钥”。", StatusKind.Success);
+        }
+        catch (Exception ex)
+        {
+            SetStatus("派生公钥失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    [RelayCommand]
     private async Task GenerateKeyPairAsync()
     {
         if (IsDirty && !await ConfirmDiscardChangesAsync())
@@ -243,7 +366,7 @@ public partial class KeysViewModel : ViewModelBase
 
             UpdateDirtyState();
             OnPropertyChanged(nameof(EditorTitleText));
-            SetStatus("已生成新的 RSA 密钥对，请确认名称后点击“保存密钥”。", StatusKind.Success);
+            SetStatus("已生成新的 2048 位 RSA 密钥对，请确认名称后点击“保存密钥”。", StatusKind.Success);
         }
         catch (Exception ex)
         {
@@ -263,47 +386,55 @@ public partial class KeysViewModel : ViewModelBase
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(KeyName))
-        {
-            SetStatus("请输入密钥名称。", StatusKind.Warning);
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(KeyPrivate) && string.IsNullOrWhiteSpace(KeyPublic))
-        {
-            SetStatus("私钥和公钥不能同时为空。", StatusKind.Warning);
-            return;
-        }
-
         try
         {
             IsBusy = true;
-            var records = (await _keyStore.LoadAsync()).ToList();
-            var target = _editingId.HasValue
+            var records = await _keyStore.LoadAsync();
+            var validation = RsaKeyValidator.ValidateKeyRecord(KeyName, KeyPrivate, KeyPublic, records, _editingId);
+            if (!validation.IsValid)
+            {
+                SetStatus(validation.Error ?? "密钥信息校验未通过。", StatusKind.Warning);
+                return;
+            }
+
+            var existing = _editingId.HasValue
                 ? records.FirstOrDefault(record => record.Id == _editingId.Value)
                 : null;
 
-            if (target == null)
+            var now = DateTimeOffset.UtcNow;
+            var target = existing ?? new KeyRecord
             {
-                target = new KeyRecord { Id = Guid.NewGuid() };
-                records.Add(target);
-            }
+                Id = Guid.NewGuid(),
+                CreatedAtUtc = now,
+            };
 
             target.Name = KeyName.Trim();
             target.PrivateKey = KeyPrivate.Trim();
             target.PublicKey = KeyPublic.Trim();
+            target.PublicKeyFingerprint = validation.ComputedFingerprint ?? string.Empty;
+            target.UpdatedAtUtc = now;
+            target.IsDeleted = false;
 
-            await _keyStore.SaveAsync(records);
+            await _keyStore.UpsertAsync(target);
 
-            // 若保存的正是当前签发中的密钥，同步刷新工作区内存。
+            // 若保存的正是当前签发中的密钥，同步刷新或清理工作区内存。
             if (_workspace.ActiveKeyId == target.Id)
             {
-                _workspace.ActiveKeyName = target.Name;
                 if (!string.IsNullOrWhiteSpace(target.PrivateKey))
                 {
+                    _workspace.ActiveKeyName = target.Name;
                     _workspace.PrivateKey = target.PrivateKey;
+                    _workspace.PublicKey = target.PublicKey;
                 }
-                _workspace.PublicKey = target.PublicKey;
+                else
+                {
+                    // 该记录私钥已被清空，解除签发活跃态防止继续使用旧内存私钥。
+                    _workspace.ActiveKeyId = null;
+                    _workspace.ActiveKeyName = string.Empty;
+                    _workspace.PrivateKey = string.Empty;
+                    _workspace.PublicKey = target.PublicKey;
+                    await _preferences.SetAsync(PreferenceKeys.LastActiveKeyId, null);
+                }
             }
 
             await ReloadListAsync(target.Id);
@@ -313,8 +444,9 @@ public partial class KeysViewModel : ViewModelBase
                 LoadItemIntoEditor(savedItem);
             }
 
-            SetStatus($"密钥记录“{target.Name}”已保存。", StatusKind.Success);
-            _ = _backupCoordinator.AutoBackupIfEnabledAsync();
+            var baseMsg = $"密钥记录“{target.Name}”已加密保存。";
+            SetStatus(baseMsg, StatusKind.Success);
+            await RunAutoBackupAndNotifyAsync(baseMsg);
         }
         catch (Exception ex)
         {
@@ -382,6 +514,7 @@ public partial class KeysViewModel : ViewModelBase
         _workspace.PublicKey = item.Record.PublicKey.Trim();
         _workspace.ActiveKeyId = item.Id;
         _workspace.ActiveKeyName = item.Name;
+        await _preferences.SetAsync(PreferenceKeys.LastActiveKeyId, item.Id.ToString("D"));
 
         foreach (var entry in KeyItems)
         {
@@ -403,7 +536,13 @@ public partial class KeysViewModel : ViewModelBase
 
         var name = SelectedItem.Name;
         var id = SelectedItem.Id;
-        if (!await _files.ConfirmAsync("删除密钥", $"确定永久删除密钥记录“{name}”？\n删除后将无法用该私钥继续签发或兼容既有配置。", "删除", "取消"))
+        var isActive = _workspace.ActiveKeyId == id;
+        var extraHint = isActive ? "\n\n注意：该密钥当前正被签发页使用，删除后将同步清空签发页中已加载的密钥。" : string.Empty;
+        if (!await _files.ConfirmAsync(
+                "删除密钥",
+                $"确定删除密钥记录“{name}”？\n删除后将无法用该私钥继续签发或兼容既有配置。{extraHint}",
+                "删除",
+                "取消"))
         {
             return;
         }
@@ -411,14 +550,16 @@ public partial class KeysViewModel : ViewModelBase
         try
         {
             IsBusy = true;
-            var records = (await _keyStore.LoadAsync())
-                .Where(record => record.Id != id)
-                .ToList();
-            await _keyStore.SaveAsync(records);
+            await _keyStore.DeleteAsync(id);
 
-            if (_workspace.ActiveKeyId == id)
+            // 修复历史缺陷：删除正在签发中的密钥时，同步彻底清空工作区内存中的公私钥与活跃标记。
+            if (isActive)
             {
                 _workspace.ActiveKeyId = null;
+                _workspace.ActiveKeyName = string.Empty;
+                _workspace.PrivateKey = string.Empty;
+                _workspace.PublicKey = string.Empty;
+                await _preferences.SetAsync(PreferenceKeys.LastActiveKeyId, null);
             }
 
             await ReloadListAsync(null);
@@ -431,8 +572,9 @@ public partial class KeysViewModel : ViewModelBase
                 ResetEditorForNew(showStatus: false);
             }
 
-            SetStatus($"密钥记录“{name}”已删除。", StatusKind.Success);
-            _ = _backupCoordinator.AutoBackupIfEnabledAsync();
+            var baseMsg = $"密钥记录“{name}”已删除。";
+            SetStatus(baseMsg, StatusKind.Success);
+            await RunAutoBackupAndNotifyAsync(baseMsg);
         }
         catch (Exception ex)
         {
@@ -441,6 +583,20 @@ public partial class KeysViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private async Task RunAutoBackupAndNotifyAsync(string baseSuccessMessage)
+    {
+        var backupResult = await _backupCoordinator.AutoBackupIfEnabledAsync();
+        if (backupResult == null)
+        {
+            return;
+        }
+
+        if (!backupResult.Success)
+        {
+            SetStatus($"{baseSuccessMessage} 但 WebDAV 自动备份失败：{backupResult.Message}", StatusKind.Warning, autoDismiss: false);
         }
     }
 
@@ -505,7 +661,7 @@ public partial class KeysViewModel : ViewModelBase
         OnPropertyChanged(nameof(EditorTitleText));
         if (showStatus)
         {
-            SetStatus("已切换为新建模式：请输入名称与密钥，或点击“生成密钥对”。", StatusKind.Info);
+            SetStatus("已切换为新建模式：请输入名称与密钥，或点击“生成密钥对”/“导入 PEM”。", StatusKind.Info);
         }
     }
 

@@ -3,12 +3,13 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Underdog.LicenseGenerator.Core.Models;
 using Underdog.LicenseGenerator.Maui.Models;
 using Underdog.LicenseGenerator.Maui.Services;
 
 namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
-public partial class BackupViewModel : ViewModelBase
+public partial class BackupViewModel : ViewModelBase, IDisposable
 {
     private readonly IWebDavBackupService _backup;
     private readonly IWebDavSettingsStore _settingsStore;
@@ -21,6 +22,8 @@ public partial class BackupViewModel : ViewModelBase
     private bool _loadingSettings;
     private int _visibleBackupCount;
     private Timer? _settingsSaveTimer;
+    private WebDavSettings? _pendingSettings;
+    private bool _disposed;
     private DateTimeOffset? _lastBackupUtc;
     private string? _lastBackupFileName;
 
@@ -147,8 +150,17 @@ public partial class BackupViewModel : ViewModelBase
             return;
         }
 
-        await _settingsStore.SaveAsync(settings);
-        SettingsSavedHint = "✓ 配置已保存";
+        try
+        {
+            await _settingsStore.SaveAsync(settings);
+            SettingsSavedHint = "✓ 配置已保存";
+        }
+        catch (Exception ex)
+        {
+            SettingsSavedHint = "⚠ 配置保存失败";
+            SetStatus("保存 WebDAV 配置失败：" + ex.Message, StatusKind.Error);
+            return;
+        }
 
         IsBusy = true;
         SetStatus("正在测试连接…", StatusKind.Info, autoDismiss: false);
@@ -182,7 +194,17 @@ public partial class BackupViewModel : ViewModelBase
             return;
         }
 
-        await _settingsStore.SaveAsync(settings);
+        try
+        {
+            await _settingsStore.SaveAsync(settings);
+            SettingsSavedHint = "✓ 配置已保存";
+        }
+        catch (Exception ex)
+        {
+            SettingsSavedHint = "⚠ 配置保存失败";
+            SetStatus("保存 WebDAV 配置失败：" + ex.Message, StatusKind.Error);
+            return;
+        }
 
         IReadOnlyList<KeyRecord> records;
         try
@@ -436,11 +458,13 @@ public partial class BackupViewModel : ViewModelBase
 
     private void ScheduleSettingsSave()
     {
-        if (_loadingSettings)
+        if (_loadingSettings || _disposed)
         {
             return;
         }
 
+        // 在 UI 线程立即捕获不可变配置快照，避免后台定时器线程并发读取可观察属性。
+        _pendingSettings = BuildSettings();
         SettingsSavedHint = "正在保存配置…";
         _settingsSaveTimer ??= new Timer(
             _ => _ = SaveSettingsFromTimerAsync(),
@@ -452,22 +476,73 @@ public partial class BackupViewModel : ViewModelBase
 
     private async Task SaveSettingsFromTimerAsync()
     {
+        var snapshot = Interlocked.Exchange(ref _pendingSettings, null);
+        if (snapshot == null)
+        {
+            return;
+        }
+
         try
         {
-            await _settingsStore.SaveAsync(BuildSettings());
-            MainThread.BeginInvokeOnMainThread(() => SettingsSavedHint = "✓ 配置已自动保存");
+            await _settingsStore.SaveAsync(snapshot);
+            MainThread.BeginInvokeOnMainThread(() => SettingsSavedHint = "✓ 配置已自动保存（密码已加密）");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            MainThread.BeginInvokeOnMainThread(() => SettingsSavedHint = "⚠ 配置保存失败");
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                SettingsSavedHint = "⚠ 配置保存失败";
+                SetStatus("自动保存 WebDAV 配置失败：" + ex.Message, StatusKind.Error);
+            });
         }
+    }
+
+    public async Task FlushPendingSaveAsync()
+    {
+        _settingsSaveTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        var snapshot = Interlocked.Exchange(ref _pendingSettings, null);
+        if (snapshot == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _settingsStore.SaveAsync(snapshot);
+            SettingsSavedHint = "✓ 配置已保存";
+        }
+        catch (Exception ex)
+        {
+            SettingsSavedHint = "⚠ 配置保存失败";
+            SetStatus("保存 WebDAV 配置失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _settingsSaveTimer?.Dispose();
+        _settingsSaveTimer = null;
     }
 
     private async Task RememberBackupAsync(string? fileName)
     {
         _lastBackupUtc = DateTimeOffset.UtcNow;
         _lastBackupFileName = fileName;
-        await _settingsStore.SaveAsync(BuildSettings());
+        try
+        {
+            await _settingsStore.SaveAsync(BuildSettings());
+        }
+        catch
+        {
+            // 备份已成功上传，本地元数据写回失败仅保留内存展示。
+        }
+
         UpdateLastBackupText();
     }
 

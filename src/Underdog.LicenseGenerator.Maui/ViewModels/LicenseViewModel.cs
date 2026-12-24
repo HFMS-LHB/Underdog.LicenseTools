@@ -10,7 +10,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Underdog.LicenseClient;
-using Underdog.LicenseGenerator.Maui.Models;
+using Underdog.LicenseGenerator.Core.Models;
+using Underdog.LicenseGenerator.Core.Services;
+using Underdog.LicenseGenerator.Core.Storage;
 using Underdog.LicenseGenerator.Maui.Services;
 using Underdog.LicenseSigning;
 
@@ -22,21 +24,29 @@ public sealed record NamedOption(string Value, string Label);
 
 public partial class LicenseViewModel : ViewModelBase
 {
-    private const string PrivateKeyFileName = "private_key_pkcs8.pem";
-    private const string PublicKeyFileName = "public_key.pem";
     private const string LicenseFileName = "license.lic";
 
     private readonly IFileService _files;
     private readonly IKeyStore _keyStore;
+    private readonly IPreferenceStore _preferences;
+    private readonly WorkspaceInitializer _workspaceInitializer;
     private bool _initialized;
     private bool _suppressKeySelectionApply;
+    private bool _applyingKeyRecord;
     private bool _syncingOptionSelection;
     private bool _syncingWarnDays;
 
-    public LicenseViewModel(IFileService files, IKeyStore keyStore, LicenseWorkspace workspace)
+    public LicenseViewModel(
+        IFileService files,
+        IKeyStore keyStore,
+        IPreferenceStore preferences,
+        WorkspaceInitializer workspaceInitializer,
+        LicenseWorkspace workspace)
     {
         _files = files;
         _keyStore = keyStore;
+        _preferences = preferences;
+        _workspaceInitializer = workspaceInitializer;
         Workspace = workspace;
 
         ScopeOptions =
@@ -56,8 +66,9 @@ public partial class LicenseViewModel : ViewModelBase
         SelectedLicenseTypeOption = LicenseTypeOptions[0];
         WarnDaysText = Workspace.WarnDays.ToString(CultureInfo.InvariantCulture);
 
-        MachineCodeSummary = "尚未加载机器码（支持单条或多行批量粘贴 UGM3 机器码）。";
+        MachineCodeSummary = "尚未加载机器码（支持单条、多行或「设备标签,UGM3」批量粘贴）。";
         InvalidLinesDetail = string.Empty;
+        DuplicateWarningText = string.Empty;
         ClaimsHeaderText = "扩展 Claims（可选）";
         ClaimsValidationHint = string.Empty;
         WarnDaysError = string.Empty;
@@ -67,6 +78,11 @@ public partial class LicenseViewModel : ViewModelBase
 
         Workspace.PropertyChanged += OnWorkspacePropertyChanged;
         RefreshAllDerivedState();
+    }
+
+    protected override void OnBusyStateChanged(bool isBusy)
+    {
+        OnPropertyChanged(nameof(CanGenerateLicense));
     }
 
     public LicenseWorkspace Workspace { get; }
@@ -91,6 +107,7 @@ public partial class LicenseViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWarnDaysError))]
+    [NotifyPropertyChangedFor(nameof(CanGenerateLicense))]
     public partial string WarnDaysError { get; set; }
 
     public bool HasWarnDaysError => !string.IsNullOrWhiteSpace(WarnDaysError);
@@ -105,9 +122,19 @@ public partial class LicenseViewModel : ViewModelBase
     public bool HasInvalidLinesDetail => !string.IsNullOrWhiteSpace(InvalidLinesDetail);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDuplicateMachineCodes))]
+    public partial int DuplicateMachineCodeCount { get; set; }
+
+    public bool HasDuplicateMachineCodes => DuplicateMachineCodeCount > 0;
+
+    [ObservableProperty]
+    public partial string DuplicateWarningText { get; set; }
+
+    [ObservableProperty]
     public partial bool HasMachineCodeError { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGenerateLicense))]
     public partial bool IsMachineCodeReady { get; set; }
 
     [ObservableProperty]
@@ -121,8 +148,8 @@ public partial class LicenseViewModel : ViewModelBase
     public partial bool IsKeyAdvancedExpanded { get; set; }
 
     public string KeyAdvancedToggleText => IsKeyAdvancedExpanded
-        ? "收起 PEM 原文与单独导入 ▲"
-        : "展开高级：查看 PEM 原文 / 单独导入私钥或公钥 ▼";
+        ? "收起 PEM 原文与临时导入 ▲"
+        : "展开高级：查看 PEM 原文 / 临时导入私钥或公钥 ▼";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ClaimsToggleText))]
@@ -138,6 +165,10 @@ public partial class LicenseViewModel : ViewModelBase
     public partial string ClaimsValidationHint { get; set; }
 
     public bool HasClaimsWarning => !string.IsNullOrWhiteSpace(ClaimsValidationHint);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGenerateLicense))]
+    public partial bool HasClaimsBlockingError { get; set; }
 
     [ObservableProperty]
     public partial string ActiveDurationKey { get; set; } = "12";
@@ -175,15 +206,25 @@ public partial class LicenseViewModel : ViewModelBase
         ? "永久正式授权（忽略终止日期）"
         : $"{Workspace.StartDate:yyyy-MM-dd} 至 {Workspace.EndDate:yyyy-MM-dd}";
 
-    public bool IsDateRangeValid => Workspace.IsPermanent || Workspace.EndDate.Date > Workspace.StartDate.Date;
+    public bool IsDateRangeValid => ValidityDateRules.IsDateRangeValid(Workspace.StartDate, Workspace.EndDate, Workspace.IsPermanent);
 
-    public string DateRangeErrorText => IsDateRangeValid ? string.Empty : "终止日期必须晚于起始日期。";
+    public string DateRangeErrorText => IsDateRangeValid ? string.Empty : "终止日期不能早于起始日期。";
+
+    public bool CanGenerateLicense =>
+        IsNotBusy
+        && IsMachineCodeReady
+        && HasPrivateKey
+        && !HasWarnDaysError
+        && IsDateRangeValid
+        && !HasClaimsBlockingError;
 
     public string ChecklistMachineText => ValidMachineCodeCount == 0
         ? (InvalidMachineCodeCount > 0 ? $"机器码无效（{InvalidMachineCodeCount} 行错误）" : "待填入目标机器码（UGM3）")
         : (InvalidMachineCodeCount > 0
             ? $"有效 {ValidMachineCodeCount} 台，{InvalidMachineCodeCount} 行格式无效"
-            : (ValidMachineCodeCount == 1 ? "已就绪 · 1 台有效机器码" : $"已就绪 · 批量 {ValidMachineCodeCount} 台"));
+            : (ValidMachineCodeCount == 1
+                ? (DuplicateMachineCodeCount > 0 ? $"已就绪 · 1 台唯一机器码（含 {DuplicateMachineCodeCount} 条重复将自动去重）" : "已就绪 · 1 台有效机器码")
+                : (DuplicateMachineCodeCount > 0 ? $"已就绪 · 批量 {ValidMachineCodeCount} 台唯一（另含 {DuplicateMachineCodeCount} 条重复）" : $"已就绪 · 批量 {ValidMachineCodeCount} 台")));
 
     public string ChecklistConfigText =>
         $"{SelectedScopeOption.Label} · {SelectedLicenseTypeOption.Label} · {(Workspace.IsPermanent ? "永久有效" : $"{Workspace.StartDate:yyyy-MM-dd} ~ {Workspace.EndDate:yyyy-MM-dd}")}";
@@ -286,12 +327,38 @@ public partial class LicenseViewModel : ViewModelBase
                 break;
 
             case nameof(LicenseWorkspace.PrivateKey):
+                if (!_applyingKeyRecord && Workspace.ActiveKeyId.HasValue)
+                {
+                    var currentActive = KeyRecords.FirstOrDefault(r => r.Id == Workspace.ActiveKeyId.Value);
+                    if (currentActive == null
+                        || !string.Equals(currentActive.PrivateKey.Trim(), Workspace.PrivateKey.Trim(), StringComparison.Ordinal))
+                    {
+                        Workspace.ActiveKeyId = null;
+                        Workspace.ActiveKeyName = string.Empty;
+                        _suppressKeySelectionApply = true;
+                        try
+                        {
+                            SelectedKeyRecord = null;
+                        }
+                        finally
+                        {
+                            _suppressKeySelectionApply = false;
+                        }
+                    }
+                }
+
+                OnPropertyChanged(nameof(HasPrivateKey));
+                OnPropertyChanged(nameof(ActivePrivateKeyStatusText));
+                OnPropertyChanged(nameof(CanGenerateLicense));
+                break;
+
             case nameof(LicenseWorkspace.PublicKey):
             case nameof(LicenseWorkspace.ActiveKeyName):
                 OnPropertyChanged(nameof(HasPrivateKey));
                 OnPropertyChanged(nameof(HasPublicKey));
                 OnPropertyChanged(nameof(ActivePrivateKeyStatusText));
                 OnPropertyChanged(nameof(ActivePublicKeyStatusText));
+                OnPropertyChanged(nameof(CanGenerateLicense));
                 break;
 
             case nameof(LicenseWorkspace.LicenseCode):
@@ -326,6 +393,7 @@ public partial class LicenseViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsDateRangeValid));
                 OnPropertyChanged(nameof(DateRangeErrorText));
                 OnPropertyChanged(nameof(ChecklistConfigText));
+                OnPropertyChanged(nameof(CanGenerateLicense));
                 break;
 
             case nameof(LicenseWorkspace.StartDate):
@@ -340,6 +408,7 @@ public partial class LicenseViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsDateRangeValid));
                 OnPropertyChanged(nameof(DateRangeErrorText));
                 OnPropertyChanged(nameof(ChecklistConfigText));
+                OnPropertyChanged(nameof(CanGenerateLicense));
                 break;
 
             case nameof(LicenseWorkspace.WarnDays):
@@ -376,22 +445,29 @@ public partial class LicenseViewModel : ViewModelBase
 
         try
         {
-            var privateKey = await _files.ReadAppDataTextAsync(PrivateKeyFileName)
-                ?? await _files.ReadAppPackageTextAsync(PrivateKeyFileName);
+            await _workspaceInitializer.EnsureInitializedAsync();
 
-            if (!string.IsNullOrWhiteSpace(privateKey) && string.IsNullOrWhiteSpace(Workspace.PrivateKey))
+            var summary = _workspaceInitializer.LastMigrationSummary;
+            if (summary != null && summary.Warnings.Count > 0)
             {
-                Workspace.PrivateKey = privateKey.Trim();
-                Workspace.ActiveKeyName = "本机默认密钥";
-                await _files.SaveAppDataTextAsync(PrivateKeyFileName, Workspace.PrivateKey);
+                SetStatus("旧版数据迁移提示：" + string.Join("；", summary.Warnings), StatusKind.Warning, autoDismiss: false);
+            }
+            else if (summary != null && (summary.MigratedKeyRecords > 0 || summary.MigratedStandalonePem))
+            {
+                var detail = summary.MigratedStandalonePem
+                    ? $"已自动将 {summary.MigratedKeyRecords} 条历史密钥与独立 PEM 加密迁移至本地安全存储。"
+                    : $"已自动将 {summary.MigratedKeyRecords} 条历史密钥加密迁移至本地安全存储。";
+                SetStatus(detail, StatusKind.Info);
             }
 
-            var publicKey = await _files.ReadAppDataTextAsync(PublicKeyFileName)
-                ?? await _files.ReadAppPackageTextAsync(PublicKeyFileName);
-
-            if (!string.IsNullOrWhiteSpace(publicKey) && string.IsNullOrWhiteSpace(Workspace.PublicKey))
+            // 恢复上次选中的签发密钥偏好（重启不再清零）
+            if (!Workspace.ActiveKeyId.HasValue && string.IsNullOrWhiteSpace(Workspace.PrivateKey))
             {
-                Workspace.PublicKey = publicKey.Trim();
+                var savedKeyId = await _preferences.GetAsync(PreferenceKeys.LastActiveKeyId);
+                if (Guid.TryParse(savedKeyId, out var parsedId))
+                {
+                    Workspace.ActiveKeyId = parsedId;
+                }
             }
 
             RefreshAllDerivedState();
@@ -406,7 +482,7 @@ public partial class LicenseViewModel : ViewModelBase
     {
         try
         {
-            var preferredId = Workspace.ActiveKeyId ?? SelectedKeyRecord?.Id;
+            var preferredId = Workspace.ActiveKeyId;
             var records = await _keyStore.LoadAsync();
 
             _suppressKeySelectionApply = true;
@@ -429,14 +505,37 @@ public partial class LicenseViewModel : ViewModelBase
                 if (matched == null && !string.IsNullOrWhiteSpace(Workspace.PrivateKey))
                 {
                     matched = KeyRecords.FirstOrDefault(r =>
-                        string.Equals(r.PrivateKey.Trim(), Workspace.PrivateKey.Trim(), StringComparison.Ordinal));
+                        !string.IsNullOrWhiteSpace(r.PrivateKey)
+                        && string.Equals(r.PrivateKey.Trim(), Workspace.PrivateKey.Trim(), StringComparison.Ordinal));
                 }
 
                 if (matched != null)
                 {
                     SelectedKeyRecord = matched;
-                    Workspace.ActiveKeyId = matched.Id;
-                    Workspace.ActiveKeyName = matched.Name;
+                    _applyingKeyRecord = true;
+                    try
+                    {
+                        Workspace.ActiveKeyId = matched.Id;
+                        Workspace.ActiveKeyName = matched.Name;
+                        if (string.IsNullOrWhiteSpace(Workspace.PrivateKey) && !string.IsNullOrWhiteSpace(matched.PrivateKey))
+                        {
+                            Workspace.PrivateKey = matched.PrivateKey.Trim();
+                            Workspace.PublicKey = matched.PublicKey.Trim();
+                        }
+                    }
+                    finally
+                    {
+                        _applyingKeyRecord = false;
+                    }
+                }
+                else if (preferredId.HasValue && KeyRecords.Count > 0 && string.IsNullOrWhiteSpace(Workspace.PrivateKey))
+                {
+                    // 上次记忆的密钥已被删除，回退选中首条含私钥记录。
+                    var firstWithPrivate = KeyRecords.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.PrivateKey))
+                        ?? KeyRecords[0];
+                    SelectedKeyRecord = firstWithPrivate;
+                    _suppressKeySelectionApply = false;
+                    ApplyRecordForSigning(firstWithPrivate, silent: true);
                 }
                 else if (KeyRecords.Count > 0 && string.IsNullOrWhiteSpace(Workspace.PrivateKey))
                 {
@@ -449,7 +548,24 @@ public partial class LicenseViewModel : ViewModelBase
                 }
                 else
                 {
-                    SelectedKeyRecord = KeyRecords.FirstOrDefault();
+                    // 修复历史缺陷：外部临时 PEM 或无匹配密钥时绝不假选中 KeyRecords[0]，避免视觉与实际私钥错位。
+                    if (preferredId.HasValue && matched == null)
+                    {
+                        _applyingKeyRecord = true;
+                        try
+                        {
+                            Workspace.ActiveKeyId = null;
+                            Workspace.ActiveKeyName = string.Empty;
+                            Workspace.PrivateKey = string.Empty;
+                            Workspace.PublicKey = string.Empty;
+                        }
+                        finally
+                        {
+                            _applyingKeyRecord = false;
+                        }
+                    }
+
+                    SelectedKeyRecord = null;
                 }
             }
             finally
@@ -476,11 +592,21 @@ public partial class LicenseViewModel : ViewModelBase
 
         if (hasPriv)
         {
-            Workspace.PrivateKey = record.PrivateKey.Trim();
-            Workspace.ActiveKeyId = record.Id;
-            Workspace.ActiveKeyName = record.Name;
-            // 同步更新对应公钥（无公钥则清空旧公钥，避免跨密钥误校验）。
-            Workspace.PublicKey = hasPub ? record.PublicKey.Trim() : string.Empty;
+            _applyingKeyRecord = true;
+            try
+            {
+                Workspace.PrivateKey = record.PrivateKey.Trim();
+                Workspace.ActiveKeyId = record.Id;
+                Workspace.ActiveKeyName = record.Name;
+                // 同步更新对应公钥（无公钥则清空旧公钥，避免跨密钥误校验）。
+                Workspace.PublicKey = hasPub ? record.PublicKey.Trim() : string.Empty;
+            }
+            finally
+            {
+                _applyingKeyRecord = false;
+            }
+
+            _ = SaveLastActiveKeyPreferenceAsync(record.Id);
 
             if (!silent)
             {
@@ -498,6 +624,18 @@ public partial class LicenseViewModel : ViewModelBase
             {
                 SetStatus($"“{record.Name}”仅含公钥，已载入用于校验；签发授权请选用含私钥的记录。", StatusKind.Warning);
             }
+        }
+    }
+
+    private async Task SaveLastActiveKeyPreferenceAsync(Guid keyId)
+    {
+        try
+        {
+            await _preferences.SetAsync(PreferenceKeys.LastActiveKeyId, keyId.ToString("D"));
+        }
+        catch
+        {
+            // 偏好写入失败不影响当前签发操作。
         }
     }
 
@@ -596,9 +734,19 @@ public partial class LicenseViewModel : ViewModelBase
                 return;
             }
 
-            Workspace.PrivateKey = record.PrivateKey.Trim();
-            Workspace.ActiveKeyId = record.Id;
-            Workspace.ActiveKeyName = record.Name;
+            _applyingKeyRecord = true;
+            try
+            {
+                Workspace.PrivateKey = record.PrivateKey.Trim();
+                Workspace.ActiveKeyId = record.Id;
+                Workspace.ActiveKeyName = record.Name;
+            }
+            finally
+            {
+                _applyingKeyRecord = false;
+            }
+
+            _ = SaveLastActiveKeyPreferenceAsync(record.Id);
             SetStatus($"已仅应用“{record.Name}”的私钥。", StatusKind.Success);
             return;
         }
@@ -637,33 +785,74 @@ public partial class LicenseViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void DeduplicateMachineCodes()
+    {
+        if (!HasDuplicateMachineCodes)
+        {
+            return;
+        }
+
+        var removed = DuplicateMachineCodeCount;
+        Workspace.SerialNo = MachineCodeBatchParser.DeduplicateText(Workspace.SerialNo);
+        SetStatus($"已移除 {removed} 条重复机器码。", StatusKind.Success);
+    }
+
+    [RelayCommand]
     private async Task OpenPrivateKeyAsync()
     {
-        var text = await _files.PickTextFileAsync("选择私钥 PEM 文件");
+        var text = await _files.PickTextFileAsync("选择私钥 PEM 文件（临时载入）");
         if (text == null)
         {
             return;
         }
 
-        Workspace.PrivateKey = text.Trim();
-        Workspace.ActiveKeyId = null;
-        Workspace.ActiveKeyName = "外部导入私钥 PEM";
-        await _files.SaveAppDataTextAsync(PrivateKeyFileName, Workspace.PrivateKey);
-        SetStatus("私钥 PEM 已加载并保存到本机默认位置。", StatusKind.Success);
+        var check = RsaKeyValidator.ValidatePrivateKeyPem(text);
+        if (!check.IsValid)
+        {
+            SetStatus(check.Error ?? "私钥 PEM 文件格式无效。", StatusKind.Error);
+            return;
+        }
+
+        _applyingKeyRecord = true;
+        _suppressKeySelectionApply = true;
+        try
+        {
+            Workspace.PrivateKey = text.Trim();
+            Workspace.ActiveKeyId = null;
+            Workspace.ActiveKeyName = "临时导入私钥 PEM";
+            SelectedKeyRecord = null;
+            if (string.IsNullOrWhiteSpace(Workspace.PublicKey))
+            {
+                Workspace.PublicKey = RsaKeyValidator.DerivePublicKeyPem(text);
+            }
+        }
+        finally
+        {
+            _suppressKeySelectionApply = false;
+            _applyingKeyRecord = false;
+        }
+
+        SetStatus($"已临时载入 {check.KeySizeBits} 位私钥 PEM（未入库；如需长期加密保存与备份，请前往“密钥管理”导入）。", StatusKind.Success);
     }
 
     [RelayCommand]
     private async Task OpenPublicKeyAsync()
     {
-        var text = await _files.PickTextFileAsync("选择公钥 PEM 文件");
+        var text = await _files.PickTextFileAsync("选择公钥 PEM 文件（临时载入）");
         if (text == null)
         {
             return;
         }
 
+        var check = RsaKeyValidator.ValidatePublicKeyPem(text);
+        if (!check.IsValid)
+        {
+            SetStatus(check.Error ?? "公钥 PEM 文件格式无效。", StatusKind.Error);
+            return;
+        }
+
         Workspace.PublicKey = text.Trim();
-        await _files.SaveAppDataTextAsync(PublicKeyFileName, Workspace.PublicKey);
-        SetStatus("公钥 PEM 已加载（用于校验授权）。", StatusKind.Success);
+        SetStatus($"已临时载入 {check.KeySizeBits} 位校验公钥 PEM。", StatusKind.Success);
     }
 
     /// <summary>快捷设置授权期限：起始取今天（或已选未来起始），终止 = 起始 + N 个月。</summary>
@@ -676,14 +865,13 @@ public partial class LicenseViewModel : ViewModelBase
             return;
         }
 
-        var today = DateTime.Today;
-        var start = Workspace.StartDate.Date >= today ? Workspace.StartDate.Date : today;
+        var range = ValidityDateRules.ComputeDuration(Workspace.StartDate, months);
         Workspace.IsPermanent = false;
-        Workspace.StartDate = start;
-        Workspace.EndDate = start.AddMonths(months);
+        Workspace.StartDate = range.StartDate;
+        Workspace.EndDate = range.EndDate;
         ActiveDurationKey = months.ToString(CultureInfo.InvariantCulture);
         NotifyDurationStates();
-        SetStatus($"有效期已设为 {start:yyyy-MM-dd} 至 {Workspace.EndDate:yyyy-MM-dd}。", StatusKind.Info);
+        SetStatus($"有效期已设为 {range.StartDate:yyyy-MM-dd} 至 {range.EndDate:yyyy-MM-dd}。", StatusKind.Info);
     }
 
     [RelayCommand]
@@ -704,16 +892,16 @@ public partial class LicenseViewModel : ViewModelBase
             return;
         }
 
-        var machineCodes = SplitNonEmptyLines(Workspace.SerialNo);
-        if (machineCodes.Count == 0)
+        var batch = MachineCodeBatchParser.Parse(Workspace.SerialNo);
+        if (batch.TotalNonEmptyCount == 0)
         {
             SetStatus("请先填入或导入至少一条目标机器码（UGM3）。", StatusKind.Warning);
             return;
         }
 
-        if (InvalidMachineCodeCount > 0)
+        if (batch.InvalidCount > 0)
         {
-            SetStatus($"存在 {InvalidMachineCodeCount} 行无效机器码（{InvalidLinesDetail}），请修正后再签发。", StatusKind.Warning);
+            SetStatus($"存在 {batch.InvalidCount} 行无效机器码（{InvalidLinesDetail}），请修正后再签发。", StatusKind.Warning);
             return;
         }
 
@@ -723,15 +911,31 @@ public partial class LicenseViewModel : ViewModelBase
             return;
         }
 
+        var privCheck = RsaKeyValidator.ValidatePrivateKeyPem(Workspace.PrivateKey);
+        if (!privCheck.IsValid)
+        {
+            SetStatus(privCheck.Error ?? "当前签发私钥格式无效。", StatusKind.Error);
+            return;
+        }
+
         if (HasWarnDaysError)
         {
             SetStatus("提前预警天数格式无效：" + WarnDaysError, StatusKind.Warning);
             return;
         }
 
-        if (!Workspace.IsPermanent && Workspace.EndDate.Date <= Workspace.StartDate.Date)
+        if (!ValidityDateRules.IsDateRangeValid(Workspace.StartDate, Workspace.EndDate, Workspace.IsPermanent))
         {
-            SetStatus("授权终止日期必须晚于起始日期。", StatusKind.Warning);
+            SetStatus("授权终止日期不能早于起始日期。", StatusKind.Warning);
+            return;
+        }
+
+        var claimsResult = ClaimsSchemaEngine.ParseRawClaimsStrict(Workspace.ClaimsText);
+        if (!claimsResult.IsValid)
+        {
+            IsClaimsExpanded = true;
+            var firstErr = claimsResult.Errors[0].Message;
+            SetStatus($"扩展 Claims 存在格式错误，已阻止签发：{firstErr}", StatusKind.Error, autoDismiss: false);
             return;
         }
 
@@ -739,20 +943,18 @@ public partial class LicenseViewModel : ViewModelBase
         {
             IsBusy = true;
             VerificationReport = string.Empty;
-            var claims = ParseClaims(Workspace.ClaimsText, out _);
-            var startUtc = new DateTimeOffset(Workspace.StartDate.Date, TimeZoneInfo.Local.GetUtcOffset(Workspace.StartDate.Date)).ToUniversalTime();
-            DateTimeOffset? endUtc = Workspace.IsPermanent
-                ? null
-                : new DateTimeOffset(Workspace.EndDate.Date.AddDays(1).AddSeconds(-1), TimeZoneInfo.Local.GetUtcOffset(Workspace.EndDate.Date)).ToUniversalTime();
+            var claims = claimsResult.Claims;
+            var (startUtc, endUtc) = ValidityDateRules.ToUtcBounds(Workspace.StartDate, Workspace.EndDate, Workspace.IsPermanent);
+            var targetLines = batch.ValidUniqueLines;
 
             var issuedTokens = await Task.Run(() =>
             {
-                var list = new List<string>(machineCodes.Count);
-                foreach (var code in machineCodes)
+                var list = new List<string>(targetLines.Count);
+                foreach (var item in targetLines)
                 {
                     var request = new LicenseIssueRequest
                     {
-                        MachineCode = code,
+                        MachineCode = item.MachineCode,
                         Product = Workspace.Product,
                         Scope = Workspace.Scope,
                         Type = Workspace.LicenseType,
@@ -777,10 +979,11 @@ public partial class LicenseViewModel : ViewModelBase
                 ? "已生成 1 份 UGL3 授权"
                 : $"已批量生成 {issuedTokens.Count} 份 UGL3 授权";
 
+            var dedupSuffix = batch.DuplicateCount > 0 ? $"（已自动去重跳过 {batch.DuplicateCount} 条重复机器码）" : string.Empty;
             SetStatus(
                 issuedTokens.Count == 1
-                    ? "授权已生成，可直接点击“复制授权码”或“分享 / 导出文件”。"
-                    : $"已批量生成 {issuedTokens.Count} 份授权码（每行一份），可直接复制或导出交付。",
+                    ? $"授权已生成{dedupSuffix}，可直接点击“复制授权码”或“分享 / 导出文件”。"
+                    : $"已批量生成 {issuedTokens.Count} 份授权码{dedupSuffix}，可直接复制或导出交付。",
                 StatusKind.Success);
         }
         catch (Exception ex)
@@ -868,18 +1071,28 @@ public partial class LicenseViewModel : ViewModelBase
                 IsClaimsExpanded = true;
             }
 
-            // 无论是否已加载公钥，都从载荷中还原绑定的机器码，杜绝上一份旧机器码残留。
-            string? resolvedMachineCode = null;
+            // 还原文件中所有有效授权对应的机器码（避免打开批量文件时丢失除第 1 行外的其余设备）。
             var verified = false;
-            if (!string.IsNullOrWhiteSpace(Workspace.PublicKey))
+            var resolvedCodes = new List<string>(lines.Count);
+            for (var i = 0; i < lines.Count; i++)
             {
-                var check = LicenseCore.VerifySignatureAndMetadata(lines[0], Workspace.PublicKey);
-                verified = check.SignatureValid;
-                resolvedMachineCode = check.SerialNoDetail?.SerialNo;
+                string? code = null;
+                if (i == 0 && !string.IsNullOrWhiteSpace(Workspace.PublicKey))
+                {
+                    var check = LicenseCore.VerifySignatureAndMetadata(lines[0], Workspace.PublicKey);
+                    verified = check.SignatureValid;
+                    code = check.SerialNoDetail?.SerialNo;
+                }
+
+                var itemPayload = i == 0 ? payload : Signer.ParseLicense(lines[i]);
+                code ??= TryEncodeMachineCode(itemPayload?.Machine);
+                if (!string.IsNullOrWhiteSpace(code))
+                {
+                    resolvedCodes.Add(code);
+                }
             }
 
-            resolvedMachineCode ??= TryEncodeMachineCode(payload.Machine);
-            Workspace.SerialNo = resolvedMachineCode ?? string.Empty;
+            Workspace.SerialNo = string.Join(Environment.NewLine, resolvedCodes);
 
             LicenseOutputBadge = verified
                 ? $"已打开 {lines.Count} 份 · 签名有效"
@@ -1019,6 +1232,7 @@ public partial class LicenseViewModel : ViewModelBase
         OnPropertyChanged(nameof(ChecklistMachineText));
         OnPropertyChanged(nameof(ChecklistConfigText));
         OnPropertyChanged(nameof(GenerateButtonText));
+        OnPropertyChanged(nameof(CanGenerateLicense));
     }
 
     private void SyncOptionPickersFromWorkspace()
@@ -1048,26 +1262,30 @@ public partial class LicenseViewModel : ViewModelBase
 
     private void UpdateMachineCodeState(string serialNo)
     {
-        var lines = SplitNonEmptyLines(serialNo);
-        if (lines.Count == 0)
+        var batch = MachineCodeBatchParser.Parse(serialNo);
+        if (batch.TotalNonEmptyCount == 0)
         {
             ValidMachineCodeCount = 0;
             InvalidMachineCodeCount = 0;
+            DuplicateMachineCodeCount = 0;
             IsMachineCodeReady = false;
             HasMachineCodeError = false;
             InvalidLinesDetail = string.Empty;
-            MachineCodeSummary = "尚未加载机器码（支持单条或多行批量粘贴 UGM3 机器码）。";
+            DuplicateWarningText = string.Empty;
+            MachineCodeSummary = "尚未加载机器码（支持单条、多行或「设备标签,UGM3」批量粘贴）。";
         }
-        else if (lines.Count == 1)
+        else if (batch.TotalNonEmptyCount == 1)
         {
-            var detail = LicenseCore.GetSerialNoDetail(lines[0]);
-            if (detail == null)
+            var only = batch.Lines[0];
+            DuplicateMachineCodeCount = 0;
+            DuplicateWarningText = string.Empty;
+            if (!only.IsValid || only.Detail == null)
             {
                 ValidMachineCodeCount = 0;
                 InvalidMachineCodeCount = 1;
                 IsMachineCodeReady = false;
                 HasMachineCodeError = true;
-                InvalidLinesDetail = "第 1 行格式无法识别（需要 UGM3. 开头）。";
+                InvalidLinesDetail = only.Error ?? $"第 {only.LineNumber} 行格式无法识别（需要 UGM3. 开头）。";
                 MachineCodeSummary = "机器码格式无效，请检查是否粘贴完整。";
             }
             else
@@ -1077,57 +1295,95 @@ public partial class LicenseViewModel : ViewModelBase
                 IsMachineCodeReady = true;
                 HasMachineCodeError = false;
                 InvalidLinesDetail = string.Empty;
-                MachineCodeSummary = $"有效机器码 · 参与硬件 {detail.Components.Count} 项（{detail.MatchRequirementText}）：{detail.ComponentSummary}";
+                var labelPrefix = string.IsNullOrEmpty(only.TargetLabel) ? string.Empty : $"[{only.TargetLabel}] ";
+                MachineCodeSummary = $"{labelPrefix}有效机器码 · 参与硬件 {only.Detail.Components.Count} 项（{only.Detail.MatchRequirementText}）：{only.Detail.ComponentSummary}";
             }
         }
         else
         {
-            var invalidIndices = new List<int>();
-            var valid = 0;
-            for (var i = 0; i < lines.Count; i++)
-            {
-                if (LicenseCore.GetSerialNoDetail(lines[i]) != null)
-                {
-                    valid++;
-                }
-                else
-                {
-                    invalidIndices.Add(i + 1);
-                }
-            }
+            ValidMachineCodeCount = batch.ValidUniqueLines.Count;
+            InvalidMachineCodeCount = batch.InvalidCount;
+            DuplicateMachineCodeCount = batch.DuplicateCount;
+            IsMachineCodeReady = batch.ValidUniqueLines.Count > 0 && batch.InvalidCount == 0;
+            HasMachineCodeError = batch.InvalidCount > 0;
 
-            ValidMachineCodeCount = valid;
-            InvalidMachineCodeCount = invalidIndices.Count;
-            IsMachineCodeReady = valid > 0 && invalidIndices.Count == 0;
-            HasMachineCodeError = invalidIndices.Count > 0;
-
-            if (invalidIndices.Count == 0)
+            if (batch.InvalidCount == 0)
             {
                 InvalidLinesDetail = string.Empty;
-                MachineCodeSummary = $"批量模式：已识别 {valid} 台有效 UGM3 机器码，将一次性批量签发。";
+                MachineCodeSummary = batch.DuplicateCount > 0
+                    ? $"批量模式：已识别 {batch.ValidUniqueLines.Count} 台唯一有效机器码，另检测到 {batch.DuplicateCount} 条重复行。"
+                    : $"批量模式：已识别 {batch.ValidUniqueLines.Count} 台有效 UGM3 机器码，将一次性批量签发。";
             }
             else
             {
-                var shown = string.Join("、", invalidIndices.Take(5));
-                var more = invalidIndices.Count > 5 ? $" 等 {invalidIndices.Count} 行" : string.Empty;
-                InvalidLinesDetail = $"第 {shown}{more} 行格式无效（需以 UGM3. 开头）。";
-                MachineCodeSummary = $"批量模式：共 {lines.Count} 行，有效 {valid} 行，无效 {invalidIndices.Count} 行。";
+                var shown = string.Join("、", batch.InvalidLines.Take(5).Select(l => l.LineNumber));
+                var more = batch.InvalidCount > 5 ? $" 等 {batch.InvalidCount} 行" : string.Empty;
+                InvalidLinesDetail = $"第 {shown}{more} 行格式无效（需以 UGM3. 开头，已按编辑器真实行号定位）。";
+                MachineCodeSummary = $"批量模式：共 {batch.TotalNonEmptyCount} 行，有效唯一 {batch.ValidUniqueLines.Count} 台，无效 {batch.InvalidCount} 行。";
+            }
+
+            if (batch.DuplicateCount > 0)
+            {
+                var dupPreview = string.Join("、", batch.DuplicateLines.Take(4).Select(d => $"第 {d.LineNumber} 行（同第 {d.DuplicateOfLineNumber} 行）"));
+                var moreDup = batch.DuplicateCount > 4 ? $" 等 {batch.DuplicateCount} 条" : string.Empty;
+                DuplicateWarningText = $"⚠ 检测到重复机器码：{dupPreview}{moreDup}（可点“去重”清理，签发时亦会自动跳过重复项）。";
+            }
+            else
+            {
+                DuplicateWarningText = string.Empty;
             }
         }
 
         OnPropertyChanged(nameof(ChecklistMachineText));
         OnPropertyChanged(nameof(GenerateButtonText));
+        OnPropertyChanged(nameof(CanGenerateLicense));
     }
 
     private void UpdateClaimsState(string? text)
     {
-        var claims = ParseClaims(text, out var warnings);
-        ClaimsHeaderText = claims.Count > 0
-            ? $"扩展 Claims（{claims.Count} 项生效）"
+        var result = ClaimsSchemaEngine.ParseRawClaimsStrict(text);
+        HasClaimsBlockingError = !result.IsValid;
+        if (!result.IsValid)
+        {
+            ClaimsHeaderText = $"扩展 Claims（存在 {result.Errors.Count} 处错误）";
+            ClaimsValidationHint = "⚠ " + string.Join("；", result.Errors.Take(3).Select(e => e.Message))
+                + (result.Errors.Count > 3 ? $" 等 {result.Errors.Count} 处错误（修正后方可签发）" : "（修正后方可签发）");
+            return;
+        }
+
+        var emptyValueKeys = ExtractEmptyValueClaimKeys(text);
+        ClaimsHeaderText = result.Claims.Count > 0
+            ? $"扩展 Claims（{result.Claims.Count} 项生效）"
             : "扩展 Claims（可选）";
-        ClaimsValidationHint = warnings.Count > 0
-            ? string.Join("；", warnings.Take(3)) + (warnings.Count > 3 ? $" 等 {warnings.Count} 处将被忽略。" : "（签发时将忽略空值或无效行）")
+        ClaimsValidationHint = emptyValueKeys.Count > 0
+            ? $"提示：{string.Join("、", emptyValueKeys.Take(3))} 留空，签发时将自动省略不写入。"
             : string.Empty;
+    }
+
+    private static List<string> ExtractEmptyValueClaimKeys(string? text)
+    {
+        var keys = new List<string>();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return keys;
+        }
+
+        foreach (var raw in text.Split(['\r', '\n']))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var eq = line.IndexOf('=');
+            if (eq > 0 && line[(eq + 1)..].Trim().Length == 0)
+            {
+                keys.Add(line[..eq].Trim());
+            }
+        }
+
+        return keys;
     }
 
     private string MatchDurationPreset()
@@ -1170,45 +1426,6 @@ public partial class LicenseViewModel : ViewModelBase
                 .Select(l => l.Trim())
                 .Where(l => l.Length > 0)
                 .ToList();
-
-    private static Dictionary<string, string> ParseClaims(string? text, out List<string> warnings)
-    {
-        warnings = new List<string>();
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return map;
-        }
-
-        var rawLines = text.Split(['\r', '\n']);
-        for (var i = 0; i < rawLines.Length; i++)
-        {
-            var line = rawLines[i].Trim();
-            if (line.Length == 0)
-            {
-                continue;
-            }
-
-            var idx = line.IndexOf('=');
-            if (idx <= 0)
-            {
-                warnings.Add($"第 {i + 1} 行缺少“=”");
-                continue;
-            }
-
-            var key = line[..idx].Trim();
-            var value = line[(idx + 1)..].Trim();
-            if (key.Length == 0 || value.Length == 0)
-            {
-                warnings.Add($"第 {i + 1} 行“{line}”未填写值");
-                continue;
-            }
-
-            map[key] = value;
-        }
-
-        return map;
-    }
 
     private static string FormatClaims(Dictionary<string, string>? claims)
     {

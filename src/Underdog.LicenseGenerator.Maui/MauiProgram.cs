@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Handlers;
+using Underdog.LicenseGenerator.Core.Security;
+using Underdog.LicenseGenerator.Core.Storage;
 using Underdog.LicenseGenerator.Maui.Services;
 using Underdog.LicenseGenerator.Maui.ViewModels;
 using Underdog.LicenseGenerator.Maui.Views;
@@ -23,6 +25,17 @@ public static class MauiProgram
                 fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
                 fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             });
+
+        var dbPath = Path.Combine(FileSystem.AppDataDirectory, "license_workspace.db");
+        builder.Services.AddSingleton(_ => new WorkspaceDatabase(dbPath));
+        builder.Services.AddSingleton<ISecretProtector>(_ => PlatformSecretProtectorFactory.Create());
+        builder.Services.AddSingleton<IKeyRepository, SqliteKeyRepository>();
+        builder.Services.AddSingleton<IPreferenceStore, SqlitePreferenceStore>();
+        builder.Services.AddSingleton(sp => new LegacyDataMigrator(
+            FileSystem.AppDataDirectory,
+            sp.GetRequiredService<IKeyRepository>(),
+            sp.GetRequiredService<IPreferenceStore>()));
+        builder.Services.AddSingleton<WorkspaceInitializer>();
 
         builder.Services.AddSingleton<IFileService, MauiFileService>();
         builder.Services.AddSingleton<IKeyStore, KeyStoreService>();

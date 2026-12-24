@@ -374,8 +374,8 @@ AGENTS.md
 # Published APK / local build artifacts
 artifacts/
 
-# Local AI handoff (must never be committed or pushed)
+# Local AI handoff & dev docs (must never be committed or pushed)
 doc/HANDOFF.md
 HANDOFF.md
 doc/prototype
-/doc/PRD-码上授权-UI重构.md
+doc/dev/

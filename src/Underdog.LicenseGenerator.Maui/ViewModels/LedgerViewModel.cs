@@ -322,13 +322,21 @@ public partial class LedgerViewModel : ViewModelBase
         try
         {
             var r = SelectedItem.Record;
-            var namePrefix = string.IsNullOrWhiteSpace(r.CustomerName) ? r.ProductCode : r.CustomerName;
-            if (string.IsNullOrWhiteSpace(namePrefix)) namePrefix = "license";
-            var labelPart = string.IsNullOrWhiteSpace(r.TargetLabel) ? string.Empty : "_" + r.TargetLabel;
-            var rawFileName = $"{namePrefix}_{r.Scope}{labelPart}_{r.IssuedAtUtc.ToLocalTime():yyyyMMdd}.lic";
-            var safeFileName = SanitizeFileName(rawFileName);
-            await _files.ShareTextFileAsync(safeFileName, r.LicenseToken, "重新导出授权文件");
-            SetStatus($"已导出历史授权文件：{safeFileName}。", StatusKind.Success);
+            var suggestedName = LicenseDeliveryPackager.BuildDefaultFileName(
+                r.CustomerName,
+                r.ProductCode,
+                r.Scope,
+                count: 1,
+                singleTargetLabel: r.TargetLabel,
+                extension: ".lic",
+                date: r.IssuedAtUtc.ToLocalTime().Date);
+            var saved = await _files.SaveTextFileAsync(suggestedName, r.LicenseToken, "授权文件", ".lic");
+            if (saved != null)
+            {
+                SetStatus(
+                    OperatingSystem.IsWindows() ? $"已保存历史授权文件：{saved}" : $"已导出历史授权文件：{suggestedName}",
+                    StatusKind.Success);
+            }
         }
         catch (Exception ex)
         {

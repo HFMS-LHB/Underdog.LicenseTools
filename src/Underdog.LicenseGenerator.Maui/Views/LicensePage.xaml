@@ -132,18 +132,28 @@
                                     <Label Style="{StaticResource SectionTitle}" Text="目标机器码（UGM3）" />
                                     <Label Style="{StaticResource Hint}" Text="粘贴单条机器码，或每行一条批量签发。" />
                                 </VerticalStackLayout>
-                                <HorizontalStackLayout Grid.Column="2" Spacing="6" VerticalOptions="Center">
+                                <FlexLayout Grid.Column="2" Direction="Row" JustifyContent="End" Wrap="Wrap">
                                     <Button
+                                        Margin="0,0,6,2"
+                                        Command="{Binding ImportTableFileCommand}"
+                                        IsEnabled="{Binding IsNotBusy}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="导入表格 (.xlsx/.csv)" />
+                                    <Button
+                                        Margin="0,0,6,2"
                                         Command="{Binding OpenMachineCodeCommand}"
                                         IsEnabled="{Binding IsNotBusy}"
                                         Style="{StaticResource SecondaryButton}"
-                                        Text="打开文件" />
+                                        Text="打开文本" />
                                     <Button
+                                        Margin="0,0,6,2"
                                         Command="{Binding CopySerialNoCommand}"
                                         IsEnabled="{Binding HasSerialNo}"
+                                        IsVisible="{Binding IsTextInputMode}"
                                         Style="{StaticResource GhostButton}"
                                         Text="复制" />
                                     <Button
+                                        Margin="0,0,6,2"
                                         Command="{Binding DeduplicateMachineCodesCommand}"
                                         IsVisible="{Binding HasDuplicateMachineCodes}"
                                         Style="{StaticResource GhostButton}"
@@ -153,58 +163,198 @@
                                         IsVisible="{Binding HasSerialNo}"
                                         Style="{StaticResource GhostButton}"
                                         Text="清空" />
-                                </HorizontalStackLayout>
+                                </FlexLayout>
                             </Grid>
 
-                            <Editor
-                                HeightRequest="96"
-                                Placeholder="粘贴单条或多行（每行一条）UGM3. 机器码..."
-                                Style="{StaticResource CodeEditor}"
-                                Text="{Binding Workspace.SerialNo, Mode=TwoWay}" />
+                            <!--  模式 A：文本单条 / 多行粘贴  -->
+                            <VerticalStackLayout IsVisible="{Binding IsTextInputMode}" Spacing="8">
+                                <Editor
+                                    HeightRequest="96"
+                                    Placeholder="粘贴单条或多行（每行一条或「设备编号,UGM3...」）机器码..."
+                                    Style="{StaticResource CodeEditor}"
+                                    Text="{Binding Workspace.SerialNo, Mode=TwoWay}" />
 
-                            <Label Style="{StaticResource Hint}" Text="{Binding MachineCodeSummary}">
-                                <Label.Triggers>
-                                    <DataTrigger Binding="{Binding IsMachineCodeReady}" TargetType="Label" Value="True">
-                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding HasMachineCodeError}" TargetType="Label" Value="True">
-                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
-                                    </DataTrigger>
-                                </Label.Triggers>
-                            </Label>
+                                <Label Style="{StaticResource Hint}" Text="{Binding MachineCodeSummary}">
+                                    <Label.Triggers>
+                                        <DataTrigger Binding="{Binding IsMachineCodeReady}" TargetType="Label" Value="True">
+                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasMachineCodeError}" TargetType="Label" Value="True">
+                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
 
-                            <Label
-                                IsVisible="{Binding HasInvalidLinesDetail}"
-                                Style="{StaticResource ErrorText}"
-                                Text="{Binding InvalidLinesDetail}" />
+                                <Label
+                                    IsVisible="{Binding HasInvalidLinesDetail}"
+                                    Style="{StaticResource ErrorText}"
+                                    Text="{Binding InvalidLinesDetail}" />
 
-                            <Label
-                                IsVisible="{Binding HasDuplicateMachineCodes}"
-                                Style="{StaticResource WarningText}"
-                                Text="{Binding DuplicateWarningText}" />
+                                <Label
+                                    IsVisible="{Binding HasDuplicateMachineCodes}"
+                                    Style="{StaticResource WarningText}"
+                                    Text="{Binding DuplicateWarningText}" />
 
-                            <!--  全端 UGM3 硬件因子明细查看（Android 与 Windows 通用）  -->
-                            <VerticalStackLayout IsVisible="{Binding HasSingleMachineDetail}" Spacing="6">
-                                <Button
-                                    Command="{Binding ToggleMachineDetailCommand}"
-                                    HorizontalOptions="Start"
-                                    Style="{StaticResource GhostButton}"
-                                    Text="{Binding MachineDetailToggleText}" />
-                                <Border IsVisible="{Binding IsMachineDetailExpanded}" Style="{StaticResource SubCard}">
+                                <!--  全端 UGM3 硬件因子明细查看（Android 与 Windows 通用）  -->
+                                <VerticalStackLayout IsVisible="{Binding HasSingleMachineDetail}" Spacing="6">
+                                    <Button
+                                        Command="{Binding ToggleMachineDetailCommand}"
+                                        HorizontalOptions="Start"
+                                        Style="{StaticResource GhostButton}"
+                                        Text="{Binding MachineDetailToggleText}" />
+                                    <Border IsVisible="{Binding IsMachineDetailExpanded}" Style="{StaticResource SubCard}">
+                                        <VerticalStackLayout
+                                            BindableLayout.ItemsSource="{Binding HardwareFactors}"
+                                            Spacing="4">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:HardwareFactorItem">
+                                                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                                                        <Label FontAttributes="Bold" FontFamily="Consolas" FontSize="11.5" Text="{Binding Code}" />
+                                                        <Label Grid.Column="1" FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding DisplayName}" />
+                                                        <Label Grid.Column="2" FontFamily="Consolas" FontSize="11.5" LineBreakMode="MiddleTruncation" Text="{Binding Value}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+
+                            <!--  模式 B：CSV / Excel 批量列映射与预览工作台  -->
+                            <VerticalStackLayout IsVisible="{Binding IsTableImportActive}" Spacing="10">
+                                <Border Style="{StaticResource InfoCallout}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label FontAttributes="Bold" FontSize="12.5" Text="{Binding TableFileName, StringFormat='已载入表格：{0}'}" />
+                                            <Label FontSize="12" Style="{StaticResource Hint}" Text="{Binding TableImportSummary}" />
+                                        </VerticalStackLayout>
+                                        <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                            <Button
+                                                Command="{Binding ToggleTableMappingExpandedCommand}"
+                                                Style="{StaticResource GhostButton}"
+                                                Text="{Binding TableMappingToggleText}" />
+                                            <Button
+                                                Command="{Binding ExitTableImportCommand}"
+                                                Style="{StaticResource GhostButton}"
+                                                Text="退出表格" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <!--  列映射配置区  -->
+                                <Border IsVisible="{Binding IsTableMappingExpanded}" Style="{StaticResource SubCard}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <VerticalStackLayout IsVisible="{Binding HasMultipleTableSheets}" Spacing="4">
+                                            <Label Style="{StaticResource FieldLabel}" Text="Excel 工作表（Sheet）" />
+                                            <Picker
+                                                HorizontalOptions="Fill"
+                                                ItemsSource="{Binding TableSheetNames}"
+                                                SelectedItem="{Binding SelectedTableSheetName, Mode=TwoWay}" />
+                                        </VerticalStackLayout>
+
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                            <VerticalStackLayout Spacing="4">
+                                                <Label Style="{StaticResource FieldLabel}" Text="机器码列（UGM3）*" />
+                                                <Picker
+                                                    HorizontalOptions="Fill"
+                                                    ItemsSource="{Binding TableMachineColumnOptions}"
+                                                    SelectedItem="{Binding SelectedTableMachineColumn, Mode=TwoWay}" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                                <Label Style="{StaticResource FieldLabel}" Text="设备编号 / 标签列（可选）" />
+                                                <Picker
+                                                    HorizontalOptions="Fill"
+                                                    ItemsSource="{Binding TableOptionalColumnOptions}"
+                                                    SelectedItem="{Binding SelectedTableLabelColumn, Mode=TwoWay}" />
+                                            </VerticalStackLayout>
+                                        </Grid>
+
+                                        <VerticalStackLayout IsVisible="{Binding HasTableClaimMappings}" Spacing="6">
+                                            <Label Style="{StaticResource FieldLabel}" Text="单行覆写 Claims 列映射（可选，表格非空值将覆盖该行对应 Claim）" />
+                                            <VerticalStackLayout
+                                                BindableLayout.ItemsSource="{Binding TableClaimMappings}"
+                                                Spacing="6">
+                                                <BindableLayout.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:TabularClaimColumnMappingItem">
+                                                        <Grid ColumnDefinitions="0.9*,1.1*" ColumnSpacing="8">
+                                                            <Label FontSize="12" Text="{Binding DisplayLabel}" VerticalOptions="Center" />
+                                                            <Picker
+                                                                Grid.Column="1"
+                                                                HorizontalOptions="Fill"
+                                                                ItemsSource="{Binding ColumnChoices}"
+                                                                SelectedItem="{Binding SelectedColumn, Mode=TwoWay}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </BindableLayout.ItemTemplate>
+                                            </VerticalStackLayout>
+                                        </VerticalStackLayout>
+
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                                <CheckBox IsChecked="{Binding IgnoreReservedTableClaimValues, Mode=TwoWay}" VerticalOptions="Center" />
+                                                <Label FontSize="12" Style="{StaticResource Hint}" Text="忽略表格中保留字（如 default）并回退方案/客户默认" VerticalOptions="Center" />
+                                            </HorizontalStackLayout>
+                                            <Button
+                                                Grid.Column="1"
+                                                Command="{Binding SaveImportMappingToProfileCommand}"
+                                                IsVisible="{Binding HasActiveProductProfile}"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Text="保存到当前方案"
+                                                VerticalOptions="Center" />
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                </Border>
+
+                                <!--  行预览与勾选区  -->
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                    <Label FontSize="12" Style="{StaticResource FieldLabel}" Text="{Binding SelectedTableReadyCount, StringFormat='待签发设备预览（已勾选 {0} 台）'}" VerticalOptions="Center" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{Binding SelectAllReadyTableRowsCommand}"
+                                        Style="{StaticResource GhostButton}"
+                                        Text="全选就绪" />
+                                    <Button
+                                        Grid.Column="2"
+                                        Command="{Binding UnselectAllTableRowsCommand}"
+                                        Style="{StaticResource GhostButton}"
+                                        Text="取消全选" />
+                                </Grid>
+
+                                <ScrollView MaximumHeightRequest="240">
                                     <VerticalStackLayout
-                                        BindableLayout.ItemsSource="{Binding HardwareFactors}"
-                                        Spacing="4">
+                                        BindableLayout.ItemsSource="{Binding TablePreviewRows}"
+                                        Spacing="6">
                                         <BindableLayout.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:HardwareFactorItem">
-                                                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
-                                                    <Label FontAttributes="Bold" FontFamily="Consolas" FontSize="11.5" Text="{Binding Code}" />
-                                                    <Label Grid.Column="1" FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding DisplayName}" />
-                                                    <Label Grid.Column="2" FontFamily="Consolas" FontSize="11.5" LineBreakMode="MiddleTruncation" Text="{Binding Value}" />
-                                                </Grid>
+                                            <DataTemplate x:DataType="vm:TabularPreviewRowItem">
+                                                <Border Style="{StaticResource SubCard}">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                        <CheckBox
+                                                            IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                            IsEnabled="{Binding IsReady}"
+                                                            VerticalOptions="Center" />
+                                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                            <HorizontalStackLayout Spacing="6">
+                                                                <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding RowBadgeText}" VerticalOptions="Center" />
+                                                                <Label FontAttributes="Bold" FontSize="12.5" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding TitleText}" VerticalOptions="Center" />
+                                                            </HorizontalStackLayout>
+                                                            <Label FontSize="11.5" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding DetailText}" />
+                                                        </VerticalStackLayout>
+                                                        <Label Grid.Column="2" FontSize="11" Style="{StaticResource Hint}" Text="{Binding StatusBadgeText}" VerticalOptions="Center">
+                                                            <Label.Triggers>
+                                                                <DataTrigger Binding="{Binding IsReady}" TargetType="Label" Value="True">
+                                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsInvalid}" TargetType="Label" Value="True">
+                                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                                                </DataTrigger>
+                                                            </Label.Triggers>
+                                                        </Label>
+                                                    </Grid>
+                                                </Border>
                                             </DataTemplate>
                                         </BindableLayout.ItemTemplate>
                                     </VerticalStackLayout>
-                                </Border>
+                                </ScrollView>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
@@ -794,7 +944,19 @@
                                     Command="{Binding ShareLicenseCommand}"
                                     IsEnabled="{Binding HasLicenseCode}"
                                     Style="{StaticResource SecondaryButton}"
-                                    Text="分享 / 导出文件" />
+                                    Text="导出 .lic" />
+                                <Button
+                                    Margin="0,0,8,4"
+                                    Command="{Binding ExportPerDeviceZipCommand}"
+                                    IsEnabled="{Binding HasLicenseCode}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="分设备 .zip" />
+                                <Button
+                                    Margin="0,0,8,4"
+                                    Command="{Binding ExportManifestExcelCommand}"
+                                    IsEnabled="{Binding HasLicenseCode}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="对照表 .xlsx" />
                                 <Button
                                     Margin="0,0,8,4"
                                     Command="{Binding ParsePastedLicenseCommand}"

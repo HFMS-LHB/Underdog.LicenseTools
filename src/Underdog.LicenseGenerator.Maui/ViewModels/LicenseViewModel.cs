@@ -46,6 +46,10 @@ public partial class LicenseViewModel : ViewModelBase
     private bool _suppressScopeClaimRebuild;
     private DateTime? _renewalBaseEndDate;
     private readonly Dictionary<string, Guid> _renewalSourceRecordByMachineCode = new(StringComparer.Ordinal);
+    private byte[]? _importedTableBytes;
+    private TabularFileData? _importedTableData;
+    private bool _suppressTableMappingRebuild;
+    private List<IssuedLicenseArtifact> _lastIssuedArtifacts = new();
 
     public LicenseViewModel(
         IFileService files,
@@ -113,6 +117,11 @@ public partial class LicenseViewModel : ViewModelBase
     public ObservableCollection<HardwareFactorItem> HardwareFactors { get; } = new();
     public ObservableCollection<StructuredClaimFieldItem> StructuredClaimFields { get; } = new();
     public ObservableCollection<CustomClaimEntryItem> CustomClaimEntries { get; } = new();
+    public ObservableCollection<string> TableSheetNames { get; } = new();
+    public ObservableCollection<string> TableMachineColumnOptions { get; } = new();
+    public ObservableCollection<string> TableOptionalColumnOptions { get; } = new();
+    public ObservableCollection<TabularClaimColumnMappingItem> TableClaimMappings { get; } = new();
+    public ObservableCollection<TabularPreviewRowItem> TablePreviewRows { get; } = new();
 
     public NamedOption[] ScopeOptions { get; }
 
@@ -321,26 +330,44 @@ public partial class LicenseViewModel : ViewModelBase
 
     public bool CanGenerateLicense =>
         IsNotBusy
-        && IsMachineCodeReady
+        && (IsTableImportActive ? SelectedTableReadyCount > 0 : IsMachineCodeReady)
         && HasPrivateKey
         && !HasWarnDaysError
         && IsDateRangeValid
         && !HasClaimsBlockingError;
 
-    public string ChecklistMachineText => ValidMachineCodeCount == 0
-        ? (InvalidMachineCodeCount > 0 ? $"机器码无效（{InvalidMachineCodeCount} 行错误）" : "待填入目标机器码（UGM3）")
-        : (InvalidMachineCodeCount > 0
-            ? $"有效 {ValidMachineCodeCount} 台，{InvalidMachineCodeCount} 行格式无效"
-            : (ValidMachineCodeCount == 1
-                ? (DuplicateMachineCodeCount > 0 ? $"已就绪 · 1 台唯一机器码（含 {DuplicateMachineCodeCount} 条重复将自动去重）" : "已就绪 · 1 台有效机器码")
-                : (DuplicateMachineCodeCount > 0 ? $"已就绪 · 批量 {ValidMachineCodeCount} 台唯一（另含 {DuplicateMachineCodeCount} 条重复）" : $"已就绪 · 批量 {ValidMachineCodeCount} 台")));
+    public string ChecklistMachineText
+    {
+        get
+        {
+            if (IsTableImportActive)
+            {
+                return SelectedTableReadyCount > 0
+                    ? $"表格批量就绪 · 已勾选 {SelectedTableReadyCount} 台设备"
+                    : "表格导入未勾选任何就绪设备";
+            }
+
+            return ValidMachineCodeCount == 0
+                ? (InvalidMachineCodeCount > 0 ? $"机器码无效（{InvalidMachineCodeCount} 行错误）" : "待填入目标机器码（UGM3）")
+                : (InvalidMachineCodeCount > 0
+                    ? $"有效 {ValidMachineCodeCount} 台，{InvalidMachineCodeCount} 行格式无效"
+                    : (ValidMachineCodeCount == 1
+                        ? (DuplicateMachineCodeCount > 0 ? $"已就绪 · 1 台唯一机器码（含 {DuplicateMachineCodeCount} 条重复将自动去重）" : "已就绪 · 1 台有效机器码")
+                        : (DuplicateMachineCodeCount > 0 ? $"已就绪 · 批量 {ValidMachineCodeCount} 台唯一（另含 {DuplicateMachineCodeCount} 条重复）" : $"已就绪 · 批量 {ValidMachineCodeCount} 台")));
+        }
+    }
 
     public string ChecklistConfigText =>
         $"{SelectedScopeOption.Label} · {SelectedLicenseTypeOption.Label} · {(Workspace.IsPermanent ? "永久有效" : $"{Workspace.StartDate:yyyy-MM-dd} ~ {Workspace.EndDate:yyyy-MM-dd}")}";
 
-    public string GenerateButtonText => ValidMachineCodeCount > 1
-        ? $"批量生成 {ValidMachineCodeCount} 份授权"
-        : "生成授权";
+    public string GenerateButtonText
+    {
+        get
+        {
+            var count = IsTableImportActive ? SelectedTableReadyCount : ValidMachineCodeCount;
+            return count > 1 ? $"批量生成 {count} 份授权" : "生成授权";
+        }
+    }
 
     [ObservableProperty]
     public partial string LicenseOutputBadge { get; set; }
@@ -365,6 +392,74 @@ public partial class LicenseViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool SkipLedgerRecording { get; set; }
+
+    // ----- M4 表格批量导入与列映射状态 -----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTextInputMode))]
+    [NotifyPropertyChangedFor(nameof(ChecklistMachineText))]
+    [NotifyPropertyChangedFor(nameof(GenerateButtonText))]
+    [NotifyPropertyChangedFor(nameof(CanGenerateLicense))]
+    public partial bool IsTableImportActive { get; set; }
+
+    public bool IsTextInputMode => !IsTableImportActive;
+
+    [ObservableProperty]
+    public partial string TableFileName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TableImportSummary { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? SelectedTableSheetName { get; set; }
+
+    public bool HasMultipleTableSheets => TableSheetNames.Count > 1;
+
+    [ObservableProperty]
+    public partial string? SelectedTableMachineColumn { get; set; }
+
+    [ObservableProperty]
+    public partial string? SelectedTableLabelColumn { get; set; }
+
+    [ObservableProperty]
+    public partial bool IgnoreReservedTableClaimValues { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TableMappingToggleText))]
+    public partial bool IsTableMappingExpanded { get; set; } = true;
+
+    public string TableMappingToggleText => IsTableMappingExpanded ? "收起列映射 ▲" : "展开列映射 ▼";
+
+    public bool HasTableClaimMappings => TableClaimMappings.Count > 0;
+
+    public int SelectedTableReadyCount => IsTableImportActive
+        ? TablePreviewRows.Count(r => r.IsSelected && r.IsReady)
+        : 0;
+
+    partial void OnSelectedTableSheetNameChanged(string? value)
+    {
+        if (_suppressTableMappingRebuild || !IsTableImportActive || _importedTableBytes == null || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        LoadTabularSheet(_importedTableBytes, TableFileName, value);
+    }
+
+    partial void OnSelectedTableMachineColumnChanged(string? value)
+    {
+        if (!_suppressTableMappingRebuild && IsTableImportActive) RebuildTablePreview();
+    }
+
+    partial void OnSelectedTableLabelColumnChanged(string? value)
+    {
+        if (!_suppressTableMappingRebuild && IsTableImportActive) RebuildTablePreview();
+    }
+
+    partial void OnIgnoreReservedTableClaimValuesChanged(bool value)
+    {
+        if (!_suppressTableMappingRebuild && IsTableImportActive) RebuildTablePreview();
+    }
 
     partial void OnSelectedScopeOptionChanged(NamedOption value)
     {
@@ -1282,6 +1377,11 @@ public partial class LicenseViewModel : ViewModelBase
 
         ApplyActiveScopePresetAndRebuildClaims(applyScopeDefaults: false, explicitClaimsOverride: primary.Claims);
 
+        if (IsTableImportActive)
+        {
+            ExitTableImport();
+        }
+
         if (handoff.IsRenewalMode)
         {
             _renewalSourceRecordByMachineCode.Clear();
@@ -1355,6 +1455,8 @@ public partial class LicenseViewModel : ViewModelBase
         Workspace.Customer = string.Empty;
         Workspace.SerialNo = string.Empty;
         Workspace.LicenseCode = string.Empty;
+        _lastIssuedArtifacts.Clear();
+        ExitTableImport();
         VerificationReport = string.Empty;
         LicenseOutputBadge = "尚未生成";
 
@@ -1551,8 +1653,253 @@ public partial class LicenseViewModel : ViewModelBase
             return;
         }
 
+        ExitTableImport();
         Workspace.SerialNo = text.Trim();
         SetStatus("机器码文件已加载。", StatusKind.Success);
+    }
+
+    [RelayCommand]
+    private async Task ImportTableFileAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            var picked = await _files.PickFileBytesAsync("选择 CSV 或 Excel (.xlsx) 设备机器码表格", ".xlsx", ".csv");
+            if (picked == null)
+            {
+                return;
+            }
+
+            _importedTableBytes = picked.Bytes;
+            TableFileName = picked.FileName;
+            LoadTabularSheet(picked.Bytes, picked.FileName, sheetName: null);
+        }
+        catch (Exception ex)
+        {
+            SetStatus("读取表格文件失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    [RelayCommand]
+    private void ExitTableImport()
+    {
+        _importedTableBytes = null;
+        _importedTableData = null;
+        TableFileName = string.Empty;
+        TableImportSummary = string.Empty;
+        TableSheetNames.Clear();
+        TableMachineColumnOptions.Clear();
+        TableOptionalColumnOptions.Clear();
+        TableClaimMappings.Clear();
+        TablePreviewRows.Clear();
+        IsTableImportActive = false;
+        OnPropertyChanged(nameof(HasMultipleTableSheets));
+        OnPropertyChanged(nameof(HasTableClaimMappings));
+        NotifyTableCountsChanged();
+    }
+
+    [RelayCommand]
+    private void ToggleTableMappingExpanded() => IsTableMappingExpanded = !IsTableMappingExpanded;
+
+    [RelayCommand]
+    private void SelectAllReadyTableRows()
+    {
+        foreach (var row in TablePreviewRows)
+        {
+            if (row.IsReady) row.IsSelected = true;
+        }
+
+        NotifyTableCountsChanged();
+    }
+
+    [RelayCommand]
+    private void UnselectAllTableRows()
+    {
+        foreach (var row in TablePreviewRows)
+        {
+            row.IsSelected = false;
+        }
+
+        NotifyTableCountsChanged();
+    }
+
+    [RelayCommand]
+    private async Task SaveImportMappingToProfileAsync()
+    {
+        var profile = ActiveProductProfile;
+        if (profile == null)
+        {
+            SetStatus("请先选定一个产品方案，再保存列映射预设。", StatusKind.Warning);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(SelectedTableMachineColumn))
+        {
+            SetStatus("请先选择“机器码列”再保存映射预设。", StatusKind.Warning);
+            return;
+        }
+
+        try
+        {
+            var mapping = BuildCurrentImportMappingPreset();
+            mapping.Name = $"{profile.ProductCode}-{Workspace.Scope} 表格映射";
+
+            profile.ImportMappings ??= new List<ImportMappingPreset>();
+            profile.ImportMappings.RemoveAll(m =>
+                string.Equals(m.Scope, mapping.Scope, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(m.MachineCodeColumn, mapping.MachineCodeColumn, StringComparison.OrdinalIgnoreCase));
+            profile.ImportMappings.Insert(0, mapping);
+            profile.UpdatedAtUtc = DateTimeOffset.UtcNow;
+
+            await _profileStore.UpsertAsync(profile);
+            SetStatus($"已将当前列映射保存到方案「{profile.Name}」，下次导入同名表头表格将自动匹配。", StatusKind.Success);
+        }
+        catch (Exception ex)
+        {
+            SetStatus("保存列映射失败：" + ex.Message, StatusKind.Error);
+        }
+    }
+
+    private void LoadTabularSheet(byte[] bytes, string fileName, string? sheetName)
+    {
+        var data = TabularBatchImportService.ReadTable(bytes, fileName, sheetName);
+        if (data.Headers.Count == 0)
+        {
+            SetStatus($"表格「{fileName}」没有读取到有效表头行。", StatusKind.Warning);
+            return;
+        }
+
+        _importedTableData = data;
+        var suggestion = TabularBatchImportService.SuggestMapping(data.Headers, ActiveProductProfile, Workspace.Scope);
+
+        _suppressTableMappingRebuild = true;
+        try
+        {
+            TableSheetNames.Clear();
+            foreach (var s in data.SheetNames) TableSheetNames.Add(s);
+            SelectedTableSheetName = data.ActiveSheetName;
+            OnPropertyChanged(nameof(HasMultipleTableSheets));
+
+            TableMachineColumnOptions.Clear();
+            TableOptionalColumnOptions.Clear();
+            TableOptionalColumnOptions.Add(TabularClaimColumnMappingItem.NoneOption);
+            foreach (var h in data.Headers)
+            {
+                TableMachineColumnOptions.Add(h);
+                TableOptionalColumnOptions.Add(h);
+            }
+
+            SelectedTableMachineColumn = !string.IsNullOrEmpty(suggestion.Mapping.MachineCodeColumn)
+                ? suggestion.Mapping.MachineCodeColumn
+                : data.Headers.FirstOrDefault();
+            SelectedTableLabelColumn = !string.IsNullOrEmpty(suggestion.Mapping.TargetLabelColumn)
+                ? suggestion.Mapping.TargetLabelColumn
+                : TabularClaimColumnMappingItem.NoneOption;
+            IgnoreReservedTableClaimValues = suggestion.Mapping.IgnoreReservedClaimValues;
+
+            RebuildTableClaimMappingItems(data.Headers, suggestion.Mapping.ClaimColumns);
+            IsTableImportActive = true;
+            IsTableMappingExpanded = !suggestion.MatchedSavedPreset;
+        }
+        finally
+        {
+            _suppressTableMappingRebuild = false;
+        }
+
+        RebuildTablePreview();
+        var hitHint = suggestion.MatchedSavedPreset
+            ? $"（已自动命中方案保存的列映射「{suggestion.MatchedPresetName}」）"
+            : "（已自动猜测列映射，可展开微调并保存到方案）";
+        SetStatus($"已载入表格「{fileName}」共 {data.Rows.Count} 行{hitHint}。", StatusKind.Success);
+    }
+
+    private void RebuildTableClaimMappingItems(IReadOnlyList<string> headers, Dictionary<string, string>? suggested)
+    {
+        TableClaimMappings.Clear();
+        var choices = new string[headers.Count + 1];
+        choices[0] = TabularClaimColumnMappingItem.NoneOption;
+        for (var i = 0; i < headers.Count; i++) choices[i + 1] = headers[i];
+
+        var preset = ActiveScopePreset;
+        if (preset?.Claims != null)
+        {
+            foreach (var field in preset.Claims)
+            {
+                if (string.IsNullOrWhiteSpace(field.Key)) continue;
+                var key = field.Key.Trim();
+                string? matchedCol = null;
+                suggested?.TryGetValue(key, out matchedCol);
+                TableClaimMappings.Add(new TabularClaimColumnMappingItem(
+                    key,
+                    field.Label,
+                    choices,
+                    matchedCol,
+                    RebuildTablePreview));
+            }
+        }
+
+        OnPropertyChanged(nameof(HasTableClaimMappings));
+    }
+
+    private ImportMappingPreset BuildCurrentImportMappingPreset()
+    {
+        var claimCols = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in TableClaimMappings)
+        {
+            if (!string.IsNullOrEmpty(item.EffectiveColumnName))
+            {
+                claimCols[item.ClaimKey] = item.EffectiveColumnName;
+            }
+        }
+
+        return new ImportMappingPreset
+        {
+            Scope = Workspace.Scope,
+            MachineCodeColumn = SelectedTableMachineColumn ?? string.Empty,
+            TargetLabelColumn = string.IsNullOrWhiteSpace(SelectedTableLabelColumn)
+                || SelectedTableLabelColumn == TabularClaimColumnMappingItem.NoneOption
+                ? null
+                : SelectedTableLabelColumn,
+            ClaimColumns = claimCols,
+            IgnoreReservedClaimValues = IgnoreReservedTableClaimValues
+        };
+    }
+
+    private void RebuildTablePreview()
+    {
+        if (_importedTableData == null)
+        {
+            return;
+        }
+
+        var mapping = BuildCurrentImportMappingPreset();
+        var preview = TabularBatchImportService.BuildPreviewRows(_importedTableData, mapping, ActiveScopePreset);
+
+        TablePreviewRows.Clear();
+        foreach (var row in preview)
+        {
+            TablePreviewRows.Add(new TabularPreviewRowItem(row, NotifyTableCountsChanged));
+        }
+
+        var ready = preview.Count(r => r.Status == TabularImportRowStatus.Ready);
+        var blank = preview.Count(r => r.Status == TabularImportRowStatus.SkippedEmptyMachineCode);
+        var dup = preview.Count(r => r.Status == TabularImportRowStatus.DuplicateMachineCode);
+        var invalid = preview.Count(r => r.Status == TabularImportRowStatus.InvalidMachineCode);
+
+        TableImportSummary = $"共 {preview.Count} 行：就绪 {ready} 台 · 空码跳过 {blank} · 重复 {dup} · 无效 {invalid}";
+        NotifyTableCountsChanged();
+    }
+
+    private void NotifyTableCountsChanged()
+    {
+        OnPropertyChanged(nameof(SelectedTableReadyCount));
+        OnPropertyChanged(nameof(ChecklistMachineText));
+        OnPropertyChanged(nameof(GenerateButtonText));
+        OnPropertyChanged(nameof(CanGenerateLicense));
     }
 
     [RelayCommand]
@@ -1676,19 +2023,6 @@ public partial class LicenseViewModel : ViewModelBase
             return;
         }
 
-        var batch = MachineCodeBatchParser.Parse(Workspace.SerialNo);
-        if (batch.TotalNonEmptyCount == 0)
-        {
-            SetStatus("请先填入或导入至少一条目标机器码（UGM3）。", StatusKind.Warning);
-            return;
-        }
-
-        if (batch.InvalidCount > 0)
-        {
-            SetStatus($"存在 {batch.InvalidCount} 行无效机器码（{InvalidLinesDetail}），请修正后再签发。", StatusKind.Warning);
-            return;
-        }
-
         if (string.IsNullOrWhiteSpace(Workspace.PrivateKey))
         {
             SetStatus("请先选择或导入签发私钥。", StatusKind.Warning);
@@ -1714,27 +2048,84 @@ public partial class LicenseViewModel : ViewModelBase
             return;
         }
 
-        var claimsResult = ValidateActiveClaims();
-        if (!claimsResult.IsValid)
+        var baseClaimsResult = ValidateActiveClaims();
+        if (!baseClaimsResult.IsValid)
         {
             IsClaimsExpanded = true;
-            var firstErr = claimsResult.Errors[0].Message;
+            var firstErr = baseClaimsResult.Errors[0].Message;
             SetStatus($"扩展 Claims 校验未通过，已阻止签发：{firstErr}", StatusKind.Error, autoDismiss: false);
             return;
+        }
+
+        // 构造待签发目标队列（兼容普通文本多行与表格按行差异化 Claims 模式）
+        var issueItems = new List<(string TargetLabel, string MachineCode, string MachineHash, Dictionary<string, string> Claims)>();
+        var skippedDuplicates = 0;
+
+        if (IsTableImportActive)
+        {
+            var selectedRows = TablePreviewRows.Where(r => r.IsSelected && r.IsReady).ToList();
+            if (selectedRows.Count == 0)
+            {
+                SetStatus("请在表格导入预览中至少勾选 1 台就绪设备。", StatusKind.Warning);
+                return;
+            }
+
+            var preset = ActiveScopePreset;
+            foreach (var rowItem in selectedRows)
+            {
+                var row = rowItem.Row;
+                // 逐行按四层优先级合并：方案默认 < 客户默认 < 当前表单基础值 < 表格单行覆写
+                var merged = new Dictionary<string, string>(baseClaimsResult.Claims, StringComparer.OrdinalIgnoreCase);
+                foreach (var ov in row.ClaimOverrides)
+                {
+                    merged[ov.Key] = ov.Value;
+                }
+
+                var rowCheck = ClaimsSchemaEngine.ValidateAndBuild(preset, merged);
+                if (!rowCheck.IsValid)
+                {
+                    SetStatus(
+                        $"表格第 {row.SourceRowNumber} 行（{row.TargetLabel}）扩展 Claims 校验失败：{rowCheck.Errors[0].Message}",
+                        StatusKind.Error,
+                        autoDismiss: false);
+                    return;
+                }
+
+                issueItems.Add((row.TargetLabel, row.MachineCode, row.MachineHash, rowCheck.Claims));
+            }
+        }
+        else
+        {
+            var batch = MachineCodeBatchParser.Parse(Workspace.SerialNo);
+            if (batch.TotalNonEmptyCount == 0)
+            {
+                SetStatus("请先填入或导入至少一条目标机器码（UGM3）。", StatusKind.Warning);
+                return;
+            }
+
+            if (batch.InvalidCount > 0)
+            {
+                SetStatus($"存在 {batch.InvalidCount} 行无效机器码（{InvalidLinesDetail}），请修正后再签发。", StatusKind.Warning);
+                return;
+            }
+
+            skippedDuplicates = batch.DuplicateCount;
+            foreach (var line in batch.ValidUniqueLines)
+            {
+                issueItems.Add((line.TargetLabel, line.MachineCode, line.MachineHash, baseClaimsResult.Claims));
+            }
         }
 
         try
         {
             IsBusy = true;
             VerificationReport = string.Empty;
-            var claims = claimsResult.Claims;
             var (startUtc, endUtc) = ValidityDateRules.ToUtcBounds(Workspace.StartDate, Workspace.EndDate, Workspace.IsPermanent);
-            var targetLines = batch.ValidUniqueLines;
 
             var issuedTokens = await Task.Run(() =>
             {
-                var list = new List<string>(targetLines.Count);
-                foreach (var item in targetLines)
+                var list = new List<string>(issueItems.Count);
+                foreach (var item in issueItems)
                 {
                     var request = new LicenseIssueRequest
                     {
@@ -1747,7 +2138,7 @@ public partial class LicenseViewModel : ViewModelBase
                         EndTime = endUtc,
                         WarnDays = Math.Max(0, Workspace.WarnDays),
                         Customer = Workspace.Customer,
-                        Claims = claims,
+                        Claims = item.Claims,
                     };
                     list.Add(Signer.IssueLicense(request, Workspace.PrivateKey));
                 }
@@ -1759,6 +2150,34 @@ public partial class LicenseViewModel : ViewModelBase
             Workspace.LicenseCode = output;
             await _files.SaveAppDataTextAsync(LicenseFileName, output);
 
+            // 生成交付产物列表（供 .lic / .zip / .xlsx 多形态导出使用）
+            var now = DateTimeOffset.UtcNow;
+            var artifacts = new List<IssuedLicenseArtifact>(issuedTokens.Count);
+            for (var i = 0; i < issuedTokens.Count; i++)
+            {
+                var token = issuedTokens[i];
+                var item = issueItems[i];
+                var payload = Signer.ParseLicense(token);
+                var licId = !string.IsNullOrWhiteSpace(payload?.LicenseId) ? payload.LicenseId : Guid.NewGuid().ToString("N");
+                artifacts.Add(new IssuedLicenseArtifact(
+                    i + 1,
+                    item.TargetLabel,
+                    licId,
+                    Workspace.Product.Trim(),
+                    Workspace.Customer.Trim(),
+                    Workspace.Scope,
+                    Workspace.LicenseType,
+                    Workspace.IsPermanent,
+                    startUtc,
+                    endUtc,
+                    item.MachineCode,
+                    item.MachineHash,
+                    new Dictionary<string, string>(item.Claims, StringComparer.OrdinalIgnoreCase),
+                    token));
+            }
+
+            _lastIssuedArtifacts = artifacts;
+
             // 自动写入签发台账（除非勾选“本次仅测试签发”）
             var ledgerRecorded = false;
             string? ledgerWarning = null;
@@ -1766,11 +2185,10 @@ public partial class LicenseViewModel : ViewModelBase
             {
                 try
                 {
-                    var now = DateTimeOffset.UtcNow;
                     var keyFp = RsaKeyValidator.ComputePublicKeyFingerprint(
                         !string.IsNullOrWhiteSpace(Workspace.PublicKey) ? Workspace.PublicKey : Workspace.PrivateKey);
 
-                    IssuanceBatch? ledgerBatch = targetLines.Count > 1
+                    IssuanceBatch? ledgerBatch = artifacts.Count > 1
                         ? new IssuanceBatch
                         {
                             Id = Guid.NewGuid(),
@@ -1780,48 +2198,48 @@ public partial class LicenseViewModel : ViewModelBase
                             CustomerName = Workspace.Customer.Trim(),
                             Scope = Workspace.Scope,
                             LicenseType = Workspace.LicenseType,
-                            ItemCount = issuedTokens.Count,
-                            Note = IsRenewalMode ? "台账批量续期" : string.Empty,
+                            ItemCount = artifacts.Count,
+                            Note = IsRenewalMode
+                                ? "台账批量续期"
+                                : (IsTableImportActive ? $"表格批量签发：{TableFileName}" : string.Empty),
                             IssuedAtUtc = now,
                             CreatedAtUtc = now,
                             UpdatedAtUtc = now,
                         }
                         : null;
 
-                    var ledgerRecords = new List<IssuanceRecord>(issuedTokens.Count);
-                    for (var i = 0; i < issuedTokens.Count; i++)
+                    var ledgerRecords = new List<IssuanceRecord>(artifacts.Count);
+                    foreach (var art in artifacts)
                     {
-                        var token = issuedTokens[i];
-                        var item = targetLines[i];
-                        var payload = Signer.ParseLicense(token);
-                        _renewalSourceRecordByMachineCode.TryGetValue(item.MachineCode, out var renewedFromId);
+                        var payload = Signer.ParseLicense(art.LicenseToken);
+                        _renewalSourceRecordByMachineCode.TryGetValue(art.MachineCode, out var renewedFromId);
 
                         ledgerRecords.Add(new IssuanceRecord
                         {
                             Id = Guid.NewGuid(),
                             BatchId = ledgerBatch?.Id,
-                            LicenseId = !string.IsNullOrWhiteSpace(payload?.LicenseId) ? payload.LicenseId : Guid.NewGuid().ToString("N"),
+                            LicenseId = art.LicenseId,
                             ProductProfileId = Workspace.ActiveProductProfileId,
-                            ProductCode = Workspace.Product.Trim(),
+                            ProductCode = art.ProductCode,
                             CustomerId = Workspace.ActiveCustomerId,
-                            CustomerName = Workspace.Customer.Trim(),
+                            CustomerName = art.CustomerName,
                             KeyId = Workspace.ActiveKeyId,
                             KeyName = Workspace.ActiveKeyName,
                             KeyFingerprint = keyFp,
-                            Scope = Workspace.Scope,
-                            LicenseType = Workspace.LicenseType,
-                            IsPermanent = Workspace.IsPermanent,
+                            Scope = art.Scope,
+                            LicenseType = art.LicenseType,
+                            IsPermanent = art.IsPermanent,
                             IssuedAtUtc = payload?.IssuedAtUtc ?? now,
-                            StartTimeUtc = startUtc,
-                            EndTimeUtc = endUtc,
+                            StartTimeUtc = art.StartTimeUtc,
+                            EndTimeUtc = art.EndTimeUtc,
                             WarnDays = Math.Max(0, Workspace.WarnDays),
-                            TargetLabel = item.TargetLabel,
-                            MachineCode = item.MachineCode,
-                            MachineHash = item.MachineHash,
-                            Claims = new Dictionary<string, string>(claims, StringComparer.OrdinalIgnoreCase),
-                            LicenseToken = token,
+                            TargetLabel = art.TargetLabel,
+                            MachineCode = art.MachineCode,
+                            MachineHash = art.MachineHash,
+                            Claims = art.Claims,
+                            LicenseToken = art.LicenseToken,
                             RenewedFromRecordId = renewedFromId == Guid.Empty ? null : renewedFromId,
-                            Notes = IsRenewalMode ? "续期签发" : string.Empty,
+                            Notes = IsRenewalMode ? "续期签发" : (IsTableImportActive ? $"来源表格：{TableFileName}" : string.Empty),
                             CreatedAtUtc = now,
                             UpdatedAtUtc = now,
                         });
@@ -1841,11 +2259,11 @@ public partial class LicenseViewModel : ViewModelBase
                 ExitRenewalMode();
             }
 
-            LicenseOutputBadge = issuedTokens.Count == 1
+            LicenseOutputBadge = artifacts.Count == 1
                 ? "已生成 1 份 UGL3 授权"
-                : $"已批量生成 {issuedTokens.Count} 份 UGL3 授权";
+                : $"已批量生成 {artifacts.Count} 份 UGL3 授权";
 
-            var dedupSuffix = batch.DuplicateCount > 0 ? $"（已自动去重跳过 {batch.DuplicateCount} 条重复机器码）" : string.Empty;
+            var dedupSuffix = skippedDuplicates > 0 ? $"（已自动去重跳过 {skippedDuplicates} 条重复机器码）" : string.Empty;
             var ledgerSuffix = ledgerRecorded ? "，已记入签发台账" : (SkipLedgerRecording ? "（测试模式未入台账）" : string.Empty);
 
             if (!string.IsNullOrEmpty(ledgerWarning))
@@ -1854,9 +2272,9 @@ public partial class LicenseViewModel : ViewModelBase
             }
             else
             {
-                var successMsg = issuedTokens.Count == 1
-                    ? $"授权已生成{dedupSuffix}{ledgerSuffix}，可直接复制或导出交付。"
-                    : $"已批量生成 {issuedTokens.Count} 份授权码{dedupSuffix}{ledgerSuffix}，可直接复制或导出交付。";
+                var successMsg = artifacts.Count == 1
+                    ? $"授权已生成{dedupSuffix}{ledgerSuffix}，可复制或规范另存为 .lic / .zip / 对照表。"
+                    : $"已批量生成 {artifacts.Count} 份授权码{dedupSuffix}{ledgerSuffix}，支持合并 .lic、分设备 .zip 与 Excel 对照表交付。";
                 SetStatus(successMsg, StatusKind.Success);
 
                 if (ledgerRecorded)
@@ -1895,13 +2313,167 @@ public partial class LicenseViewModel : ViewModelBase
 
         try
         {
-            await _files.ShareTextFileAsync(LicenseFileName, Workspace.LicenseCode, "分享/导出授权文件");
-            SetStatus("已调起系统分享 / 导出面板。", StatusKind.Success);
+            var artifacts = ResolveCurrentDeliveryArtifacts();
+            var suggested = LicenseDeliveryPackager.BuildDefaultFileName(
+                Workspace.Customer,
+                Workspace.Product,
+                Workspace.Scope,
+                artifacts.Count > 0 ? artifacts.Count : 1,
+                artifacts.Count == 1 ? artifacts[0].TargetLabel : null,
+                ".lic");
+
+            var saved = await _files.SaveTextFileAsync(suggested, Workspace.LicenseCode, "授权文件 (.lic)", ".lic");
+            if (saved != null)
+            {
+                SetStatus(
+                    OperatingSystem.IsWindows() ? $"已保存授权文件：{saved}" : $"已调起分享 / 导出：{suggested}",
+                    StatusKind.Success);
+            }
         }
         catch (Exception ex)
         {
-            SetStatus("分享失败：" + ex.Message, StatusKind.Error);
+            SetStatus("导出授权文件失败：" + ex.Message, StatusKind.Error);
         }
+    }
+
+    [RelayCommand]
+    private async Task ExportPerDeviceZipAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        var artifacts = ResolveCurrentDeliveryArtifacts();
+        if (artifacts.Count == 0)
+        {
+            SetStatus("请先生成或打开有效授权码后再打包导出。", StatusKind.Warning);
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+            var zipBytes = await Task.Run(() => LicenseDeliveryPackager.BuildPerDeviceZipBytes(artifacts));
+            var suggested = LicenseDeliveryPackager.BuildDefaultFileName(
+                Workspace.Customer,
+                Workspace.Product,
+                Workspace.Scope,
+                artifacts.Count,
+                artifacts.Count == 1 ? artifacts[0].TargetLabel : null,
+                ".zip");
+
+            var saved = await _files.SaveFileAsync(suggested, zipBytes, "分设备授权压缩包 (.zip)", ".zip");
+            if (saved != null)
+            {
+                SetStatus(
+                    OperatingSystem.IsWindows()
+                        ? $"已导出分设备 ZIP 交付包（含 {artifacts.Count} 份独立 .lic 与 manifest.csv）：{saved}"
+                        : $"已导出分设备 ZIP 交付包：{suggested}",
+                    StatusKind.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus("导出分设备 ZIP 失败：" + ex.Message, StatusKind.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportManifestExcelAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        var artifacts = ResolveCurrentDeliveryArtifacts();
+        if (artifacts.Count == 0)
+        {
+            SetStatus("请先生成或打开有效授权码后再导出对照表。", StatusKind.Warning);
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+            var excelBytes = await Task.Run(() => LicenseDeliveryPackager.BuildManifestExcelBytes(artifacts));
+            var suggested = LicenseDeliveryPackager.BuildDefaultFileName(
+                Workspace.Customer,
+                Workspace.Product,
+                Workspace.Scope,
+                artifacts.Count,
+                artifacts.Count == 1 ? artifacts[0].TargetLabel : null,
+                ".xlsx");
+
+            var saved = await _files.SaveFileAsync(suggested, excelBytes, "授权对照清单 (.xlsx)", ".xlsx");
+            if (saved != null)
+            {
+                SetStatus(
+                    OperatingSystem.IsWindows()
+                        ? $"已导出 Excel 结果对照表（共 {artifacts.Count} 条）：{saved}"
+                        : $"已导出 Excel 结果对照表：{suggested}",
+                    StatusKind.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus("导出 Excel 对照表失败：" + ex.Message, StatusKind.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private IReadOnlyList<IssuedLicenseArtifact> ResolveCurrentDeliveryArtifacts()
+    {
+        var currentText = (Workspace.LicenseCode ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(currentText))
+        {
+            return Array.Empty<IssuedLicenseArtifact>();
+        }
+
+        if (_lastIssuedArtifacts.Count > 0
+            && string.Equals(LicenseDeliveryPackager.BuildCombinedLicText(_lastIssuedArtifacts).Trim(), currentText, StringComparison.Ordinal))
+        {
+            return _lastIssuedArtifacts;
+        }
+
+        // 若用户直接打开或粘贴了历史授权码，实时反解生成交付产物清单，同样支持 .zip / .xlsx 导出
+        var tokens = currentText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0)
+            .ToList();
+        var rebuilt = new List<IssuedLicenseArtifact>(tokens.Count);
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var payload = Signer.ParseLicense(tokens[i]);
+            if (payload == null) continue;
+            var code = LicenseVerificationService.EncodeMachineCode(payload.Machine) ?? string.Empty;
+            var hash = MachineCodeBatchParser.ComputeMachineHash(payload.Machine);
+            rebuilt.Add(new IssuedLicenseArtifact(
+                i + 1,
+                string.Empty,
+                payload.LicenseId,
+                payload.Product,
+                payload.Customer ?? string.Empty,
+                payload.Scope,
+                payload.Type,
+                payload.IsPermanent,
+                payload.StartTimeUtc,
+                payload.EndTimeUtc,
+                code,
+                hash,
+                payload.Claims ?? new Dictionary<string, string>(),
+                tokens[i]));
+        }
+
+        return rebuilt;
     }
 
     [RelayCommand]

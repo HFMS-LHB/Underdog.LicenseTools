@@ -899,8 +899,12 @@ public partial class DirectoryViewModel : ViewModelBase
             var json = DirectoryValidators.ExportProductProfileJson(item.Profile, _allKeys);
             var safeFileName = SanitizeFileName($"{item.Profile.ProductCode}-profile.json");
             await _files.CopyTextAsync(json);
-            await _files.ShareTextFileAsync(safeFileName, json, $"导出产品方案：{item.Name}");
-            SetStatus($"已导出并复制方案“{item.Name}”JSON（不含任何私钥）。", StatusKind.Success);
+            var saved = await _files.SaveTextFileAsync(safeFileName, json, "产品方案 JSON", ".json");
+            SetStatus(
+                saved != null
+                    ? $"已导出并复制方案“{item.Name}”JSON（不含任何私钥）：{saved}"
+                    : $"已复制方案“{item.Name}”JSON 到剪贴板（未另存为文件）。",
+                StatusKind.Success);
         }
         catch (Exception ex)
         {

@@ -16,7 +16,7 @@
             Text="下一单" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
 
         <!--  Windows 桌面紧凑顶栏  -->
         <VerticalStackLayout
@@ -79,18 +79,21 @@
                             </Grid>
 
                             <Grid
+                                x:Name="ProductCustomerGrid"
                                 ColumnDefinitions="*,*"
                                 ColumnSpacing="12"
                                 RowDefinitions="Auto,Auto,Auto"
                                 RowSpacing="6">
                                 <!--  第 0 行：左右字段标题行等高对齐  -->
                                 <Label
+                                    x:Name="ProductSchemeLabel"
                                     Grid.Row="0"
                                     Grid.Column="0"
                                     Style="{StaticResource FieldLabel}"
                                     Text="产品方案"
                                     VerticalOptions="Center" />
                                 <Grid
+                                    x:Name="CustomerHeaderGrid"
                                     Grid.Row="0"
                                     Grid.Column="1"
                                     ColumnDefinitions="*,Auto"
@@ -107,6 +110,7 @@
 
                                 <!--  第 1 行：左右下拉框水平像素对齐  -->
                                 <Picker
+                                    x:Name="ProfilePickerControl"
                                     Grid.Row="1"
                                     Grid.Column="0"
                                     HorizontalOptions="Fill"
@@ -116,6 +120,7 @@
                                     SelectedItem="{Binding SelectedProfileOption, Mode=TwoWay}"
                                     VerticalOptions="Center" />
                                 <Picker
+                                    x:Name="CustomerPickerControl"
                                     Grid.Row="1"
                                     Grid.Column="1"
                                     HorizontalOptions="Fill"
@@ -125,6 +130,7 @@
                                     SelectedItem="{Binding SelectedCustomerOption, Mode=TwoWay}"
                                     VerticalOptions="Center" />
                                 <Border
+                                    x:Name="BatchRenewalCustomerHint"
                                     Grid.Row="1"
                                     Grid.Column="1"
                                     IsVisible="{Binding IsBatchRenewalListMode}"
@@ -135,6 +141,7 @@
 
                                 <!--  第 2 行：产品标识提示/手填框 & 客户手填框  -->
                                 <Label
+                                    x:Name="ActiveProductCodeLabel"
                                     Grid.Row="2"
                                     Grid.Column="0"
                                     FontSize="11.5"
@@ -142,6 +149,7 @@
                                     Style="{StaticResource Hint}"
                                     Text="{Binding ActiveProductCodeBadgeText}" />
                                 <Entry
+                                    x:Name="FreeProductEntry"
                                     Grid.Row="2"
                                     Grid.Column="0"
                                     IsEnabled="{Binding IsNotBatchRenewalListMode}"
@@ -149,6 +157,7 @@
                                     Placeholder="产品标识（可选，如 MyApp）"
                                     Text="{Binding Workspace.Product, Mode=TwoWay}" />
                                 <Entry
+                                    x:Name="ManualCustomerEntry"
                                     Grid.Row="2"
                                     Grid.Column="1"
                                     IsVisible="{Binding IsManualCustomerMode}"
@@ -190,7 +199,7 @@
                                     Command="{Binding CopySerialNoCommand}"
                                     IsEnabled="{Binding HasSerialNo}"
                                     IsVisible="{Binding IsTextInputMode}"
-                                    Style="{StaticResource GhostButton}"
+                                    Style="{StaticResource SecondaryButton}"
                                     Text="复制" />
                                 <Button
                                     Margin="0,0,8,4"
@@ -293,15 +302,19 @@
                                                 SelectedItem="{Binding SelectedTableSheetName, Mode=TwoWay}" />
                                         </VerticalStackLayout>
 
-                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                                            <VerticalStackLayout Spacing="4">
+                                        <Grid
+                                            x:Name="TableColumnPickersGrid"
+                                            ColumnDefinitions="*,*"
+                                            ColumnSpacing="10"
+                                            RowSpacing="8">
+                                            <VerticalStackLayout x:Name="TableMachineColPanel" Spacing="4">
                                                 <Label Style="{StaticResource FieldLabel}" Text="机器码列 *" />
                                                 <Picker
                                                     HorizontalOptions="Fill"
                                                     ItemsSource="{Binding TableMachineColumnOptions}"
                                                     SelectedItem="{Binding SelectedTableMachineColumn, Mode=TwoWay}" />
                                             </VerticalStackLayout>
-                                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                            <VerticalStackLayout x:Name="TableLabelColPanel" Grid.Column="1" Spacing="4">
                                                 <Label Style="{StaticResource FieldLabel}" Text="设备编号 / 标签列（可选）" />
                                                 <Picker
                                                     HorizontalOptions="Fill"
@@ -314,17 +327,16 @@
                                             <Label Style="{StaticResource FieldLabel}" Text="扩展参数列映射（可选）" />
                                             <VerticalStackLayout
                                                 BindableLayout.ItemsSource="{Binding TableClaimMappings}"
-                                                Spacing="6">
+                                                Spacing="8">
                                                 <BindableLayout.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:TabularClaimColumnMappingItem">
-                                                        <Grid ColumnDefinitions="0.9*,1.1*" ColumnSpacing="8">
-                                                            <Label FontSize="12" Text="{Binding DisplayLabel}" VerticalOptions="Center" />
+                                                        <VerticalStackLayout Spacing="4">
+                                                            <Label FontSize="12" Text="{Binding DisplayLabel}" />
                                                             <Picker
-                                                                Grid.Column="1"
                                                                 HorizontalOptions="Fill"
                                                                 ItemsSource="{Binding ColumnChoices}"
                                                                 SelectedItem="{Binding SelectedColumn, Mode=TwoWay}" />
-                                                        </Grid>
+                                                        </VerticalStackLayout>
                                                     </DataTemplate>
                                                 </BindableLayout.ItemTemplate>
                                             </VerticalStackLayout>
@@ -360,66 +372,62 @@
                                         Text="取消全选" />
                                 </Grid>
 
-                                <ScrollView MaximumHeightRequest="240">
-                                    <VerticalStackLayout
-                                        BindableLayout.ItemsSource="{Binding TablePreviewRows}"
-                                        Spacing="6">
-                                        <BindableLayout.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:TabularPreviewRowItem">
-                                                <Border Style="{StaticResource SubCard}">
-                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                                        <CheckBox
-                                                            IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                            IsEnabled="{Binding IsReady}"
-                                                            VerticalOptions="Center" />
-                                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                                            <HorizontalStackLayout Spacing="6">
-                                                                <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding RowBadgeText}" VerticalOptions="Center" />
-                                                                <Label FontAttributes="Bold" FontSize="12.5" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding TitleText}" VerticalOptions="Center" />
-                                                            </HorizontalStackLayout>
-                                                            <Label FontSize="11.5" LineBreakMode="TailTruncation" MaxLines="2" Style="{StaticResource Hint}" Text="{Binding DetailText}">
-                                                                <Label.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsInvalid}" TargetType="Label" Value="True">
-                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
-                                                                    </DataTrigger>
-                                                                </Label.Triggers>
-                                                            </Label>
-                                                        </VerticalStackLayout>
-                                                        <Label Grid.Column="2" FontSize="11" Style="{StaticResource Hint}" Text="{Binding StatusBadgeText}" VerticalOptions="Center">
+                                <VerticalStackLayout
+                                    BindableLayout.ItemsSource="{Binding TablePreviewRows}"
+                                    Spacing="6">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:TabularPreviewRowItem">
+                                            <Border Style="{StaticResource SubCard}">
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                    <CheckBox
+                                                        IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                        IsEnabled="{Binding IsReady}"
+                                                        VerticalOptions="Center" />
+                                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                        <HorizontalStackLayout Spacing="6">
+                                                            <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding RowBadgeText}" VerticalOptions="Center" />
+                                                            <Label FontAttributes="Bold" FontSize="12.5" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding TitleText}" VerticalOptions="Center" />
+                                                        </HorizontalStackLayout>
+                                                        <Label FontSize="11.5" LineBreakMode="TailTruncation" MaxLines="2" Style="{StaticResource Hint}" Text="{Binding DetailText}">
                                                             <Label.Triggers>
-                                                                <DataTrigger Binding="{Binding IsReady}" TargetType="Label" Value="True">
-                                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
-                                                                </DataTrigger>
                                                                 <DataTrigger Binding="{Binding IsInvalid}" TargetType="Label" Value="True">
                                                                     <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
                                                                 </DataTrigger>
                                                             </Label.Triggers>
                                                         </Label>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </BindableLayout.ItemTemplate>
-                                    </VerticalStackLayout>
-                                </ScrollView>
+                                                    </VerticalStackLayout>
+                                                    <Label Grid.Column="2" FontSize="11" Style="{StaticResource Hint}" Text="{Binding StatusBadgeText}" VerticalOptions="Center">
+                                                        <Label.Triggers>
+                                                            <DataTrigger Binding="{Binding IsReady}" TargetType="Label" Value="True">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsInvalid}" TargetType="Label" Value="True">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                                            </DataTrigger>
+                                                        </Label.Triggers>
+                                                    </Label>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
                             </VerticalStackLayout>
 
                             <!--  模式 C：安全批量续期设备清单（每台保留原客户、原参数与独立顺延日期）  -->
                             <VerticalStackLayout IsVisible="{Binding IsBatchRenewalListMode}" Spacing="8">
-                                <ScrollView MaximumHeightRequest="240">
-                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding RenewalDeviceItems}" Spacing="6">
-                                        <BindableLayout.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:RenewalDeviceListItem">
-                                                <Border Style="{StaticResource SubCard}">
-                                                    <VerticalStackLayout Spacing="3">
-                                                        <Label FontAttributes="Bold" FontSize="12.5" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding TitleText}" />
-                                                        <Label FontSize="11.5" Style="{StaticResource SuccessText}" Text="{Binding DateChangeText}" />
-                                                        <Label FontFamily="{StaticResource MonoFont}" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsText}" />
-                                                    </VerticalStackLayout>
-                                                </Border>
-                                            </DataTemplate>
-                                        </BindableLayout.ItemTemplate>
-                                    </VerticalStackLayout>
-                                </ScrollView>
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding RenewalDeviceItems}" Spacing="6">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:RenewalDeviceListItem">
+                                            <Border Style="{StaticResource SubCard}">
+                                                <VerticalStackLayout Spacing="3">
+                                                    <Label FontAttributes="Bold" FontSize="12.5" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding TitleText}" />
+                                                    <Label FontSize="11.5" Style="{StaticResource SuccessText}" Text="{Binding DateChangeText}" />
+                                                    <Label FontFamily="{StaticResource MonoFont}" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsText}" />
+                                                </VerticalStackLayout>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
@@ -672,12 +680,16 @@
                                 </FlexLayout>
                             </VerticalStackLayout>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <VerticalStackLayout Spacing="4">
+                            <Grid
+                                x:Name="DateRangeGrid"
+                                ColumnDefinitions="*,*"
+                                ColumnSpacing="12"
+                                RowSpacing="8">
+                                <VerticalStackLayout x:Name="StartDatePanel" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="起始日期" />
                                     <DatePicker Date="{Binding Workspace.StartDate, Mode=TwoWay}" Format="yyyy-MM-dd" HorizontalOptions="Fill" />
                                 </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <VerticalStackLayout x:Name="EndDatePanel" Grid.Column="1" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="终止日期" />
                                     <DatePicker
                                         Date="{Binding Workspace.EndDate, Mode=TwoWay}"
@@ -697,8 +709,12 @@
                                 Text="{Binding DateRangeErrorText}" />
 
                             <!--  授权类型与提前预警（严格遵守方案授权策略）  -->
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <VerticalStackLayout Spacing="4">
+                            <Grid
+                                x:Name="LicenseTypeWarnGrid"
+                                ColumnDefinitions="*,*"
+                                ColumnSpacing="12"
+                                RowSpacing="8">
+                                <VerticalStackLayout x:Name="LicenseTypePanel" Spacing="4">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <Label Style="{StaticResource FieldLabel}" Text="授权类型" VerticalOptions="Center" />
                                         <Label
@@ -717,7 +733,7 @@
                                         SelectedItem="{Binding SelectedLicenseTypeOption, Mode=TwoWay}" />
                                 </VerticalStackLayout>
 
-                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <VerticalStackLayout x:Name="WarnDaysPanel" Grid.Column="1" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="提前预警 (天)" />
                                     <Entry
                                         Keyboard="Numeric"
@@ -791,19 +807,24 @@
 
                                         <VerticalStackLayout
                                             BindableLayout.ItemsSource="{Binding CustomClaimEntries}"
-                                            Spacing="6">
+                                            Spacing="8">
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:CustomClaimEntryItem">
-                                                    <Grid ColumnDefinitions="0.9*,1.1*,Auto" ColumnSpacing="6">
-                                                        <Entry Placeholder="参数名" Text="{Binding Key, Mode=TwoWay}" />
-                                                        <Entry Grid.Column="1" Placeholder="值（留空不写入）" Text="{Binding Value, Mode=TwoWay}" />
-                                                        <Button
-                                                            Grid.Column="2"
-                                                            Command="{Binding BindingContext.RemoveCustomClaimCommand, Source={x:Reference PageRoot}}"
-                                                            CommandParameter="{Binding .}"
-                                                            Style="{StaticResource GhostButton}"
-                                                            Text="移除" />
-                                                    </Grid>
+                                                    <Border Style="{StaticResource SubCard}">
+                                                        <VerticalStackLayout Spacing="6">
+                                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                                <Entry Placeholder="参数名" Text="{Binding Key, Mode=TwoWay}" />
+                                                                <Button
+                                                                    Grid.Column="1"
+                                                                    Command="{Binding BindingContext.RemoveCustomClaimCommand, Source={x:Reference PageRoot}}"
+                                                                    CommandParameter="{Binding .}"
+                                                                    Style="{StaticResource GhostButton}"
+                                                                    Text="移除"
+                                                                    VerticalOptions="Center" />
+                                                            </Grid>
+                                                            <Entry Placeholder="值（留空不写入）" Text="{Binding Value, Mode=TwoWay}" />
+                                                        </VerticalStackLayout>
+                                                    </Border>
                                                 </DataTemplate>
                                             </BindableLayout.ItemTemplate>
                                         </VerticalStackLayout>
@@ -914,9 +935,9 @@
                             </HorizontalStackLayout>
 
                             <Button
+                                x:Name="DesktopGenerateButton"
                                 Command="{Binding GenerateLicenseCommand}"
                                 FontSize="14"
-                                HeightRequest="42"
                                 IsEnabled="{Binding CanGenerateLicense}"
                                 Text="{Binding GenerateButtonText}" />
 
@@ -928,7 +949,7 @@
                     </Border>
 
                     <!--  授权结果与交付  -->
-                    <Border Style="{StaticResource Card}">
+                    <Border x:Name="OutputCard" Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <Label Style="{StaticResource SectionTitle}" Text="授权码" VerticalOptions="Center" />
@@ -1031,5 +1052,54 @@
             DismissCommand="{Binding ClearStatusCommand}"
             Kind="{Binding StatusKind}"
             Message="{Binding StatusMessage}" />
+
+        <!--  移动端吸底主操作栏（窄屏可见，随手可点生成授权并快速跳转结果）  -->
+        <VerticalStackLayout
+            x:Name="MobileStickyCtaBar"
+            Grid.Row="3"
+            IsVisible="False"
+            Spacing="0">
+            <BoxView HeightRequest="1" />
+            <Border
+                Padding="16,10,16,12"
+                BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+                StrokeShape="Rectangle"
+                StrokeThickness="0">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Label
+                            FontAttributes="Bold"
+                            FontSize="13"
+                            LineBreakMode="TailTruncation"
+                            MaxLines="1"
+                            Text="{Binding MobileReadySummaryText}"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource TextSecondaryDark}}">
+                            <Label.Triggers>
+                                <DataTrigger Binding="{Binding CanGenerateLicense}" TargetType="Label" Value="True">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <Label
+                            FontSize="12"
+                            IsVisible="{Binding HasLicenseCode}"
+                            Text="已生成，点击查看结果 ↓"
+                            TextColor="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnScrollToOutputTapped" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </VerticalStackLayout>
+
+                    <Button
+                        Grid.Column="1"
+                        Command="{Binding GenerateLicenseCommand}"
+                        IsEnabled="{Binding CanGenerateLicense}"
+                        MinimumWidthRequest="136"
+                        Text="{Binding GenerateButtonText}"
+                        VerticalOptions="Center" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
     </Grid>
 </ContentPage>

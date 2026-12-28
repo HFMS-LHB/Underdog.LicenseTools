@@ -93,8 +93,12 @@
             <VerticalStackLayout
                 HorizontalOptions="Fill"
                 MaximumWidthRequest="960"
-                Padding="20,16,20,28"
                 Spacing="14">
+                <VerticalStackLayout.Padding>
+                    <OnPlatform x:TypeArguments="Thickness" Default="20,16,20,28">
+                        <On Platform="Android" Value="16,14,16,24" />
+                    </OnPlatform>
+                </VerticalStackLayout.Padding>
 
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="12">
@@ -123,8 +127,12 @@
                                 Text="{Binding VerifyLicenseText, Mode=TwoWay}" />
                         </VerticalStackLayout>
 
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                            <VerticalStackLayout Spacing="4">
+                        <Grid
+                            x:Name="VerifyOptionsGrid"
+                            ColumnDefinitions="*,*"
+                            ColumnSpacing="12"
+                            RowSpacing="8">
+                            <VerticalStackLayout x:Name="VerifyKeyPanel" Spacing="4">
                                 <Label Style="{StaticResource FieldLabel}" Text="验签公钥" />
                                 <Picker
                                     HorizontalOptions="Fill"
@@ -133,7 +141,7 @@
                                     SelectedItem="{Binding SelectedVerifyKeyOption, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
-                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <VerticalStackLayout x:Name="VerifyMachinePanel" Grid.Column="1" Spacing="4">
                                 <Label Style="{StaticResource FieldLabel}" Text="对照机器码（可选）" />
                                 <Entry
                                     Placeholder="留空则不校验硬件匹配"

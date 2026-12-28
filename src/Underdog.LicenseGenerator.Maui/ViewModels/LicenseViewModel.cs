@@ -439,6 +439,78 @@ public partial class LicenseViewModel : ViewModelBase
         && IsDateRangeValid
         && (IsBatchRenewalListMode || !HasClaimsBlockingError);
 
+    public string MobileReadySummaryText
+    {
+        get
+        {
+            if (CanGenerateLicense)
+            {
+                if (IsBatchRenewalListMode)
+                {
+                    return $"就绪 · 续期 {_renewalPlans.Count} 台";
+                }
+
+                if (IsTableImportActive)
+                {
+                    return $"就绪 · 表格 {SelectedTableReadyCount} 台";
+                }
+
+                return ValidMachineCodeCount > 1
+                    ? $"就绪 · {ValidMachineCodeCount} 台设备"
+                    : "就绪 · 1 台设备";
+            }
+
+            if (IsBusy)
+            {
+                return "正在签发…";
+            }
+
+            if (!HasPrivateKey)
+            {
+                return "未加载签发私钥";
+            }
+
+            if (!IsTargetReady)
+            {
+                return HasTargetError ? "机器码格式有误" : "待填入机器码";
+            }
+
+            if (!IsDateRangeValid)
+            {
+                return "终止日期早于起始";
+            }
+
+            if (HasWarnDaysError)
+            {
+                return "预警天数有误";
+            }
+
+            if (HasClaimsBlockingError)
+            {
+                return "扩展参数有误";
+            }
+
+            return "请检查必填项";
+        }
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(CanGenerateLicense)
+            or nameof(ChecklistMachineText)
+            or nameof(HasPrivateKey)
+            or nameof(IsTargetReady)
+            or nameof(HasTargetError)
+            or nameof(IsDateRangeValid)
+            or nameof(HasWarnDaysError)
+            or nameof(HasClaimsBlockingError)
+            or nameof(IsBusy))
+        {
+            OnPropertyChanged(nameof(MobileReadySummaryText));
+        }
+    }
+
     public string ChecklistMachineText
     {
         get

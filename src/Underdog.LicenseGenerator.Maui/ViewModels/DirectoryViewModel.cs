@@ -333,21 +333,29 @@ public partial class DirectoryViewModel : ViewModelBase
             new(LicenseTypePolicies.TrialOnly, LicenseTypes.Trial, "仅限试用授权"),
         ];
 
-        ActiveTab = "customers";
-        CustomerSearchText = string.Empty;
-        CustomerName = string.Empty;
-        CustomerContact = string.Empty;
-        CustomerNotes = string.Empty;
+        _loadingEditor = true;
+        try
+        {
+            ActiveTab = "customers";
+            CustomerSearchText = string.Empty;
+            CustomerName = string.Empty;
+            CustomerContact = string.Empty;
+            CustomerNotes = string.Empty;
 
-        ProfileName = string.Empty;
-        ProfileProductCode = string.Empty;
-        ProfileNotes = string.Empty;
-        EditingScope = LicenseScopes.Standalone;
-        IsStandaloneEnabled = true;
-        IsServerEnabled = false;
-        IsDeviceEnabled = false;
-        EditingScopeLicensePolicyOption = LicensePolicyOptions[0];
-        EditingScopeWarnDaysText = "15";
+            ProfileName = string.Empty;
+            ProfileProductCode = string.Empty;
+            ProfileNotes = string.Empty;
+            EditingScope = LicenseScopes.Standalone;
+            IsStandaloneEnabled = true;
+            IsServerEnabled = false;
+            IsDeviceEnabled = false;
+            EditingScopeLicensePolicyOption = LicensePolicyOptions[0];
+            EditingScopeWarnDaysText = "15";
+        }
+        finally
+        {
+            _loadingEditor = false;
+        }
     }
 
     public ScopeLicensePolicyOption[] LicensePolicyOptions { get; }

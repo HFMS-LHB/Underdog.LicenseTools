@@ -60,18 +60,24 @@
                                 </VerticalStackLayout>
                                 <Button
                                     Grid.Column="1"
-                                    Command="{Binding NewKeyCommand}"
+                                    Clicked="OnNewKeyClicked"
                                     IsVisible="{OnPlatform Default=True, WinUI=False}"
                                     Style="{StaticResource SecondaryButton}"
                                     Text="+ 新建"
                                     VerticalOptions="Center" />
                             </Grid>
 
-                            <Border
+                            <VerticalStackLayout
+                                Padding="12,24"
+                                HorizontalOptions="Center"
                                 IsVisible="{Binding HasAnyRecords, Converter={StaticResource InvertedBoolConverter}}"
-                                Style="{StaticResource SubCard}">
-                                <Label FontAttributes="Bold" FontSize="13" Text="暂无密钥记录" />
-                            </Border>
+                                Spacing="4">
+                                <Label
+                                    FontSize="13.5"
+                                    HorizontalTextAlignment="Center"
+                                    Style="{StaticResource Hint}"
+                                    Text="暂无密钥记录" />
+                            </VerticalStackLayout>
 
                             <VerticalStackLayout
                                 BindableLayout.ItemsSource="{Binding KeyItems}"
@@ -94,8 +100,8 @@
                                             </Border.Triggers>
                                             <Border.GestureRecognizers>
                                                 <TapGestureRecognizer
-                                                    Command="{Binding BindingContext.SelectItemCommand, Source={x:Reference PageRoot}}"
-                                                    CommandParameter="{Binding .}" />
+                                                    CommandParameter="{Binding .}"
+                                                    Tapped="OnKeyItemTapped" />
                                             </Border.GestureRecognizers>
 
                                             <VerticalStackLayout Spacing="6">
@@ -232,25 +238,26 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="6">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                    <Label Style="{StaticResource FieldLabel}" Text="校验公钥" VerticalOptions="Center" />
-                                    <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                                        <Button
-                                            Command="{Binding ImportPublicKeyFileCommand}"
-                                            Style="{StaticResource GhostButton}"
-                                            Text="导入文件" />
-                                        <Button
-                                            Command="{Binding DerivePublicKeyCommand}"
-                                            IsEnabled="{Binding HasEditorPrivateKey}"
-                                            Style="{StaticResource GhostButton}"
-                                            Text="从私钥生成" />
-                                        <Button
-                                            Command="{Binding CopyPublicKeyCommand}"
-                                            IsEnabled="{Binding HasEditorPublicKey}"
-                                            Style="{StaticResource GhostButton}"
-                                            Text="复制公钥" />
-                                    </HorizontalStackLayout>
-                                </Grid>
+                                <Label Style="{StaticResource FieldLabel}" Text="校验公钥" />
+                                <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                                    <Button
+                                        Margin="0,0,8,4"
+                                        Command="{Binding ImportPublicKeyFileCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="导入文件" />
+                                    <Button
+                                        Margin="0,0,8,4"
+                                        Command="{Binding DerivePublicKeyCommand}"
+                                        IsEnabled="{Binding HasEditorPrivateKey}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="从私钥生成" />
+                                    <Button
+                                        Margin="0,0,0,4"
+                                        Command="{Binding CopyPublicKeyCommand}"
+                                        IsEnabled="{Binding HasEditorPublicKey}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="复制公钥" />
+                                </FlexLayout>
 
                                 <Editor
                                     HeightRequest="116"
@@ -259,15 +266,19 @@
                                     Text="{Binding KeyPublic, Mode=TwoWay}" />
                             </VerticalStackLayout>
 
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                            <Grid
+                                x:Name="KeyActionsGrid"
+                                ColumnDefinitions="*,Auto"
+                                ColumnSpacing="10"
+                                RowSpacing="10">
+                                <FlexLayout x:Name="KeyPrimaryActions" Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                     <Button
-                                        Margin="0,0,8,4"
+                                        Margin="0,0,8,6"
                                         Command="{Binding SaveKeyCommand}"
                                         IsEnabled="{Binding IsNotBusy}"
                                         Text="保存密钥" />
                                     <Button
-                                        Margin="0,0,8,4"
+                                        Margin="0,0,8,6"
                                         Command="{Binding UseForSigningCommand}"
                                         IsEnabled="{Binding HasSelectedRecord}"
                                         Style="{StaticResource SecondaryButton}"
@@ -275,6 +286,7 @@
                                 </FlexLayout>
 
                                 <Button
+                                    x:Name="DeleteKeyButton"
                                     Grid.Column="1"
                                     Command="{Binding DeleteSelectedCommand}"
                                     IsEnabled="{Binding HasSelectedRecord}"

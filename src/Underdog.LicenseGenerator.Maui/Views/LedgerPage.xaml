@@ -34,110 +34,120 @@
         </VerticalStackLayout>
 
         <!--  视图切换 + 到期筛选条  -->
-        <Border
-            Grid.Row="1"
-            Padding="20,10"
-            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
-            StrokeShape="Rectangle"
-            StrokeThickness="0">
-            <FlexLayout Direction="Row" JustifyContent="SpaceBetween" Wrap="Wrap">
-                <HorizontalStackLayout Margin="0,0,12,4" Spacing="8" VerticalOptions="Center">
-                    <Button
-                        Command="{Binding SwitchViewCommand}"
-                        CommandParameter="timeline"
-                        Style="{StaticResource ChipButton}"
-                        Text="签发流水">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding IsTimelineView}" TargetType="Button" Value="True">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
-                                <Setter Property="FontAttributes" Value="Bold" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button
-                        Command="{Binding SwitchViewCommand}"
-                        CommandParameter="devices"
-                        Style="{StaticResource ChipButton}"
-                        Text="按设备查看">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding IsDeviceView}" TargetType="Button" Value="True">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
-                                <Setter Property="FontAttributes" Value="Bold" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                </HorizontalStackLayout>
+        <VerticalStackLayout Grid.Row="1" Spacing="0">
+            <Border
+                BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+                StrokeShape="Rectangle"
+                StrokeThickness="0">
+                <Border.Padding>
+                    <OnPlatform x:TypeArguments="Thickness" Default="20,10">
+                        <On Platform="Android" Value="16,10" />
+                    </OnPlatform>
+                </Border.Padding>
+                <VerticalStackLayout Spacing="8">
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Button
+                            Command="{Binding SwitchViewCommand}"
+                            CommandParameter="timeline"
+                            Style="{StaticResource ChipButton}"
+                            Text="签发流水">
+                            <Button.Triggers>
+                                <DataTrigger Binding="{Binding IsTimelineView}" TargetType="Button" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                    <Setter Property="BorderWidth" Value="1.5" />
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button
+                            Command="{Binding SwitchViewCommand}"
+                            CommandParameter="devices"
+                            Style="{StaticResource ChipButton}"
+                            Text="按设备查看">
+                            <Button.Triggers>
+                                <DataTrigger Binding="{Binding IsDeviceView}" TargetType="Button" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                    <Setter Property="BorderWidth" Value="1.5" />
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </HorizontalStackLayout>
 
-                <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
-                    <Button
-                        Margin="0,0,6,4"
-                        Command="{Binding SetExpiryFilterCommand}"
-                        CommandParameter="all"
-                        Style="{StaticResource ChipButton}"
-                        Text="全部">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding IsFilterAll}" TargetType="Button" Value="True">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
-                                <Setter Property="FontAttributes" Value="Bold" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button
-                        Margin="0,0,6,4"
-                        Command="{Binding SetExpiryFilterCommand}"
-                        CommandParameter="expiring"
-                        Style="{StaticResource ChipButton}"
-                        Text="{Binding ExpiringChipText}">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding IsFilterExpiring}" TargetType="Button" Value="True">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}" />
-                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource WarningBorderLight}, Dark={StaticResource WarningBorderDark}}" />
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
-                                <Setter Property="FontAttributes" Value="Bold" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button
-                        Margin="0,0,6,4"
-                        Command="{Binding SetExpiryFilterCommand}"
-                        CommandParameter="expired"
-                        Style="{StaticResource ChipButton}"
-                        Text="{Binding ExpiredChipText}">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding IsFilterExpired}" TargetType="Button" Value="True">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource ErrorBgLight}, Dark={StaticResource ErrorBgDark}}" />
-                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource ErrorBorderLight}, Dark={StaticResource ErrorBorderDark}}" />
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
-                                <Setter Property="FontAttributes" Value="Bold" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button
-                        Margin="0,0,0,4"
-                        Command="{Binding SetExpiryFilterCommand}"
-                        CommandParameter="permanent"
-                        Style="{StaticResource ChipButton}"
-                        Text="永久">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding IsFilterPermanent}" TargetType="Button" Value="True">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBgLight}, Dark={StaticResource SuccessBgDark}}" />
-                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource SuccessBorderLight}, Dark={StaticResource SuccessBorderDark}}" />
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
-                                <Setter Property="FontAttributes" Value="Bold" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                </FlexLayout>
-            </FlexLayout>
-        </Border>
+                    <ScrollView HorizontalScrollBarVisibility="Never" Orientation="Horizontal">
+                        <HorizontalStackLayout Spacing="8">
+                            <Button
+                                Command="{Binding SetExpiryFilterCommand}"
+                                CommandParameter="all"
+                                Style="{StaticResource ChipButton}"
+                                Text="全部">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding IsFilterAll}" TargetType="Button" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                        <Setter Property="BorderWidth" Value="1.5" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                            <Button
+                                Command="{Binding SetExpiryFilterCommand}"
+                                CommandParameter="expiring"
+                                Style="{StaticResource ChipButton}"
+                                Text="{Binding ExpiringChipText}">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding IsFilterExpiring}" TargetType="Button" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}" />
+                                        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource WarningBorderLight}, Dark={StaticResource WarningBorderDark}}" />
+                                        <Setter Property="BorderWidth" Value="1.5" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                            <Button
+                                Command="{Binding SetExpiryFilterCommand}"
+                                CommandParameter="expired"
+                                Style="{StaticResource ChipButton}"
+                                Text="{Binding ExpiredChipText}">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding IsFilterExpired}" TargetType="Button" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource ErrorBgLight}, Dark={StaticResource ErrorBgDark}}" />
+                                        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource ErrorBorderLight}, Dark={StaticResource ErrorBorderDark}}" />
+                                        <Setter Property="BorderWidth" Value="1.5" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                            <Button
+                                Command="{Binding SetExpiryFilterCommand}"
+                                CommandParameter="permanent"
+                                Style="{StaticResource ChipButton}"
+                                Text="永久">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding IsFilterPermanent}" TargetType="Button" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBgLight}, Dark={StaticResource SuccessBgDark}}" />
+                                        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource SuccessBorderLight}, Dark={StaticResource SuccessBorderDark}}" />
+                                        <Setter Property="BorderWidth" Value="1.5" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </HorizontalStackLayout>
+                    </ScrollView>
+                </VerticalStackLayout>
+            </Border>
+            <BoxView HeightRequest="1" />
+        </VerticalStackLayout>
 
-        <!--  主体双栏  -->
+        <!--  主体双栏（移动端点击记录推入详情页，并支持下拉刷新）  -->
         <Grid
             x:Name="LedgerGrid"
             Grid.Row="2"
@@ -146,7 +156,14 @@
             RowDefinitions="*">
 
             <!--  左栏：筛选与台账列表  -->
-            <ScrollView x:Name="ListScrollView" Grid.Row="0" Grid.Column="0">
+            <RefreshView
+                x:Name="ListRefreshView"
+                Grid.Row="0"
+                Grid.Column="0"
+                Command="{Binding RefreshCommand}"
+                IsRefreshing="{Binding IsRefreshing, Mode=OneWay}"
+                RefreshColor="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}">
+                <ScrollView x:Name="ListScrollView">
                 <VerticalStackLayout
                     x:Name="ListColumn"
                     Padding="20,14,12,24"
@@ -188,11 +205,17 @@
                                 </Grid>
                             </Border>
 
-                            <Border
+                            <VerticalStackLayout
+                                Padding="12,24"
+                                HorizontalOptions="Center"
                                 IsVisible="{Binding HasAnyVisibleItems, Converter={StaticResource InvertedBoolConverter}}"
-                                Style="{StaticResource SubCard}">
-                                <Label FontAttributes="Bold" FontSize="13" Text="暂无签发记录" />
-                            </Border>
+                                Spacing="4">
+                                <Label
+                                    FontSize="13.5"
+                                    HorizontalTextAlignment="Center"
+                                    Style="{StaticResource Hint}"
+                                    Text="暂无签发记录" />
+                            </VerticalStackLayout>
 
                             <VerticalStackLayout
                                 BindableLayout.ItemsSource="{Binding VisibleItems}"
@@ -215,8 +238,8 @@
                                             </Border.Triggers>
                                             <Border.GestureRecognizers>
                                                 <TapGestureRecognizer
-                                                    Command="{Binding BindingContext.SelectItemCommand, Source={x:Reference PageRoot}}"
-                                                    CommandParameter="{Binding .}" />
+                                                    CommandParameter="{Binding .}"
+                                                    Tapped="OnRecordItemTapped" />
                                             </Border.GestureRecognizers>
 
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
@@ -295,7 +318,8 @@
                         </VerticalStackLayout>
                     </Border>
                 </VerticalStackLayout>
-            </ScrollView>
+                </ScrollView>
+            </RefreshView>
 
             <!--  右栏：记录详情与重发/续期操作  -->
             <ScrollView x:Name="DetailScrollView" Grid.Row="0" Grid.Column="1" IsVisible="False">

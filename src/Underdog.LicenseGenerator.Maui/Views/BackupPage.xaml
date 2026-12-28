@@ -14,8 +14,12 @@
             <VerticalStackLayout
                 HorizontalOptions="Fill"
                 MaximumWidthRequest="1360"
-                Padding="20,16,20,24"
                 Spacing="14">
+                <VerticalStackLayout.Padding>
+                    <OnPlatform x:TypeArguments="Thickness" Default="20,16,20,24">
+                        <On Platform="Android" Value="16,14,16,24" />
+                    </OnPlatform>
+                </VerticalStackLayout.Padding>
 
                 <Border
                     IsVisible="{Binding IsEncryptionActive, Converter={StaticResource InvertedBoolConverter}}"
@@ -200,34 +204,35 @@
                                     VerticalOptions="Center" />
                             </Grid>
 
-                            <Border
-                                IsVisible="{Binding EmptyListText, Converter={StaticResource StringNotEmptyConverter}}"
-                                Style="{StaticResource SubCard}">
-                                <Label Style="{StaticResource Hint}" Text="{Binding EmptyListText}" />
-                            </Border>
+                            <VerticalStackLayout
+                                Padding="12,20"
+                                HorizontalOptions="Center"
+                                IsVisible="{Binding EmptyListText, Converter={StaticResource StringNotEmptyConverter}}">
+                                <Label
+                                    HorizontalTextAlignment="Center"
+                                    Style="{StaticResource Hint}"
+                                    Text="{Binding EmptyListText}" />
+                            </VerticalStackLayout>
 
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding RemoteBackups}" Spacing="8">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:RemoteBackupItem">
                                         <Border Style="{StaticResource SubCard}">
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                                <VerticalStackLayout Spacing="3" VerticalOptions="Center">
-                                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                                        <Label
-                                                            FontAttributes="Bold"
-                                                            FontSize="12.5"
-                                                            LineBreakMode="MiddleTruncation"
-                                                            MaxLines="1"
-                                                            Text="{Binding FileName}"
-                                                            VerticalOptions="Center" />
-                                                    </HorizontalStackLayout>
+                                            <VerticalStackLayout Spacing="8">
+                                                <VerticalStackLayout Spacing="3">
+                                                    <Label
+                                                        FontAttributes="Bold"
+                                                        FontSize="13"
+                                                        LineBreakMode="MiddleTruncation"
+                                                        MaxLines="1"
+                                                        Text="{Binding FileName}" />
                                                     <HorizontalStackLayout Spacing="8">
-                                                        <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding FormatBadgeText}" />
-                                                        <Label FontSize="11" Style="{StaticResource Hint}" Text="·" />
-                                                        <Label FontSize="11" Style="{StaticResource Hint}" Text="{Binding TimeText}" />
+                                                        <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding FormatBadgeText}" />
+                                                        <Label FontSize="11.5" Style="{StaticResource Hint}" Text="·" />
+                                                        <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding TimeText}" />
                                                     </HorizontalStackLayout>
                                                 </VerticalStackLayout>
-                                                <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                                <HorizontalStackLayout HorizontalOptions="End" Spacing="8">
                                                     <Button
                                                         Command="{Binding BindingContext.RestoreCommand, Source={x:Reference PageRoot}}"
                                                         CommandParameter="{Binding .}"
@@ -241,7 +246,7 @@
                                                         Style="{StaticResource GhostButton}"
                                                         Text="删除" />
                                                 </HorizontalStackLayout>
-                                            </Grid>
+                                            </VerticalStackLayout>
                                         </Border>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>

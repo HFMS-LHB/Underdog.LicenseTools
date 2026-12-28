@@ -103,6 +103,9 @@ public partial class LedgerViewModel : ViewModelBase
     private readonly ILedgerStore _ledgerStore;
     private readonly IBackupCoordinator _backupCoordinator;
     private readonly IFileService _files;
+
+    [ObservableProperty]
+    public partial bool IsRefreshing { get; set; }
     private readonly LicenseWorkspace _workspace;
 
     private List<IssuanceRecord> _allRecords = new();
@@ -273,8 +276,21 @@ public partial class LedgerViewModel : ViewModelBase
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        await InitializeAsync();
-        SetStatus($"已刷新签发台账（共 {_allRecords.Count} 条记录）。", StatusKind.Info);
+        if (IsRefreshing)
+        {
+            return;
+        }
+
+        IsRefreshing = true;
+        try
+        {
+            await InitializeAsync();
+            SetStatus($"已刷新签发台账（共 {_allRecords.Count} 条记录）。", StatusKind.Info);
+        }
+        finally
+        {
+            IsRefreshing = false;
+        }
     }
 
     [RelayCommand]

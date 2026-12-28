@@ -1,4 +1,7 @@
+using System.ComponentModel;
+
 using Underdog.LicenseGenerator.Maui.ViewModels;
+using Underdog.LicenseGenerator.Maui.Views.Controls;
 
 namespace Underdog.LicenseGenerator.Maui.Views;
 
@@ -7,6 +10,7 @@ public partial class LedgerPage : ContentPage
     private const double DualColumnBreakpoint = 880;
     private readonly LedgerViewModel _viewModel;
     private bool? _isDualColumn;
+    private MobileDetailHostPage? _mobileDetailPage;
 
     public LedgerPage(LedgerViewModel viewModel)
     {
@@ -14,6 +18,7 @@ public partial class LedgerPage : ContentPage
         _viewModel = viewModel;
         BindingContext = viewModel;
         SizeChanged += OnPageSizeChanged;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     protected override async void OnAppearing()
@@ -26,6 +31,64 @@ public partial class LedgerPage : ContentPage
     private void OnPageSizeChanged(object? sender, EventArgs e)
     {
         ApplyResponsiveLayout(Width);
+    }
+
+    private async void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LedgerViewModel.HasSelectedRecord)
+            && !_viewModel.HasSelectedRecord
+            && _mobileDetailPage != null)
+        {
+            await CloseMobileDetailIfOpenAsync();
+        }
+    }
+
+    private async void OnRecordItemTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Parameter is not LedgerRecordItem item)
+        {
+            return;
+        }
+
+        _viewModel.SelectItemCommand.Execute(item);
+
+        if (_isDualColumn == false && _viewModel.HasSelectedRecord)
+        {
+            await OpenMobileDetailAsync();
+        }
+    }
+
+    private async Task OpenMobileDetailAsync()
+    {
+        if (_mobileDetailPage != null)
+        {
+            return;
+        }
+
+        var host = new MobileDetailHostPage(
+            "台账详情",
+            nameof(LedgerViewModel.DetailTitle),
+            DetailColumn,
+            _viewModel,
+            onClosed: () => _mobileDetailPage = null);
+        _mobileDetailPage = host;
+        await Navigation.PushAsync(host);
+    }
+
+    private async Task CloseMobileDetailIfOpenAsync()
+    {
+        var host = _mobileDetailPage;
+        if (host == null)
+        {
+            return;
+        }
+
+        _mobileDetailPage = null;
+        host.DetachContent();
+        if (Navigation?.NavigationStack?.Contains(host) == true)
+        {
+            await Navigation.PopAsync();
+        }
     }
 
     private void ApplyResponsiveLayout(double width)
@@ -44,11 +107,12 @@ public partial class LedgerPage : ContentPage
         _isDualColumn = useDual;
         if (useDual)
         {
-            if (ListColumn.Children.Contains(DetailColumn))
+            if (_mobileDetailPage != null)
             {
-                ListColumn.Children.Remove(DetailColumn);
+                _ = CloseMobileDetailIfOpenAsync();
             }
 
+            MobileDetailHostPage.DetachFromParent(DetailColumn);
             ListColumn.Padding = new Thickness(20, 14, 12, 24);
             DetailColumn.Padding = new Thickness(8, 14, 20, 24);
             DetailScrollView.Content = DetailColumn;
@@ -58,7 +122,7 @@ public partial class LedgerPage : ContentPage
                 new ColumnDefinition(new GridLength(0.95, GridUnitType.Star)),
                 new ColumnDefinition(new GridLength(1.05, GridUnitType.Star)),
             };
-            Grid.SetColumn(ListScrollView, 0);
+            Grid.SetColumn(ListRefreshView, 0);
             Grid.SetColumn(DetailScrollView, 1);
         }
         else
@@ -69,18 +133,12 @@ public partial class LedgerPage : ContentPage
                 DetailScrollView.Content = null;
             }
 
-            DetailColumn.Padding = new Thickness(0);
             ListColumn.Padding = new Thickness(16, 12, 16, 24);
-            if (!ListColumn.Children.Contains(DetailColumn))
-            {
-                ListColumn.Children.Add(DetailColumn);
-            }
-
             LedgerGrid.ColumnDefinitions = new ColumnDefinitionCollection
             {
                 new ColumnDefinition(GridLength.Star),
             };
-            Grid.SetColumn(ListScrollView, 0);
+            Grid.SetColumn(ListRefreshView, 0);
         }
     }
 }

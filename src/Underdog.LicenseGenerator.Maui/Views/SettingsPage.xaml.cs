@@ -37,7 +37,6 @@ public partial class SettingsPage : ContentPage
 
     private async void OnToolsClicked(object? sender, EventArgs e)
     {
-        var toolsVm = _services.GetRequiredService<ToolsViewModel>();
-        await Navigation.PushAsync(new ToolsPage(toolsVm));
+        await AppShell.NavigateToSectionAsync("tools");
     }
 }

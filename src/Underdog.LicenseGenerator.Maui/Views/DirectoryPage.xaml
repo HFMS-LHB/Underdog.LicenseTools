@@ -53,69 +53,72 @@
         </VerticalStackLayout>
 
         <!--  双 Tab 切换条  -->
-        <Border
-            Grid.Row="1"
-            Padding="20,10"
-            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
-            StrokeShape="Rectangle"
-            StrokeThickness="0">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                    <Button
-                        Command="{Binding SwitchTabCommand}"
-                        CommandParameter="customers"
-                        Style="{StaticResource ChipButton}"
-                        Text="客户档案">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding IsCustomersTab}" TargetType="Button" Value="True">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
-                                <Setter Property="FontAttributes" Value="Bold" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button
-                        Command="{Binding SwitchTabCommand}"
-                        CommandParameter="profiles"
-                        Style="{StaticResource ChipButton}"
-                        Text="产品方案">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding IsProfilesTab}" TargetType="Button" Value="True">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
-                                <Setter Property="FontAttributes" Value="Bold" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                </HorizontalStackLayout>
+        <VerticalStackLayout Grid.Row="1" Spacing="0">
+            <Border
+                BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+                StrokeShape="Rectangle"
+                StrokeThickness="0">
+                <Border.Padding>
+                    <OnPlatform x:TypeArguments="Thickness" Default="20,10">
+                        <On Platform="Android" Value="16,10" />
+                    </OnPlatform>
+                </Border.Padding>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Button
+                            Command="{Binding SwitchTabCommand}"
+                            CommandParameter="customers"
+                            Style="{StaticResource ChipButton}"
+                            Text="客户档案">
+                            <Button.Triggers>
+                                <DataTrigger Binding="{Binding IsCustomersTab}" TargetType="Button" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                    <Setter Property="BorderWidth" Value="1.5" />
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button
+                            Command="{Binding SwitchTabCommand}"
+                            CommandParameter="profiles"
+                            Style="{StaticResource ChipButton}"
+                            Text="产品方案">
+                            <Button.Triggers>
+                                <DataTrigger Binding="{Binding IsProfilesTab}" TargetType="Button" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                    <Setter Property="BorderWidth" Value="1.5" />
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandTintTextLight}, Dark={StaticResource BrandTintTextDark}}" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </HorizontalStackLayout>
 
-                <!--  Android 快捷新建入口  -->
-                <HorizontalStackLayout
-                    Grid.Column="1"
-                    HorizontalOptions="End"
-                    IsVisible="{OnPlatform Default=True, WinUI=False}"
-                    Spacing="6"
-                    VerticalOptions="Center">
-                    <Button
-                        Command="{Binding NewCustomerCommand}"
-                        IsVisible="{Binding IsCustomersTab}"
-                        Style="{StaticResource SecondaryButton}"
-                        Text="+ 客户" />
-                    <Button
-                        Command="{Binding ImportProfileJsonCommand}"
-                        IsVisible="{Binding IsProfilesTab}"
-                        Style="{StaticResource GhostButton}"
-                        Text="导入" />
-                    <Button
-                        Command="{Binding NewProfileCommand}"
-                        IsVisible="{Binding IsProfilesTab}"
-                        Style="{StaticResource SecondaryButton}"
-                        Text="+ 方案" />
-                </HorizontalStackLayout>
-            </Grid>
-        </Border>
+                    <!--  Android 快捷新建入口（单按钮不拥挤，导入方案移入列表卡头部）  -->
+                    <HorizontalStackLayout
+                        Grid.Column="1"
+                        HorizontalOptions="End"
+                        IsVisible="{OnPlatform Default=True, WinUI=False}"
+                        Spacing="6"
+                        VerticalOptions="Center">
+                        <Button
+                            Clicked="OnNewCustomerClicked"
+                            IsVisible="{Binding IsCustomersTab}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="+ 客户" />
+                        <Button
+                            Clicked="OnNewProfileClicked"
+                            IsVisible="{Binding IsProfilesTab}"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="+ 方案" />
+                    </HorizontalStackLayout>
+                </Grid>
+            </Border>
+            <BoxView HeightRequest="1" />
+        </VerticalStackLayout>
 
         <!--  主体区域：桌面双栏独立滚动，窄屏自动折叠  -->
         <Grid
@@ -139,11 +142,17 @@
                                 Placeholder="搜索客户、联系人或参数"
                                 Text="{Binding CustomerSearchText, Mode=TwoWay}" />
 
-                            <Border
+                            <VerticalStackLayout
+                                Padding="12,24"
+                                HorizontalOptions="Center"
                                 IsVisible="{Binding HasAnyCustomers, Converter={StaticResource InvertedBoolConverter}}"
-                                Style="{StaticResource SubCard}">
-                                <Label FontAttributes="Bold" FontSize="13" Text="暂无客户档案" />
-                            </Border>
+                                Spacing="4">
+                                <Label
+                                    FontSize="13.5"
+                                    HorizontalTextAlignment="Center"
+                                    Style="{StaticResource Hint}"
+                                    Text="暂无客户档案" />
+                            </VerticalStackLayout>
 
                             <VerticalStackLayout
                                 BindableLayout.ItemsSource="{Binding CustomerItems}"
@@ -166,8 +175,8 @@
                                             </Border.Triggers>
                                             <Border.GestureRecognizers>
                                                 <TapGestureRecognizer
-                                                    Command="{Binding BindingContext.SelectCustomerCommand, Source={x:Reference PageRoot}}"
-                                                    CommandParameter="{Binding .}" />
+                                                    CommandParameter="{Binding .}"
+                                                    Tapped="OnCustomerItemTapped" />
                                             </Border.GestureRecognizers>
 
                                             <VerticalStackLayout Spacing="5">
@@ -203,11 +212,31 @@
                     <!--  Tab 2 列表：产品方案  -->
                     <Border IsVisible="{Binding IsProfilesTab}" Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
-                            <Border
+                            <Grid
+                                ColumnDefinitions="*,Auto"
+                                ColumnSpacing="8"
+                                IsVisible="{OnPlatform Default=True, WinUI=False}">
+                                <Label Style="{StaticResource SectionTitle}" Text="已保存方案" VerticalOptions="Center" />
+                                <Button
+                                    Grid.Column="1"
+                                    Command="{Binding ImportProfileJsonCommand}"
+                                    IsEnabled="{Binding IsNotBusy}"
+                                    Style="{StaticResource GhostButton}"
+                                    Text="导入方案"
+                                    VerticalOptions="Center" />
+                            </Grid>
+
+                            <VerticalStackLayout
+                                Padding="12,24"
+                                HorizontalOptions="Center"
                                 IsVisible="{Binding HasAnyProfiles, Converter={StaticResource InvertedBoolConverter}}"
-                                Style="{StaticResource SubCard}">
-                                <Label FontAttributes="Bold" FontSize="13" Text="暂无产品方案" />
-                            </Border>
+                                Spacing="4">
+                                <Label
+                                    FontSize="13.5"
+                                    HorizontalTextAlignment="Center"
+                                    Style="{StaticResource Hint}"
+                                    Text="暂无产品方案" />
+                            </VerticalStackLayout>
 
                             <VerticalStackLayout
                                 BindableLayout.ItemsSource="{Binding ProfileItems}"
@@ -230,8 +259,8 @@
                                             </Border.Triggers>
                                             <Border.GestureRecognizers>
                                                 <TapGestureRecognizer
-                                                    Command="{Binding BindingContext.SelectProfileCommand, Source={x:Reference PageRoot}}"
-                                                    CommandParameter="{Binding .}" />
+                                                    CommandParameter="{Binding .}"
+                                                    Tapped="OnProfileItemTapped" />
                                             </Border.GestureRecognizers>
 
                                             <VerticalStackLayout Spacing="5">
@@ -304,12 +333,16 @@
                                 </Border>
                             </HorizontalStackLayout>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <VerticalStackLayout Spacing="4">
+                            <Grid
+                                x:Name="CustomerBasicGrid"
+                                ColumnDefinitions="*,*"
+                                ColumnSpacing="12"
+                                RowSpacing="8">
+                                <VerticalStackLayout x:Name="CustomerNamePanel" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="客户 / 经销商名称 *" />
                                     <Entry Placeholder="例如：星辰科技" Text="{Binding CustomerName, Mode=TwoWay}" />
                                 </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <VerticalStackLayout x:Name="CustomerContactPanel" Grid.Column="1" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="联系人 / 联系方式（可选）" />
                                     <Entry Placeholder="例如：张工 138xxxx" Text="{Binding CustomerContact, Mode=TwoWay}" />
                                 </VerticalStackLayout>
@@ -358,47 +391,58 @@
                                     Spacing="8">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="vm:EditableClaimPair">
-                                            <Grid ColumnDefinitions="0.9*,1.1*,Auto" ColumnSpacing="8">
-                                                <Entry Placeholder="参数名" Text="{Binding Key, Mode=TwoWay}" />
-                                                <Entry Grid.Column="1" Placeholder="默认值" Text="{Binding Value, Mode=TwoWay}" />
-                                                <Button
-                                                    Grid.Column="2"
-                                                    Command="{Binding BindingContext.RemoveCustomerClaimRowCommand, Source={x:Reference PageRoot}}"
-                                                    CommandParameter="{Binding .}"
-                                                    Style="{StaticResource GhostButton}"
-                                                    Text="移除" />
-                                            </Grid>
+                                            <Border Style="{StaticResource SubCard}">
+                                                <VerticalStackLayout Spacing="6">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <Entry Placeholder="参数名" Text="{Binding Key, Mode=TwoWay}" />
+                                                        <Button
+                                                            Grid.Column="1"
+                                                            Command="{Binding BindingContext.RemoveCustomerClaimRowCommand, Source={x:Reference PageRoot}}"
+                                                            CommandParameter="{Binding .}"
+                                                            Style="{StaticResource GhostButton}"
+                                                            Text="移除"
+                                                            VerticalOptions="Center" />
+                                                    </Grid>
+                                                    <Entry Placeholder="默认值" Text="{Binding Value, Mode=TwoWay}" />
+                                                </VerticalStackLayout>
+                                            </Border>
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
                             </VerticalStackLayout>
 
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                            <Grid
+                                x:Name="CustomerActionsGrid"
+                                ColumnDefinitions="*,Auto"
+                                ColumnSpacing="10"
+                                RowSpacing="10">
+                                <FlexLayout x:Name="CustomerPrimaryActions" Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                     <Button
-                                        Margin="0,0,8,4"
+                                        Margin="0,0,8,6"
                                         Command="{Binding SaveCustomerCommand}"
                                         IsEnabled="{Binding IsNotBusy}"
                                         Text="保存客户" />
                                     <Button
-                                        Margin="0,0,8,4"
+                                        Margin="0,0,8,6"
                                         Command="{Binding UseSelectedCustomerForIssuanceCommand}"
                                         IsEnabled="{Binding HasSelectedCustomer}"
                                         Style="{StaticResource SecondaryButton}"
                                         Text="为此客户签发 →" />
                                     <Button
-                                        Margin="0,0,8,4"
+                                        Margin="0,0,8,6"
                                         Command="{Binding ViewSelectedCustomerLedgerCommand}"
                                         IsEnabled="{Binding HasSelectedCustomer}"
                                         Style="{StaticResource GhostButton}"
                                         Text="查看台账 →" />
                                 </FlexLayout>
                                 <Button
+                                    x:Name="DeleteCustomerButton"
                                     Grid.Column="1"
                                     Command="{Binding DeleteCustomerCommand}"
                                     IsEnabled="{Binding HasSelectedCustomer}"
                                     Style="{StaticResource DangerButton}"
-                                    Text="删除客户" />
+                                    Text="删除客户"
+                                    VerticalOptions="Start" />
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
@@ -420,19 +464,27 @@
                                 </Border>
                             </HorizontalStackLayout>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <VerticalStackLayout Spacing="4">
+                            <Grid
+                                x:Name="ProfileBasicGrid"
+                                ColumnDefinitions="*,*"
+                                ColumnSpacing="12"
+                                RowSpacing="8">
+                                <VerticalStackLayout x:Name="ProfileNamePanel" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="方案名称 *" />
                                     <Entry Placeholder="例如：标准版软件" Text="{Binding ProfileName, Mode=TwoWay}" />
                                 </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <VerticalStackLayout x:Name="ProfileCodePanel" Grid.Column="1" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="产品标识 *" />
                                     <Entry Placeholder="例如：MyProduct" Text="{Binding ProfileProductCode, Mode=TwoWay}" />
                                 </VerticalStackLayout>
                             </Grid>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <VerticalStackLayout Spacing="4">
+                            <Grid
+                                x:Name="ProfileKeyNotesGrid"
+                                ColumnDefinitions="*,*"
+                                ColumnSpacing="12"
+                                RowSpacing="8">
+                                <VerticalStackLayout x:Name="ProfileDefaultKeyPanel" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="默认签发密钥" />
                                     <Picker
                                         HorizontalOptions="Fill"
@@ -440,7 +492,7 @@
                                         ItemsSource="{Binding AvailableKeys}"
                                         SelectedItem="{Binding SelectedDefaultKeyOption, Mode=TwoWay}" />
                                 </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <VerticalStackLayout x:Name="ProfileNotesPanel" Grid.Column="1" Spacing="4">
                                     <Label Style="{StaticResource FieldLabel}" Text="方案备注（可选）" />
                                     <Entry Placeholder="适用版本或使用说明" Text="{Binding ProfileNotes, Mode=TwoWay}" />
                                 </VerticalStackLayout>
@@ -530,8 +582,12 @@
 
                                 <Label FontSize="12" Style="{StaticResource Hint}" Text="{Binding EditingScopeTitleText}" />
 
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                    <VerticalStackLayout Spacing="4">
+                                <Grid
+                                    x:Name="ProfilePolicyWarnGrid"
+                                    ColumnDefinitions="*,*"
+                                    ColumnSpacing="12"
+                                    RowSpacing="8">
+                                    <VerticalStackLayout x:Name="ProfilePolicyPanel" Spacing="4">
                                         <Label Style="{StaticResource FieldLabel}" Text="授权类型策略" />
                                         <Picker
                                             HorizontalOptions="Fill"
@@ -539,7 +595,7 @@
                                             ItemsSource="{Binding LicensePolicyOptions}"
                                             SelectedItem="{Binding EditingScopeLicensePolicyOption, Mode=TwoWay}" />
                                     </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <VerticalStackLayout x:Name="ProfileWarnDaysPanel" Grid.Column="1" Spacing="4">
                                         <Label Style="{StaticResource FieldLabel}" Text="默认提前预警 (天)" />
                                         <Entry Keyboard="Numeric" Placeholder="15" Text="{Binding EditingScopeWarnDaysText, Mode=TwoWay}" />
                                     </VerticalStackLayout>
@@ -584,44 +640,45 @@
                                         <DataTemplate x:DataType="vm:EditableClaimSchemaRow">
                                             <Border Style="{StaticResource SubCard}">
                                                 <VerticalStackLayout Spacing="8">
-                                                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-                                                        <Entry Placeholder="参数名" Text="{Binding Key, Mode=TwoWay}" />
-                                                        <Entry Grid.Column="1" Placeholder="显示名称" Text="{Binding Label, Mode=TwoWay}" />
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <Entry Placeholder="参数名（英文键）" Text="{Binding Key, Mode=TwoWay}" />
                                                         <Button
-                                                            Grid.Column="2"
+                                                            Grid.Column="1"
                                                             Command="{Binding BindingContext.RemoveSchemaFieldCommand, Source={x:Reference PageRoot}}"
                                                             CommandParameter="{Binding .}"
                                                             Style="{StaticResource GhostButton}"
-                                                            Text="删除" />
+                                                            Text="删除"
+                                                            VerticalOptions="Center" />
                                                     </Grid>
 
-                                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                        <Picker
-                                                            HorizontalOptions="Fill"
-                                                            ItemDisplayBinding="{Binding Label, x:DataType=vm:ClaimValueTypeOption}"
-                                                            ItemsSource="{Binding ValueTypes}"
-                                                            SelectedItem="{Binding SelectedValueType, Mode=TwoWay}" />
-                                                        <Entry Grid.Column="1" Placeholder="默认值（可选）" Text="{Binding DefaultValue, Mode=TwoWay}" />
-                                                    </Grid>
+                                                    <Entry Placeholder="显示名称" Text="{Binding Label, Mode=TwoWay}" />
 
-                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                    <Picker
+                                                        HorizontalOptions="Fill"
+                                                        ItemDisplayBinding="{Binding Label, x:DataType=vm:ClaimValueTypeOption}"
+                                                        ItemsSource="{Binding ValueTypes}"
+                                                        SelectedItem="{Binding SelectedValueType, Mode=TwoWay}" />
+
+                                                    <Entry Placeholder="默认值（可选）" Text="{Binding DefaultValue, Mode=TwoWay}" />
+
+                                                    <Entry Placeholder="字段提示（可选）" Text="{Binding Description, Mode=TwoWay}" />
+
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
                                                             <CheckBox IsChecked="{Binding IsRequired, Mode=TwoWay}" VerticalOptions="Center" />
-                                                            <Label FontSize="12" Text="必填" VerticalOptions="Center" />
+                                                            <Label FontSize="12.5" Text="必填" VerticalOptions="Center" />
                                                         </HorizontalStackLayout>
-                                                        <Entry Grid.Column="1" Placeholder="字段提示（可选）" Text="{Binding Description, Mode=TwoWay}" />
                                                         <Button
-                                                            Grid.Column="2"
+                                                            Grid.Column="1"
                                                             Command="{Binding ToggleAdvancedCommand}"
                                                             Style="{StaticResource GhostButton}"
-                                                            Text="{Binding AdvancedToggleText}" />
+                                                            Text="{Binding AdvancedToggleText}"
+                                                            VerticalOptions="Center" />
                                                     </Grid>
 
-                                                    <VerticalStackLayout IsVisible="{Binding IsAdvancedExpanded}" Spacing="6">
-                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                            <Entry Keyboard="Numeric" Placeholder="最大字数" Text="{Binding MaxLengthText, Mode=TwoWay}" />
-                                                            <Entry Grid.Column="1" Placeholder="禁用值（逗号分隔）" Text="{Binding ReservedValuesText, Mode=TwoWay}" />
-                                                        </Grid>
+                                                    <VerticalStackLayout IsVisible="{Binding IsAdvancedExpanded}" Spacing="8">
+                                                        <Entry Keyboard="Numeric" Placeholder="最大字数" Text="{Binding MaxLengthText, Mode=TwoWay}" />
+                                                        <Entry Placeholder="禁用值（逗号分隔）" Text="{Binding ReservedValuesText, Mode=TwoWay}" />
                                                         <Entry
                                                             IsVisible="{Binding IsEnumType}"
                                                             Placeholder="可选项（逗号分隔）"
@@ -666,32 +723,38 @@
                                 </VerticalStackLayout>
                             </VerticalStackLayout>
 
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                            <Grid
+                                x:Name="ProfileActionsGrid"
+                                ColumnDefinitions="*,Auto"
+                                ColumnSpacing="10"
+                                RowSpacing="10">
+                                <FlexLayout x:Name="ProfilePrimaryActions" Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                     <Button
-                                        Margin="0,0,8,4"
+                                        Margin="0,0,8,6"
                                         Command="{Binding SaveProfileCommand}"
                                         IsEnabled="{Binding IsNotBusy}"
                                         Text="保存方案" />
                                     <Button
-                                        Margin="0,0,8,4"
+                                        Margin="0,0,8,6"
                                         Command="{Binding UseSelectedProfileForIssuanceCommand}"
                                         IsEnabled="{Binding HasSelectedProfile}"
                                         Style="{StaticResource SecondaryButton}"
                                         Text="用此方案签发 →" />
                                     <Button
-                                        Margin="0,0,8,4"
+                                        Margin="0,0,8,6"
                                         Command="{Binding ExportSelectedProfileJsonCommand}"
                                         IsEnabled="{Binding HasSelectedProfile}"
                                         Style="{StaticResource GhostButton}"
                                         Text="导出方案" />
                                 </FlexLayout>
                                 <Button
+                                    x:Name="DeleteProfileButton"
                                     Grid.Column="1"
                                     Command="{Binding DeleteProfileCommand}"
                                     IsEnabled="{Binding HasSelectedProfile}"
                                     Style="{StaticResource DangerButton}"
-                                    Text="删除方案" />
+                                    Text="删除方案"
+                                    VerticalOptions="Start" />
                             </Grid>
                         </VerticalStackLayout>
                     </Border>

@@ -103,22 +103,6 @@
                     </Grid>
                 </Border>
 
-                <!--  Android 端外部授权校验入口（Windows 在侧边栏“辅助工具”直接进入）  -->
-                <Border IsVisible="{Binding ShowToolsCard}" Style="{StaticResource Card}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
-                            <Label Style="{StaticResource SectionTitle}" Text="授权校验与反解" />
-                            <Label Style="{StaticResource Hint}" Text="校验外部授权或反解带入签发页" />
-                        </VerticalStackLayout>
-                        <Button
-                            Grid.Column="1"
-                            Clicked="OnToolsClicked"
-                            Style="{StaticResource SecondaryButton}"
-                            Text="打开 →"
-                            VerticalOptions="Center" />
-                    </Grid>
-                </Border>
-
                 <!--  关于与更新  -->
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="12">

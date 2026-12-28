@@ -155,20 +155,17 @@
             ColumnSpacing="0"
             RowDefinitions="*">
 
-            <!--  左栏：筛选与台账列表  -->
-            <RefreshView
-                x:Name="ListRefreshView"
+            <!--  左栏：搜索筛选区 + 虚拟化台账列表（支持安卓下拉刷新与海量记录 60fps 滚动）  -->
+            <Grid
+                x:Name="ListPaneGrid"
                 Grid.Row="0"
                 Grid.Column="0"
-                Command="{Binding RefreshCommand}"
-                IsRefreshing="{Binding IsRefreshing, Mode=OneWay}"
-                RefreshColor="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}">
-                <ScrollView x:Name="ListScrollView">
+                RowDefinitions="Auto,*">
                 <VerticalStackLayout
-                    x:Name="ListColumn"
-                    Padding="20,14,12,24"
-                    Spacing="12">
-
+                    x:Name="ListHeaderContainer"
+                    Grid.Row="0"
+                    Padding="16,12,16,10"
+                    Spacing="10">
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout Spacing="10">
                             <Entry
@@ -204,11 +201,28 @@
                                         VerticalOptions="Center" />
                                 </Grid>
                             </Border>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
 
+                <RefreshView
+                    x:Name="ListRefreshView"
+                    Grid.Row="1"
+                    Command="{Binding RefreshCommand}"
+                    IsRefreshing="{Binding IsRefreshing, Mode=OneWay}"
+                    RefreshColor="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}">
+                    <CollectionView
+                        x:Name="LedgerCollectionView"
+                        ItemsSource="{Binding VisibleItems}"
+                        SelectionMode="None">
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout ItemSpacing="10" Orientation="Vertical" />
+                        </CollectionView.ItemsLayout>
+
+                        <CollectionView.EmptyView>
                             <VerticalStackLayout
-                                Padding="12,24"
+                                Padding="24,36"
                                 HorizontalOptions="Center"
-                                IsVisible="{Binding HasAnyVisibleItems, Converter={StaticResource InvertedBoolConverter}}"
                                 Spacing="4">
                                 <Label
                                     FontSize="13.5"
@@ -216,110 +230,108 @@
                                     Style="{StaticResource Hint}"
                                     Text="暂无签发记录" />
                             </VerticalStackLayout>
+                        </CollectionView.EmptyView>
 
-                            <VerticalStackLayout
-                                BindableLayout.ItemsSource="{Binding VisibleItems}"
-                                IsVisible="{Binding HasAnyVisibleItems}"
-                                Spacing="8">
-                                <BindableLayout.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:LedgerRecordItem">
-                                        <Border
-                                            Padding="12,10"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
-                                            Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
-                                            StrokeShape="RoundRectangle 8"
-                                            StrokeThickness="1">
-                                            <Border.Triggers>
-                                                <DataTrigger Binding="{Binding IsSelected}" TargetType="Border" Value="True">
-                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
-                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-                                                    <Setter Property="StrokeThickness" Value="1.5" />
-                                                </DataTrigger>
-                                            </Border.Triggers>
-                                            <Border.GestureRecognizers>
-                                                <TapGestureRecognizer
-                                                    CommandParameter="{Binding .}"
-                                                    Tapped="OnRecordItemTapped" />
-                                            </Border.GestureRecognizers>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LedgerRecordItem">
+                                <Border Style="{StaticResource Card}">
+                                    <Border.Margin>
+                                        <OnPlatform x:TypeArguments="Thickness" Default="20,0,12,0">
+                                            <On Platform="Android" Value="16,0,16,0" />
+                                        </OnPlatform>
+                                    </Border.Margin>
+                                    <Border.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected}" TargetType="Border" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandTintLight}, Dark={StaticResource BrandTintDark}}" />
+                                            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+                                            <Setter Property="StrokeThickness" Value="1.5" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            CommandParameter="{Binding .}"
+                                            Tapped="OnRecordItemTapped" />
+                                    </Border.GestureRecognizers>
 
-                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                                                <CheckBox
-                                                    IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                                                    IsVisible="{Binding BindingContext.IsDeviceView, Source={x:Reference PageRoot}}"
-                                                    VerticalOptions="Start" />
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <CheckBox
+                                            IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                            IsVisible="{Binding BindingContext.IsDeviceView, Source={x:Reference PageRoot}}"
+                                            VerticalOptions="Start" />
 
-                                                <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                        <Label
-                                                            FontAttributes="Bold"
-                                                            FontSize="13.5"
-                                                            LineBreakMode="TailTruncation"
-                                                            MaxLines="1"
-                                                            Text="{Binding TitleText}"
-                                                            VerticalOptions="Center" />
-                                                        <Border
-                                                            Grid.Column="1"
-                                                            Padding="6,2"
-                                                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
-                                                            Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
-                                                            StrokeShape="RoundRectangle 10"
-                                                            StrokeThickness="1"
-                                                            VerticalOptions="Center">
-                                                            <Border.Triggers>
-                                                                <DataTrigger Binding="{Binding IsExpiringSoon}" TargetType="Border" Value="True">
-                                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}" />
-                                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource WarningBorderLight}, Dark={StaticResource WarningBorderDark}}" />
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsExpired}" TargetType="Border" Value="True">
-                                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource ErrorBgLight}, Dark={StaticResource ErrorBgDark}}" />
-                                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource ErrorBorderLight}, Dark={StaticResource ErrorBorderDark}}" />
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsPermanent}" TargetType="Border" Value="True">
-                                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBgLight}, Dark={StaticResource SuccessBgDark}}" />
-                                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource SuccessBorderLight}, Dark={StaticResource SuccessBorderDark}}" />
-                                                                </DataTrigger>
-                                                            </Border.Triggers>
-                                                            <Label FontSize="10.5" Text="{Binding ExpiryBadgeText}">
-                                                                <Label.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsExpiringSoon}" TargetType="Label" Value="True">
-                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding IsExpired}" TargetType="Label" Value="True">
-                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding IsPermanent}" TargetType="Label" Value="True">
-                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
-                                                                    </DataTrigger>
-                                                                </Label.Triggers>
-                                                            </Label>
-                                                        </Border>
-                                                    </Grid>
-
-                                                    <HorizontalStackLayout Spacing="8">
-                                                        <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding SubtitleText}" />
-                                                        <Label FontSize="11.5" IsVisible="{Binding HasHistoryCount}" Style="{StaticResource Hint}" Text="{Binding HistoryCountText}" />
-                                                    </HorizontalStackLayout>
-                                                    <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding ValidityText}" />
-                                                    <Label FontFamily="{StaticResource MonoFont}" FontSize="11" IsVisible="{Binding HasClaimsSummary}" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsSummary}" />
-
-                                                    <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
-                                                        <Button
-                                                            Command="{Binding BindingContext.RenewItemCommand, Source={x:Reference PageRoot}}"
-                                                            CommandParameter="{Binding .}"
-                                                            Style="{StaticResource GhostButton}"
-                                                            Text="一键续期 →" />
-                                                    </FlexLayout>
-                                                </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="5">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <Label
+                                                    FontAttributes="Bold"
+                                                    FontSize="14"
+                                                    LineBreakMode="TailTruncation"
+                                                    MaxLines="1"
+                                                    Text="{Binding TitleText}"
+                                                    VerticalOptions="Center" />
+                                                <Border
+                                                    Grid.Column="1"
+                                                    Padding="8,3"
+                                                    BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
+                                                    Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
+                                                    StrokeShape="RoundRectangle 10"
+                                                    StrokeThickness="1"
+                                                    VerticalOptions="Center">
+                                                    <Border.Triggers>
+                                                        <DataTrigger Binding="{Binding IsExpiringSoon}" TargetType="Border" Value="True">
+                                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}" />
+                                                            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource WarningBorderLight}, Dark={StaticResource WarningBorderDark}}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsExpired}" TargetType="Border" Value="True">
+                                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource ErrorBgLight}, Dark={StaticResource ErrorBgDark}}" />
+                                                            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource ErrorBorderLight}, Dark={StaticResource ErrorBorderDark}}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsPermanent}" TargetType="Border" Value="True">
+                                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBgLight}, Dark={StaticResource SuccessBgDark}}" />
+                                                            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource SuccessBorderLight}, Dark={StaticResource SuccessBorderDark}}" />
+                                                        </DataTrigger>
+                                                    </Border.Triggers>
+                                                    <Label FontSize="11" Text="{Binding ExpiryBadgeText}">
+                                                        <Label.Triggers>
+                                                            <DataTrigger Binding="{Binding IsExpiringSoon}" TargetType="Label" Value="True">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningFgLight}, Dark={StaticResource WarningFgDark}}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsExpired}" TargetType="Label" Value="True">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource ErrorFgLight}, Dark={StaticResource ErrorFgDark}}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsPermanent}" TargetType="Label" Value="True">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource SuccessFgLight}, Dark={StaticResource SuccessFgDark}}" />
+                                                            </DataTrigger>
+                                                        </Label.Triggers>
+                                                    </Label>
+                                                </Border>
                                             </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </BindableLayout.ItemTemplate>
-                            </VerticalStackLayout>
-                        </VerticalStackLayout>
-                    </Border>
-                </VerticalStackLayout>
-                </ScrollView>
-            </RefreshView>
+
+                                            <HorizontalStackLayout Spacing="8">
+                                                <Label FontSize="12" Style="{StaticResource Hint}" Text="{Binding SubtitleText}" />
+                                                <Label FontSize="12" IsVisible="{Binding HasHistoryCount}" Style="{StaticResource Hint}" Text="{Binding HistoryCountText}" />
+                                            </HorizontalStackLayout>
+                                            <Label FontSize="12" Style="{StaticResource Hint}" Text="{Binding ValidityText}" />
+                                            <Label FontFamily="{StaticResource MonoFont}" FontSize="11.5" IsVisible="{Binding HasClaimsSummary}" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsSummary}" />
+
+                                            <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
+                                                <Button
+                                                    Command="{Binding BindingContext.RenewItemCommand, Source={x:Reference PageRoot}}"
+                                                    CommandParameter="{Binding .}"
+                                                    Style="{StaticResource GhostButton}"
+                                                    Text="一键续期 →" />
+                                            </FlexLayout>
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+
+                        <CollectionView.Footer>
+                            <BoxView BackgroundColor="Transparent" HeightRequest="24" />
+                        </CollectionView.Footer>
+                    </CollectionView>
+                </RefreshView>
+            </Grid>
 
             <!--  右栏：记录详情与重发/续期操作  -->
             <ScrollView x:Name="DetailScrollView" Grid.Row="0" Grid.Column="1" IsVisible="False">

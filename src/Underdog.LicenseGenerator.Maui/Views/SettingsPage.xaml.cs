@@ -34,9 +34,4 @@ public partial class SettingsPage : ContentPage
         var page = _services.GetRequiredService<BackupPage>();
         await Navigation.PushAsync(page);
     }
-
-    private async void OnToolsClicked(object? sender, EventArgs e)
-    {
-        await AppShell.NavigateToSectionAsync("tools");
-    }
 }

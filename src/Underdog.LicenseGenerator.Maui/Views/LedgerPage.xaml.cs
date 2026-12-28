@@ -113,7 +113,7 @@ public partial class LedgerPage : ContentPage
             }
 
             MobileDetailHostPage.DetachFromParent(DetailColumn);
-            ListColumn.Padding = new Thickness(20, 14, 12, 24);
+            ListHeaderContainer.Padding = new Thickness(20, 14, 12, 10);
             DetailColumn.Padding = new Thickness(8, 14, 20, 24);
             DetailScrollView.Content = DetailColumn;
             DetailScrollView.IsVisible = true;
@@ -122,7 +122,7 @@ public partial class LedgerPage : ContentPage
                 new ColumnDefinition(new GridLength(0.95, GridUnitType.Star)),
                 new ColumnDefinition(new GridLength(1.05, GridUnitType.Star)),
             };
-            Grid.SetColumn(ListRefreshView, 0);
+            Grid.SetColumn(ListPaneGrid, 0);
             Grid.SetColumn(DetailScrollView, 1);
         }
         else
@@ -133,12 +133,12 @@ public partial class LedgerPage : ContentPage
                 DetailScrollView.Content = null;
             }
 
-            ListColumn.Padding = new Thickness(16, 12, 16, 24);
+            ListHeaderContainer.Padding = new Thickness(16, 12, 16, 10);
             LedgerGrid.ColumnDefinitions = new ColumnDefinitionCollection
             {
                 new ColumnDefinition(GridLength.Star),
             };
-            Grid.SetColumn(ListRefreshView, 0);
+            Grid.SetColumn(ListPaneGrid, 0);
         }
     }
 }

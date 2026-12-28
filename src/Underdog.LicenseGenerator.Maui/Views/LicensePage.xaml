@@ -345,7 +345,7 @@
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                             <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
                                                 <CheckBox IsChecked="{Binding IgnoreReservedTableClaimValues, Mode=TwoWay}" VerticalOptions="Center" />
-                                                <Label FontSize="12" Style="{StaticResource Hint}" Text="忽略默认占位符并沿用方案默认" VerticalOptions="Center" />
+                                                <Label FontSize="12" Style="{StaticResource Hint}" Text="空占位符用方案默认值" VerticalOptions="Center" />
                                             </HorizontalStackLayout>
                                             <Button
                                                 Grid.Column="1"
@@ -359,7 +359,7 @@
                                 </Border>
 
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                                    <Label FontSize="12" Style="{StaticResource FieldLabel}" Text="{Binding SelectedTableReadyCount, StringFormat='待签发预览（已选 {0} 台，含最终参数）'}" VerticalOptions="Center" />
+                                    <Label FontSize="12" Style="{StaticResource FieldLabel}" Text="{Binding SelectedTableReadyCount, StringFormat='已选 {0} 台待签发'}" VerticalOptions="Center" />
                                     <Button
                                         Grid.Column="1"
                                         Command="{Binding SelectAllReadyTableRowsCommand}"
@@ -498,7 +498,7 @@
                                 <Label
                                     IsVisible="{Binding HasSigningKeyRecords, Converter={StaticResource InvertedBoolConverter}}"
                                     Style="{StaticResource WarningText}"
-                                    Text="暂无可用私钥，请先在“密钥管理”创建" />
+                                    Text="无可用私钥，请先创建密钥" />
                             </VerticalStackLayout>
 
                             <Button
@@ -748,7 +748,7 @@
 
                             <!--  扩展参数（多台续期时按各设备原参数保留，不提供统一覆写表单避免串改）  -->
                             <Border IsVisible="{Binding IsBatchRenewalListMode}" Style="{StaticResource SubCard}">
-                                <Label FontSize="12" Style="{StaticResource Hint}" Text="批量续期自动保留每台设备原有的扩展参数" />
+                                <Label FontSize="12" Style="{StaticResource Hint}" Text="保留各设备原扩展参数" />
                             </Border>
 
                             <VerticalStackLayout IsVisible="{Binding IsNotBatchRenewalListMode}" Spacing="6">
@@ -1001,7 +1001,7 @@
                                     Margin="0,0,0,4"
                                     Command="{Binding TestLicenseCommand}"
                                     IsEnabled="{Binding HasLicenseCode}"
-                                    Style="{StaticResource GhostButton}"
+                                    Style="{StaticResource SecondaryButton}"
                                     Text="校验本单" />
                             </FlexLayout>
 

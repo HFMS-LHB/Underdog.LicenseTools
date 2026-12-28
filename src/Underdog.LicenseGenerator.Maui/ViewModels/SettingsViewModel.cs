@@ -43,9 +43,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string WebDavSummaryText { get; set; }
 
-    // Android 与 Windows 均已在侧边菜单提供独立的“授权校验与反解 / 辅助工具”入口
-    public bool ShowToolsCard => false;
-
     public string VersionText => "v" + AppInfo.Current.VersionString;
 
     public string BuildText => "Build " + AppInfo.Current.BuildString;
@@ -106,9 +103,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         _updateCoordinator.AvailableRelease is { } rel
         && !string.Equals(_updateCoordinator.IgnoredVersion, rel.VersionText, StringComparison.OrdinalIgnoreCase);
 
-    public bool HasReleaseNotes => !string.IsNullOrWhiteSpace(_updateCoordinator.AvailableRelease?.Notes);
+    public bool HasReleaseNotes => !string.IsNullOrWhiteSpace(ReleaseNotesText);
 
-    public string ReleaseNotesText => _updateCoordinator.AvailableRelease?.Notes ?? string.Empty;
+    public string ReleaseNotesText => PlatformAppUpdateInstaller.FormatReleaseNotes(_updateCoordinator.AvailableRelease?.Notes);
 
     public string ReleaseNotesToggleText => IsReleaseNotesExpanded ? "收起说明" : "更新说明";
 

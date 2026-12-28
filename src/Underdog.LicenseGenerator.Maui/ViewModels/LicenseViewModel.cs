@@ -1890,8 +1890,8 @@ public partial class LicenseViewModel : ViewModelBase
                 ApplyActiveScopePresetAndRebuildClaims(applyScopeDefaults: false, explicitClaimsOverride: single.OriginalClaims);
 
                 RenewalBannerText = single.IsExtendedFromPriorEnd && single.PriorEndDate.HasValue
-                    ? $"续期中（1 台）：从原到期日 {single.PriorEndDate.Value:yyyy-MM-dd} 顺延"
-                    : "续期中（1 台）：原授权已过期，从今日起算";
+                    ? $"续期 1 台 · 原到期 {single.PriorEndDate.Value:yyyy-MM-dd}"
+                    : "续期 1 台 · 已过期，今日起算";
             }
             else
             {
@@ -1899,8 +1899,8 @@ public partial class LicenseViewModel : ViewModelBase
                 Workspace.SerialNo = string.Empty;
                 var extendedCount = _renewalPlans.Count(p => p.IsExtendedFromPriorEnd);
                 RenewalBannerText = extendedCount > 0
-                    ? $"批量续期（{_renewalPlans.Count} 台）：各台按原到期日独立顺延，保留各自客户与参数"
-                    : $"批量续期（{_renewalPlans.Count} 台）：原授权已过期，从今日起算，保留各自客户与参数";
+                    ? $"批量续期 {_renewalPlans.Count} 台 · 按原到期日顺延"
+                    : $"批量续期 {_renewalPlans.Count} 台 · 已过期，今日起算";
             }
 
             NotifyRenewalModeVisuals();
@@ -3333,8 +3333,10 @@ public partial class LicenseViewModel : ViewModelBase
         if (!result.IsValid)
         {
             ClaimsHeaderText = $"扩展参数（{result.Errors.Count} 处有误）";
-            ClaimsValidationHint = "⚠ " + string.Join("；", result.Errors.Take(3).Select(e => e.Message))
-                + (result.Errors.Count > 3 ? $" 等 {result.Errors.Count} 处有误" : string.Empty);
+            var firstError = result.Errors[0].Message;
+            ClaimsValidationHint = result.Errors.Count > 1
+                ? $"⚠ {firstError}（另 {result.Errors.Count - 1} 项）"
+                : $"⚠ {firstError}";
             OnPropertyChanged(nameof(CanGenerateLicense));
             return result;
         }

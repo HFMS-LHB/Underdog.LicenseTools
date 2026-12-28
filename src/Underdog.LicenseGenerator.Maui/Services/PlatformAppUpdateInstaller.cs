@@ -210,19 +210,103 @@ public sealed class PlatformAppUpdateInstaller : IAppUpdateInstaller
 
     private static string BuildPromptMessage(AppUpdateReleaseInfo release)
     {
-        if (string.IsNullOrWhiteSpace(release.Notes))
+        var formatted = FormatReleaseNotes(release.Notes, maxLength: 600);
+        return string.IsNullOrWhiteSpace(formatted)
+            ? $"已发布 v{release.VersionText}，可立即下载更新。"
+            : formatted;
+    }
+
+    internal static string FormatReleaseNotes(string? rawNotes, int maxLength = 800)
+    {
+        if (string.IsNullOrWhiteSpace(rawNotes))
         {
-            return $"可升级至 v{release.VersionText}。";
+            return string.Empty;
         }
 
-        var notes = release.Notes.Trim();
-        const int maxLength = 800;
-        if (notes.Length > maxLength)
+        var lines = rawNotes.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("\r", "\n", StringComparison.Ordinal)
+            .Split('\n');
+
+        var cleaned = new List<string>(lines.Length);
+        var previousBlank = true;
+        foreach (var rawLine in lines)
         {
-            notes = notes[..maxLength].TrimEnd() + "\n…";
+            var line = rawLine.Trim();
+            if (line.Length == 0)
+            {
+                if (!previousBlank)
+                {
+                    cleaned.Add(string.Empty);
+                    previousBlank = true;
+                }
+
+                continue;
+            }
+
+            // 过滤 GitHub 自动附带的原始对比链接行（如 **Full Changelog**: https://...）
+            var plainCheck = line.Replace("*", string.Empty, StringComparison.Ordinal).Trim();
+            if (plainCheck.StartsWith("Full Changelog:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            line = StripMarkdownInline(line);
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            cleaned.Add(line);
+            previousBlank = false;
         }
 
-        return notes;
+        while (cleaned.Count > 0 && string.IsNullOrEmpty(cleaned[^1]))
+        {
+            cleaned.RemoveAt(cleaned.Count - 1);
+        }
+
+        if (cleaned.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var result = string.Join('\n', cleaned);
+        if (result.Length > maxLength)
+        {
+            result = result[..maxLength].TrimEnd() + "\n…";
+        }
+
+        return result;
+    }
+
+    private static string StripMarkdownInline(string line)
+    {
+        // 去掉 Markdown 标题前缀（# / ## / ###）
+        var idx = 0;
+        while (idx < line.Length && line[idx] == '#')
+        {
+            idx++;
+        }
+
+        if (idx > 0 && idx < line.Length && line[idx] == ' ')
+        {
+            line = line[(idx + 1)..].Trim();
+        }
+
+        // 列表项统一改为圆点
+        if (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal))
+        {
+            line = "• " + line[2..].Trim();
+        }
+
+        // 剥离 [text](url) -> text
+        line = System.Text.RegularExpressions.Regex.Replace(line, @"\[([^\]]+)\]\((https?://[^)]+)\)", "$1");
+        // 剥离粗体、斜体与行内代码符号
+        line = line.Replace("**", string.Empty, StringComparison.Ordinal)
+            .Replace("__", string.Empty, StringComparison.Ordinal)
+            .Replace("`", string.Empty, StringComparison.Ordinal);
+
+        return line.Trim();
     }
 
 #if ANDROID

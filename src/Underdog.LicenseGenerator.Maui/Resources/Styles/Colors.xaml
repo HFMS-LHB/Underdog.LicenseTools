@@ -3,35 +3,39 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- Brand palette aligned with appicon.svg (Deep Navy + Cobalt Blue + Amber) -->
-    <Color x:Key="BrandPrimary">#1D4ED8</Color>
-    <Color x:Key="BrandPrimaryHover">#1E40AF</Color>
-    <Color x:Key="BrandPrimaryDark">#3B82F6</Color>
-    <Color x:Key="BrandPrimaryDarkHover">#60A5FA</Color>
+    <!-- Vault Slate + Trust Sapphire + Amber Key palette aligned with appicon.svg -->
+    <Color x:Key="BrandPrimary">#0369A1</Color>
+    <Color x:Key="BrandPrimaryHover">#075985</Color>
+    <Color x:Key="BrandPrimaryFillDark">#0369A1</Color>
+    <Color x:Key="BrandPrimaryFillDarkHover">#0284C7</Color>
+    <Color x:Key="BrandPrimaryDark">#38BDF8</Color>
+    <Color x:Key="BrandPrimaryDarkHover">#7DD3FC</Color>
     <Color x:Key="BrandNavy">#0F172A</Color>
     <Color x:Key="BrandAccent">#D97706</Color>
     <Color x:Key="BrandAccentDark">#F59E0B</Color>
 
-    <Color x:Key="BrandTintLight">#EFF6FF</Color>
-    <Color x:Key="BrandTintDark">#172554</Color>
-    <Color x:Key="BrandTintBorderLight">#93C5FD</Color>
-    <Color x:Key="BrandTintBorderDark">#3B82F6</Color>
-    <Color x:Key="BrandTintTextLight">#1E40AF</Color>
-    <Color x:Key="BrandTintTextDark">#DBEAFE</Color>
+    <Color x:Key="BrandTintLight">#E0F2FE</Color>
+    <Color x:Key="BrandTintDark">#0C2A45</Color>
+    <Color x:Key="BrandTintBorderLight">#7DD3FC</Color>
+    <Color x:Key="BrandTintBorderDark">#0284C7</Color>
+    <Color x:Key="BrandTintTextLight">#075985</Color>
+    <Color x:Key="BrandTintTextDark">#7DD3FC</Color>
 
-    <!-- Neutral Slate Surfaces & Borders -->
-    <Color x:Key="CanvasLight">#F1F5F9</Color>
+    <!-- Neutral Slate Surfaces & Borders (distinct tonal elevation in Light & Dark) -->
+    <Color x:Key="CanvasLight">#F3F5F9</Color>
     <Color x:Key="CanvasDark">#0B1120</Color>
     <Color x:Key="SurfaceLight">#FFFFFF</Color>
-    <Color x:Key="SurfaceDark">#111827</Color>
+    <Color x:Key="SurfaceDark">#131C2E</Color>
     <Color x:Key="SurfaceAltLight">#F8FAFC</Color>
-    <Color x:Key="SurfaceAltDark">#1E293B</Color>
-    <Color x:Key="BorderLight">#E2E8F0</Color>
-    <Color x:Key="BorderDark">#334155</Color>
+    <Color x:Key="SurfaceAltDark">#1B263B</Color>
+    <Color x:Key="InputBgLight">#F8FAFC</Color>
+    <Color x:Key="InputBgDark">#1B263B</Color>
+    <Color x:Key="BorderLight">#E5E9F0</Color>
+    <Color x:Key="BorderDark">#243248</Color>
     <Color x:Key="BorderStrongLight">#CBD5E1</Color>
-    <Color x:Key="BorderStrongDark">#475569</Color>
+    <Color x:Key="BorderStrongDark">#3B4D6B</Color>
 
-    <!-- Typography Colors -->
+    <!-- Typography Colors (WCAG AA >= 4.5:1) -->
     <Color x:Key="TextPrimaryLight">#0F172A</Color>
     <Color x:Key="TextPrimaryDark">#F8FAFC</Color>
     <Color x:Key="TextSecondaryLight">#475569</Color>
@@ -40,59 +44,59 @@
     <Color x:Key="TextMutedDark">#94A3B8</Color>
 
     <!-- Disabled States -->
-    <Color x:Key="DisabledBgLight">#E2E8F0</Color>
-    <Color x:Key="DisabledBgDark">#1E293B</Color>
+    <Color x:Key="DisabledBgLight">#E5E9F0</Color>
+    <Color x:Key="DisabledBgDark">#1B263B</Color>
     <Color x:Key="DisabledTextLight">#94A3B8</Color>
     <Color x:Key="DisabledTextDark">#64748B</Color>
 
     <!-- Semantic Status Tokens (WCAG AA >= 4.5:1 in Light & Dark) -->
-    <Color x:Key="InfoBgLight">#EFF6FF</Color>
-    <Color x:Key="InfoBorderLight">#BFDBFE</Color>
-    <Color x:Key="InfoFgLight">#1E40AF</Color>
-    <Color x:Key="InfoBgDark">#172554</Color>
-    <Color x:Key="InfoBorderDark">#1D4ED8</Color>
-    <Color x:Key="InfoFgDark">#93C5FD</Color>
+    <Color x:Key="InfoBgLight">#F0F9FF</Color>
+    <Color x:Key="InfoBorderLight">#BAE6FD</Color>
+    <Color x:Key="InfoFgLight">#075985</Color>
+    <Color x:Key="InfoBgDark">#0C2A45</Color>
+    <Color x:Key="InfoBorderDark">#0369A1</Color>
+    <Color x:Key="InfoFgDark">#7DD3FC</Color>
 
     <Color x:Key="SuccessBgLight">#ECFDF5</Color>
     <Color x:Key="SuccessBorderLight">#A7F3D0</Color>
     <Color x:Key="SuccessFgLight">#047857</Color>
     <Color x:Key="SuccessBgDark">#064E3B</Color>
     <Color x:Key="SuccessBorderDark">#059669</Color>
-    <Color x:Key="SuccessFgDark">#6EE7B7</Color>
+    <Color x:Key="SuccessFgDark">#34D399</Color>
 
     <Color x:Key="WarningBgLight">#FFFBEB</Color>
     <Color x:Key="WarningBorderLight">#FDE68A</Color>
     <Color x:Key="WarningFgLight">#B45309</Color>
     <Color x:Key="WarningBgDark">#451A03</Color>
     <Color x:Key="WarningBorderDark">#B45309</Color>
-    <Color x:Key="WarningFgDark">#FCD34D</Color>
+    <Color x:Key="WarningFgDark">#FBBF24</Color>
 
     <Color x:Key="ErrorBgLight">#FEF2F2</Color>
     <Color x:Key="ErrorBorderLight">#FECACA</Color>
     <Color x:Key="ErrorFgLight">#B91C1C</Color>
     <Color x:Key="ErrorBgDark">#450A0A</Color>
     <Color x:Key="ErrorBorderDark">#B91C1C</Color>
-    <Color x:Key="ErrorFgDark">#FCA5A5</Color>
+    <Color x:Key="ErrorFgDark">#F87171</Color>
 
-    <!-- Backward-compatible MAUI base keys remapped to Brand Slate -->
-    <Color x:Key="Primary">#1D4ED8</Color>
-    <Color x:Key="PrimaryDark">#3B82F6</Color>
+    <!-- Backward-compatible MAUI base keys remapped to Trust Sapphire & Slate -->
+    <Color x:Key="Primary">#0369A1</Color>
+    <Color x:Key="PrimaryDark">#38BDF8</Color>
     <Color x:Key="PrimaryDarkText">#FFFFFF</Color>
-    <Color x:Key="Secondary">#DBEAFE</Color>
-    <Color x:Key="SecondaryDarkText">#93C5FD</Color>
-    <Color x:Key="Tertiary">#1E3A8A</Color>
+    <Color x:Key="Secondary">#E0F2FE</Color>
+    <Color x:Key="SecondaryDarkText">#7DD3FC</Color>
+    <Color x:Key="Tertiary">#0C4A6E</Color>
 
     <Color x:Key="White">#FFFFFF</Color>
     <Color x:Key="Black">#0F172A</Color>
     <Color x:Key="OffBlack">#0B1120</Color>
 
-    <Color x:Key="Gray100">#F1F5F9</Color>
-    <Color x:Key="Gray200">#E2E8F0</Color>
+    <Color x:Key="Gray100">#F3F5F9</Color>
+    <Color x:Key="Gray200">#E5E9F0</Color>
     <Color x:Key="Gray300">#CBD5E1</Color>
     <Color x:Key="Gray400">#94A3B8</Color>
     <Color x:Key="Gray500">#64748B</Color>
     <Color x:Key="Gray600">#475569</Color>
-    <Color x:Key="Gray900">#1E293B</Color>
+    <Color x:Key="Gray900">#1B263B</Color>
     <Color x:Key="Gray950">#0F172A</Color>
 
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource Primary}" />

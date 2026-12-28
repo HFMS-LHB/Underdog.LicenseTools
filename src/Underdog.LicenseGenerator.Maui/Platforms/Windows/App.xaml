@@ -12,84 +12,84 @@
 
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <Color x:Key="SystemAccentColor">#1D4ED8</Color>
-                    <Color x:Key="SystemAccentColorLight1">#2563EB</Color>
-                    <Color x:Key="SystemAccentColorLight2">#3B82F6</Color>
-                    <Color x:Key="SystemAccentColorLight3">#93C5FD</Color>
-                    <Color x:Key="SystemAccentColorDark1">#1E40AF</Color>
-                    <Color x:Key="SystemAccentColorDark2">#1E3A8A</Color>
-                    <Color x:Key="SystemAccentColorDark3">#172554</Color>
+                    <Color x:Key="SystemAccentColor">#0369A1</Color>
+                    <Color x:Key="SystemAccentColorLight1">#0284C7</Color>
+                    <Color x:Key="SystemAccentColorLight2">#38BDF8</Color>
+                    <Color x:Key="SystemAccentColorLight3">#7DD3FC</Color>
+                    <Color x:Key="SystemAccentColorDark1">#075985</Color>
+                    <Color x:Key="SystemAccentColorDark2">#0C4A6E</Color>
+                    <Color x:Key="SystemAccentColorDark3">#082F49</Color>
 
-                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#1D4ED8" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#0369A1" />
                     <SolidColorBrush x:Key="WindowCaptionBackground" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="WindowCaptionBackgroundDisabled" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="WindowCaptionForeground" Color="#0F172A" />
                     <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#F1F5F9" />
-                    <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#E2E8F0" />
-                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#EFF6FF" />
-                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#DBEAFE" />
+                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#F3F5F9" />
+                    <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#E5E9F0" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#E0F2FE" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#BAE6FD" />
                     <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#F8FAFC" />
-                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#1E40AF" />
-                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#1E40AF" />
+                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#075985" />
+                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#075985" />
 
-                    <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#F8FAFC" />
                     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="TextControlBorderBrush" Color="#CBD5E1" />
                     <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#94A3B8" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#1D4ED8" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#0369A1" />
 
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#CBD5E1" />
                     <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#94A3B8" />
 
-                    <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="#CBD5E1" />
                     <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPointerOver" Color="#94A3B8" />
                 </ResourceDictionary>
 
                 <ResourceDictionary x:Key="Dark">
-                    <Color x:Key="SystemAccentColor">#3B82F6</Color>
-                    <Color x:Key="SystemAccentColorLight1">#60A5FA</Color>
-                    <Color x:Key="SystemAccentColorLight2">#93C5FD</Color>
-                    <Color x:Key="SystemAccentColorLight3">#DBEAFE</Color>
-                    <Color x:Key="SystemAccentColorDark1">#2563EB</Color>
-                    <Color x:Key="SystemAccentColorDark2">#1D4ED8</Color>
-                    <Color x:Key="SystemAccentColorDark3">#1E3A8A</Color>
+                    <Color x:Key="SystemAccentColor">#38BDF8</Color>
+                    <Color x:Key="SystemAccentColorLight1">#7DD3FC</Color>
+                    <Color x:Key="SystemAccentColorLight2">#BAE6FD</Color>
+                    <Color x:Key="SystemAccentColorLight3">#E0F2FE</Color>
+                    <Color x:Key="SystemAccentColorDark1">#0284C7</Color>
+                    <Color x:Key="SystemAccentColorDark2">#0369A1</Color>
+                    <Color x:Key="SystemAccentColorDark3">#075985</Color>
 
-                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#60A5FA" />
-                    <SolidColorBrush x:Key="WindowCaptionBackground" Color="#111827" />
-                    <SolidColorBrush x:Key="WindowCaptionBackgroundDisabled" Color="#111827" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#38BDF8" />
+                    <SolidColorBrush x:Key="WindowCaptionBackground" Color="#131C2E" />
+                    <SolidColorBrush x:Key="WindowCaptionBackgroundDisabled" Color="#131C2E" />
                     <SolidColorBrush x:Key="WindowCaptionForeground" Color="#F8FAFC" />
-                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#111827" />
-                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#111827" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#131C2E" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#131C2E" />
                     <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#0B1120" />
-                    <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#1E293B" />
-                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#172554" />
-                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#1E3A8A" />
-                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#1E293B" />
-                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#DBEAFE" />
-                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#DBEAFE" />
+                    <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#243248" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#0C2A45" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#075985" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#1B263B" />
+                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#7DD3FC" />
+                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#BAE6FD" />
 
-                    <SolidColorBrush x:Key="TextControlBackground" Color="#1E293B" />
-                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1E293B" />
-                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1E293B" />
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#334155" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#1B263B" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1B263B" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1B263B" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#3B4D6B" />
                     <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#475569" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#38BDF8" />
 
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#1E293B" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#334155" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#334155" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#1B263B" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#243248" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#3B4D6B" />
                     <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#475569" />
 
-                    <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#1E293B" />
-                    <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#334155" />
-                    <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="#334155" />
+                    <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#1B263B" />
+                    <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#243248" />
+                    <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="#3B4D6B" />
                     <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPointerOver" Color="#475569" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>

@@ -89,9 +89,9 @@ public partial class StatusBanner : ContentView
             _ => ("Info", "ℹ"),
         };
 
-        var bg = LookupColor($"{prefix}Bg{suffix}", isDark ? Color.FromArgb("#172554") : Color.FromArgb("#EFF6FF"));
-        var border = LookupColor($"{prefix}Border{suffix}", isDark ? Color.FromArgb("#1D4ED8") : Color.FromArgb("#BFDBFE"));
-        var fg = LookupColor($"{prefix}Fg{suffix}", isDark ? Color.FromArgb("#93C5FD") : Color.FromArgb("#1E40AF"));
+        var bg = LookupColor($"{prefix}Bg{suffix}", isDark ? Color.FromArgb("#0C2A45") : Color.FromArgb("#F0F9FF"));
+        var border = LookupColor($"{prefix}Border{suffix}", isDark ? Color.FromArgb("#0369A1") : Color.FromArgb("#BAE6FD"));
+        var fg = LookupColor($"{prefix}Fg{suffix}", isDark ? Color.FromArgb("#7DD3FC") : Color.FromArgb("#075985"));
 
         BannerBorder.BackgroundColor = bg;
         BannerBorder.Stroke = new SolidColorBrush(border);

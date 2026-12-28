@@ -29,9 +29,9 @@
                 BorderWidth="0"
                 Clicked="OnCloseClicked"
                 FontSize="14"
-                HeightRequest="28"
-                MinimumHeightRequest="28"
-                MinimumWidthRequest="28"
+                HeightRequest="{OnPlatform Default=28, Android=44}"
+                MinimumHeightRequest="{OnPlatform Default=28, Android=44}"
+                MinimumWidthRequest="{OnPlatform Default=28, Android=44}"
                 Padding="4,0"
                 Text="✕"
                 VerticalOptions="Center" />

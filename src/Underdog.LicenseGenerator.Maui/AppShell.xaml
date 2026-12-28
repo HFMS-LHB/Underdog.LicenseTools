@@ -4,20 +4,28 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     Title="码上授权"
-    FlyoutWidth="216">
+    FlyoutWidth="{OnPlatform Default=216, Android=288}">
 
     <Shell.FlyoutHeader>
-        <VerticalStackLayout Padding="16,16,16,12" Spacing="10">
-            <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+        <VerticalStackLayout
+            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+            Spacing="12">
+            <VerticalStackLayout.Padding>
+                <OnPlatform x:TypeArguments="Thickness" Default="16,16,16,12">
+                    <On Platform="Android" Value="20,18,20,14" />
+                </OnPlatform>
+            </VerticalStackLayout.Padding>
+            <HorizontalStackLayout Spacing="12" VerticalOptions="Center">
                 <Border
                     BackgroundColor="{StaticResource BrandNavy}"
-                    HeightRequest="34"
-                    StrokeShape="RoundRectangle 8"
-                    StrokeThickness="0"
-                    WidthRequest="34">
+                    HeightRequest="{OnPlatform Default=34, Android=38}"
+                    Stroke="{AppThemeBinding Light={StaticResource BrandNavy}, Dark={StaticResource BorderStrongDark}}"
+                    StrokeShape="RoundRectangle 9"
+                    StrokeThickness="1"
+                    WidthRequest="{OnPlatform Default=34, Android=38}">
                     <Label
                         FontAttributes="Bold"
-                        FontSize="16"
+                        FontSize="{OnPlatform Default=16, Android=18}"
                         HorizontalOptions="Center"
                         Text="码"
                         TextColor="{StaticResource BrandAccentDark}"
@@ -26,10 +34,10 @@
                 <VerticalStackLayout Spacing="1" VerticalOptions="Center">
                     <Label
                         FontAttributes="Bold"
-                        FontSize="15.5"
+                        FontSize="{OnPlatform Default=15.5, Android=16.5}"
                         Text="码上授权" />
                     <Label
-                        FontSize="11"
+                        FontSize="11.5"
                         Style="{StaticResource Hint}"
                         Text="离线授权工具" />
                 </VerticalStackLayout>
@@ -38,7 +46,7 @@
         </VerticalStackLayout>
     </Shell.FlyoutHeader>
 
-    <!--  仅提供矢量 Fluent 图标与文字排版，选中态完全交由 WinUI NavigationViewItem 原生单层高亮渲染  -->
+    <!--  Windows 端：提供矢量 Fluent 图标与文字排版，选中态交由 WinUI NavigationViewItem 原生渲染  -->
     <Shell.ItemTemplate>
         <DataTemplate x:DataType="BaseShellItem">
             <HorizontalStackLayout Padding="12,8" Spacing="10" VerticalOptions="Center">

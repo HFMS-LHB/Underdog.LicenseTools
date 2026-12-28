@@ -3,6 +3,12 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
+    <!-- Cross-platform Monospace Font Token -->
+    <OnPlatform x:Key="MonoFont" x:TypeArguments="x:String" Default="monospace">
+        <On Platform="WinUI" Value="Consolas" />
+        <On Platform="Android" Value="monospace" />
+    </OnPlatform>
+
     <!-- Page & Shell -->
     <Style TargetType="Page" ApplyToDerivedTypes="True">
         <Setter Property="Padding" Value="0" />
@@ -15,7 +21,13 @@
         <Setter Property="Shell.TitleColor" Value="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
         <Setter Property="Shell.DisabledColor" Value="{AppThemeBinding Light={StaticResource DisabledTextLight}, Dark={StaticResource DisabledTextDark}}" />
         <Setter Property="Shell.UnselectedColor" Value="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
-        <Setter Property="Shell.NavBarHasShadow" Value="False" />
+        <Setter Property="Shell.NavBarHasShadow">
+            <Setter.Value>
+                <OnPlatform x:TypeArguments="x:Boolean" Default="False">
+                    <On Platform="Android" Value="True" />
+                </OnPlatform>
+            </Setter.Value>
+        </Setter>
         <Setter Property="Shell.FlyoutBackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
         <Setter Property="Shell.TabBarBackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
         <Setter Property="Shell.TabBarForegroundColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
@@ -55,7 +67,7 @@
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Padding" Value="16" />
         <Setter Property="StrokeThickness" Value="1" />
-        <Setter Property="StrokeShape" Value="RoundRectangle 10" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 12" />
         <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
     </Style>
@@ -146,7 +158,7 @@
         <Setter Property="HeightRequest" Value="22" />
         <Setter Property="StrokeThickness" Value="0" />
         <Setter Property="StrokeShape" Value="RoundRectangle 11" />
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryFillDark}}" />
         <Setter Property="VerticalOptions" Value="Center" />
     </Style>
 
@@ -158,26 +170,26 @@
         <Setter Property="TextColor" Value="{StaticResource White}" />
     </Style>
 
-    <!-- Buttons -->
+    <!-- Buttons (Android >= 48dp primary touch targets) -->
     <Style TargetType="Button">
         <Setter Property="TextColor" Value="{StaticResource White}" />
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryFillDark}}" />
         <Setter Property="FontFamily" Value="{OnPlatform Default=OpenSansSemibold, WinUI='Microsoft YaHei UI'}" />
         <Setter Property="FontAttributes" Value="Bold" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=13, Android=13.5}" />
         <Setter Property="BorderWidth" Value="0" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Padding" Value="14,0" />
-        <Setter Property="HeightRequest" Value="{OnPlatform Default=36, Android=44}" />
-        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=44}" />
-        <Setter Property="MinimumWidthRequest" Value="44" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="HeightRequest" Value="{OnPlatform Default=36, Android=48}" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=48}" />
+        <Setter Property="MinimumWidthRequest" Value="48" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal" />
                     <VisualState x:Name="PointerOver">
                         <VisualState.Setters>
-                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandPrimaryHover}, Dark={StaticResource BrandPrimaryDarkHover}}" />
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource BrandPrimaryHover}, Dark={StaticResource BrandPrimaryFillDarkHover}}" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">
@@ -198,10 +210,10 @@
         <Setter Property="BorderWidth" Value="1" />
         <Setter Property="FontFamily" Value="{OnPlatform Default=OpenSansRegular, WinUI='Microsoft YaHei UI'}" />
         <Setter Property="FontAttributes" Value="None" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=12.5, Android=13}" />
         <Setter Property="Padding" Value="14,6" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=44}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=48}" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
@@ -225,15 +237,15 @@
 
     <Style x:Key="GhostButton" TargetType="Button">
         <Setter Property="BackgroundColor" Value="Transparent" />
-        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDarkHover}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
         <Setter Property="BorderWidth" Value="0" />
         <Setter Property="FontFamily" Value="{OnPlatform Default=OpenSansSemibold, WinUI='Microsoft YaHei UI'}" />
         <Setter Property="FontAttributes" Value="None" />
-        <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="Padding" Value="8,0" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="HeightRequest" Value="{OnPlatform Default=30, Android=40}" />
-        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=30, Android=40}" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=12.5, Android=13}" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="HeightRequest" Value="{OnPlatform Default=30, Android=44}" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=30, Android=44}" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
@@ -254,10 +266,10 @@
     </Style>
 
     <Style x:Key="ChipButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-        <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="Padding" Value="14,5" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=34, Android=40}" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=12.5, Android=13}" />
+        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=34, Android=44}" />
     </Style>
 
     <Style x:Key="DangerButton" TargetType="Button">
@@ -267,10 +279,10 @@
         <Setter Property="BorderWidth" Value="1" />
         <Setter Property="FontFamily" Value="{OnPlatform Default=OpenSansSemibold, WinUI='Microsoft YaHei UI'}" />
         <Setter Property="FontAttributes" Value="None" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=12.5, Android=13}" />
         <Setter Property="Padding" Value="14,6" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=44}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=48}" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
@@ -287,14 +299,14 @@
         </Setter>
     </Style>
 
-    <!-- Native Inputs (single-border Fluent on WinUI, clean fill on Android) -->
+    <!-- Native Inputs (single-border Fluent on WinUI, outlined boxed inputs via AndroidInputPolish on Android) -->
     <Style TargetType="Entry">
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceAltDark}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource InputBgLight}, Dark={StaticResource InputBgDark}}" />
         <Setter Property="FontFamily" Value="{OnPlatform Default=OpenSansRegular, WinUI='Microsoft YaHei UI'}" />
-        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=13.5, Android=14}" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
-        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=44}" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=48}" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
@@ -311,11 +323,11 @@
 
     <Style TargetType="Editor">
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceAltDark}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource InputBgLight}, Dark={StaticResource InputBgDark}}" />
         <Setter Property="FontFamily" Value="{OnPlatform Default=OpenSansRegular, WinUI='Microsoft YaHei UI'}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=13, Android=13.5}" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
-        <Setter Property="MinimumHeightRequest" Value="44" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=44, Android=88}" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
@@ -331,9 +343,9 @@
     </Style>
 
     <Style x:Key="CodeEditor" TargetType="Editor">
-        <Setter Property="FontFamily" Value="{OnPlatform Default=monospace, WinUI=Consolas, Android=monospace}" />
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource InputBgLight}, Dark={StaticResource InputBgDark}}" />
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
         <Setter Property="IsSpellCheckEnabled" Value="False" />
@@ -343,10 +355,10 @@
     <Style TargetType="Picker">
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
         <Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceAltDark}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource InputBgLight}, Dark={StaticResource InputBgDark}}" />
         <Setter Property="FontFamily" Value="{OnPlatform Default=OpenSansRegular, WinUI='Microsoft YaHei UI'}" />
-        <Setter Property="FontSize" Value="13.5" />
-        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=44}" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=13.5, Android=14}" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=48}" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
@@ -364,10 +376,10 @@
 
     <Style TargetType="DatePicker">
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceAltDark}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource InputBgLight}, Dark={StaticResource InputBgDark}}" />
         <Setter Property="FontFamily" Value="{OnPlatform Default=OpenSansRegular, WinUI='Microsoft YaHei UI'}" />
-        <Setter Property="FontSize" Value="13.5" />
-        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=44}" />
+        <Setter Property="FontSize" Value="{OnPlatform Default=13.5, Android=14}" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=48}" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
@@ -384,8 +396,8 @@
 
     <Style TargetType="CheckBox">
         <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
-        <Setter Property="MinimumHeightRequest" Value="36" />
-        <Setter Property="MinimumWidthRequest" Value="36" />
+        <Setter Property="MinimumHeightRequest" Value="{OnPlatform Default=36, Android=48}" />
+        <Setter Property="MinimumWidthRequest" Value="{OnPlatform Default=36, Android=48}" />
     </Style>
 
     <Style TargetType="Switch">

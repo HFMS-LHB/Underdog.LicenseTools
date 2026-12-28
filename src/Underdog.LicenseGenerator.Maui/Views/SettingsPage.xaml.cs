@@ -25,6 +25,12 @@ public partial class SettingsPage : ContentPage
 
     private async void OnBackupClicked(object? sender, EventArgs e)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            await AppShell.NavigateToSectionAsync("backup");
+            return;
+        }
+
         var page = _services.GetRequiredService<BackupPage>();
         await Navigation.PushAsync(page);
     }

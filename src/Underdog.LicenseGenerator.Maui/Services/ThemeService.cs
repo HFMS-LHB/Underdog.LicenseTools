@@ -54,5 +54,9 @@ public static class ThemeService
             Dark => AppTheme.Dark,
             _ => AppTheme.Unspecified,
         };
+
+#if ANDROID
+        MainActivity.SyncSystemBars();
+#endif
     }
 }

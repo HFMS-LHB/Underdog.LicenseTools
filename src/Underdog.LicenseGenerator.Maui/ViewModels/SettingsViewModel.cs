@@ -43,7 +43,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string WebDavSummaryText { get; set; }
 
-    public bool ShowToolsCard => !OperatingSystem.IsWindows();
+    // Android 与 Windows 均已在侧边菜单提供独立的“授权校验与反解 / 辅助工具”入口
+    public bool ShowToolsCard => false;
 
     public string VersionText => "v" + AppInfo.Current.VersionString;
 

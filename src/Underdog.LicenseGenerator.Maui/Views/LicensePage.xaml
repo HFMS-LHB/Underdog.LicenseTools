@@ -251,9 +251,9 @@
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:HardwareFactorItem">
                                                     <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
-                                                        <Label FontAttributes="Bold" FontFamily="Consolas" FontSize="11.5" Text="{Binding Code}" />
+                                                        <Label FontAttributes="Bold" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Text="{Binding Code}" />
                                                         <Label Grid.Column="1" FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding DisplayName}" />
-                                                        <Label Grid.Column="2" FontFamily="Consolas" FontSize="11.5" LineBreakMode="MiddleTruncation" Text="{Binding Value}" />
+                                                        <Label Grid.Column="2" FontFamily="{StaticResource MonoFont}" FontSize="11.5" LineBreakMode="MiddleTruncation" Text="{Binding Value}" />
                                                     </Grid>
                                                 </DataTemplate>
                                             </BindableLayout.ItemTemplate>
@@ -413,7 +413,7 @@
                                                     <VerticalStackLayout Spacing="3">
                                                         <Label FontAttributes="Bold" FontSize="12.5" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding TitleText}" />
                                                         <Label FontSize="11.5" Style="{StaticResource SuccessText}" Text="{Binding DateChangeText}" />
-                                                        <Label FontFamily="Consolas" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsText}" />
+                                                        <Label FontFamily="{StaticResource MonoFont}" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsText}" />
                                                     </VerticalStackLayout>
                                                 </Border>
                                             </DataTemplate>

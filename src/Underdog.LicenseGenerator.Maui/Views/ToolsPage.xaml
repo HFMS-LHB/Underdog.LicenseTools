@@ -6,7 +6,7 @@
     xmlns:controls="clr-namespace:Underdog.LicenseGenerator.Maui.Views.Controls"
     xmlns:vm="clr-namespace:Underdog.LicenseGenerator.Maui.ViewModels"
     x:DataType="vm:ToolsViewModel"
-    Title="辅助工具">
+    Title="{OnPlatform Default='辅助工具', Android='授权校验与反解'}">
 
     <Grid RowDefinitions="Auto,Auto,*,Auto">
 
@@ -355,18 +355,18 @@
             </ScrollView>
         </Grid>
 
-        <!--  根据当前 Tab 显示对应状态条  -->
-        <controls:StatusBanner
-            Grid.Row="3"
-            DismissCommand="{Binding ClearStatusCommand}"
-            IsVisible="{Binding IsVerifyTab}"
-            Kind="{Binding StatusKind}"
-            Message="{Binding StatusMessage}" />
-        <controls:StatusBanner
-            Grid.Row="3"
-            DismissCommand="{Binding MachineCode.ClearStatusCommand}"
-            IsVisible="{Binding IsMachineTab}"
-            Kind="{Binding MachineCode.StatusKind}"
-            Message="{Binding MachineCode.StatusMessage}" />
+        <!--  根据当前 Tab 显示对应状态条（由外层容器控制 Tab 显隐，避免覆盖 StatusBanner 内部显隐状态）  -->
+        <Grid Grid.Row="3" IsVisible="{Binding IsVerifyTab}">
+            <controls:StatusBanner
+                DismissCommand="{Binding ClearStatusCommand}"
+                Kind="{Binding StatusKind}"
+                Message="{Binding StatusMessage}" />
+        </Grid>
+        <Grid Grid.Row="3" IsVisible="{Binding IsMachineTab}">
+            <controls:StatusBanner
+                DismissCommand="{Binding MachineCode.ClearStatusCommand}"
+                Kind="{Binding MachineCode.StatusKind}"
+                Message="{Binding MachineCode.StatusMessage}" />
+        </Grid>
     </Grid>
 </ContentPage>

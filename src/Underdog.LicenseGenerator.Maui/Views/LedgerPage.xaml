@@ -277,7 +277,7 @@
                                                         <Label FontSize="11.5" IsVisible="{Binding HasHistoryCount}" Style="{StaticResource Hint}" Text="{Binding HistoryCountText}" />
                                                     </HorizontalStackLayout>
                                                     <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding ValidityText}" />
-                                                    <Label FontFamily="Consolas" FontSize="11" IsVisible="{Binding HasClaimsSummary}" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsSummary}" />
+                                                    <Label FontFamily="{StaticResource MonoFont}" FontSize="11" IsVisible="{Binding HasClaimsSummary}" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsSummary}" />
 
                                                     <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                                         <Button
@@ -309,7 +309,7 @@
                             <VerticalStackLayout Spacing="3">
                                 <Label Style="{StaticResource SectionTitle}" Text="{Binding DetailTitle}" />
                                 <Label Style="{StaticResource Hint}" Text="{Binding DetailMetaSummary}" />
-                                <Label FontFamily="Consolas" FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding DetailLicenseId}" />
+                                <Label FontFamily="{StaticResource MonoFont}" FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding DetailLicenseId}" />
                             </VerticalStackLayout>
 
                             <Border Style="{StaticResource SubCard}">
@@ -323,7 +323,7 @@
                             <VerticalStackLayout Spacing="4">
                                 <Label Style="{StaticResource FieldLabel}" Text="扩展参数" />
                                 <Border Style="{StaticResource SubCard}">
-                                    <Label FontFamily="Consolas" FontSize="12" Text="{Binding DetailClaimsText}" />
+                                    <Label FontFamily="{StaticResource MonoFont}" FontSize="12" Text="{Binding DetailClaimsText}" />
                                 </Border>
                             </VerticalStackLayout>
 

@@ -178,7 +178,7 @@
                                                     MaxLines="1"
                                                     Text="{Binding Name}" />
                                                 <Label FontSize="11.5" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ContactSummary}" />
-                                                <Label FontFamily="Consolas" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsSummary}" />
+                                                <Label FontFamily="{StaticResource MonoFont}" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" Style="{StaticResource Hint}" Text="{Binding ClaimsSummary}" />
                                                 <FlexLayout Direction="Row" JustifyContent="Start" Wrap="Wrap">
                                                     <Button
                                                         Margin="0,0,6,0"
@@ -251,7 +251,7 @@
                                                         StrokeShape="RoundRectangle 10"
                                                         StrokeThickness="1"
                                                         VerticalOptions="Center">
-                                                        <Label FontFamily="Consolas" FontSize="10.5" Text="{Binding ProductCode}" />
+                                                        <Label FontFamily="{StaticResource MonoFont}" FontSize="10.5" Text="{Binding ProductCode}" />
                                                     </Border>
                                                 </Grid>
                                                 <Label FontSize="11.5" Style="{StaticResource Hint}" Text="{Binding BoundKeyLabel}" />

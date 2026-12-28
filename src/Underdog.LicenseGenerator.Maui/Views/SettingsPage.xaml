@@ -23,8 +23,12 @@
             <VerticalStackLayout
                 HorizontalOptions="Fill"
                 MaximumWidthRequest="760"
-                Padding="20,16,20,28"
                 Spacing="14">
+                <VerticalStackLayout.Padding>
+                    <OnPlatform x:TypeArguments="Thickness" Default="20,16,20,28">
+                        <On Platform="Android" Value="16,14,16,24" />
+                    </OnPlatform>
+                </VerticalStackLayout.Padding>
 
                 <!--  外观主题  -->
                 <Border Style="{StaticResource Card}">
@@ -123,8 +127,9 @@
                                 <Border
                                     BackgroundColor="{StaticResource BrandNavy}"
                                     HeightRequest="44"
+                                    Stroke="{AppThemeBinding Light={StaticResource BrandNavy}, Dark={StaticResource BorderStrongDark}}"
                                     StrokeShape="RoundRectangle 10"
-                                    StrokeThickness="0"
+                                    StrokeThickness="1"
                                     WidthRequest="44">
                                     <Label
                                         FontAttributes="Bold"

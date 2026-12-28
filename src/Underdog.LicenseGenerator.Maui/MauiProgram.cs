@@ -83,7 +83,9 @@ public static class MauiProgram
 
     private static void ConfigurePlatformHandlers()
     {
-#if WINDOWS
+#if ANDROID
+        AndroidInputPolish.Configure();
+#elif WINDOWS
         // 统一 WinUI 3 原生控件的圆角、布局取整与撑满行为，避免高 DPI 下边框裁切或 ComboBox 撑破列宽。
         ButtonHandler.Mapper.AppendToMapping("FluentPolish", (handler, _) =>
         {
@@ -189,7 +191,7 @@ public static class MauiProgram
         {
             var isDark = (Application.Current?.RequestedTheme ?? AppTheme.Light) == AppTheme.Dark;
             var bg = isDark
-                ? Windows.UI.Color.FromArgb(255, 17, 24, 39)
+                ? Windows.UI.Color.FromArgb(255, 19, 28, 46)
                 : Windows.UI.Color.FromArgb(255, 255, 255, 255);
             var fg = isDark
                 ? Windows.UI.Color.FromArgb(255, 248, 250, 252)

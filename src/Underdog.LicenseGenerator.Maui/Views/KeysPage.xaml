@@ -127,7 +127,7 @@
                                                 </HorizontalStackLayout>
 
                                                 <Label
-                                                    FontFamily="Consolas"
+                                                    FontFamily="{StaticResource MonoFont}"
                                                     FontSize="11"
                                                     IsVisible="{Binding HasFingerprint}"
                                                     Style="{StaticResource Hint}"
@@ -195,7 +195,7 @@
                                 <Label Style="{StaticResource FieldLabel}" Text="密钥名称" />
                                 <Entry Placeholder="例如：客户A-2026" Text="{Binding KeyName, Mode=TwoWay}" />
                                 <Label
-                                    FontFamily="Consolas"
+                                    FontFamily="{StaticResource MonoFont}"
                                     FontSize="11.5"
                                     IsVisible="{Binding HasEditorFingerprint}"
                                     Style="{StaticResource Hint}"

@@ -88,21 +88,6 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!--  WebDAV 备份与恢复  -->
-                <Border Style="{StaticResource Card}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
-                            <Label Style="{StaticResource SectionTitle}" Text="WebDAV 备份与恢复" />
-                            <Label Style="{StaticResource Hint}" Text="{Binding WebDavSummaryText}" />
-                        </VerticalStackLayout>
-                        <Button
-                            Grid.Column="1"
-                            Clicked="OnBackupClicked"
-                            Text="配置与管理 →"
-                            VerticalOptions="Center" />
-                    </Grid>
-                </Border>
-
                 <!--  关于与更新  -->
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="12">

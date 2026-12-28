@@ -39,13 +39,14 @@ public partial class AppShell : Shell
 
         if (OperatingSystem.IsWindows())
         {
-            // Windows 桌面端常驻侧边导航（6 个清晰一级入口，“关于”已并入设置）
+            // Windows 桌面端常驻侧边导航（7 个清晰一级入口，“备份与恢复”独立置入“设置”前一项）
             FlyoutBehavior = FlyoutBehavior.Locked;
             SetNavBarIsVisible(licensePage, false);
             SetNavBarIsVisible(ledgerPage, false);
             SetNavBarIsVisible(directoryPage, false);
             SetNavBarIsVisible(keysPage, false);
             SetNavBarIsVisible(toolsPage, false);
+            SetNavBarIsVisible(backupPage, false);
             SetNavBarIsVisible(settingsPage, false);
 
             Items.Add(CreateFlyoutItem("授权签发", "license", "\uE8A5", licensePage));
@@ -53,6 +54,7 @@ public partial class AppShell : Shell
             Items.Add(CreateFlyoutItem("客户与方案", "directory", "\uE77B", directoryPage));
             Items.Add(CreateFlyoutItem("密钥管理", "keys", "\uE8D7", keysPage));
             Items.Add(CreateFlyoutItem("辅助工具", "tools", "\uE90F", toolsPage));
+            Items.Add(CreateFlyoutItem("备份与恢复", "backup", "\uE753", backupPage));
             Items.Add(CreateFlyoutItem("设置", "settings", "\uE713", settingsPage));
         }
         else
@@ -66,7 +68,7 @@ public partial class AppShell : Shell
             Items.Add(CreateFlyoutItem("授权校验与反解", "tools", string.Empty, toolsPage));
             Items.Add(CreateFlyoutItem("客户与方案", "directory", string.Empty, directoryPage));
             Items.Add(CreateFlyoutItem("密钥管理", "keys", string.Empty, keysPage));
-            Items.Add(CreateFlyoutItem("WebDAV 备份", "backup", string.Empty, backupPage));
+            Items.Add(CreateFlyoutItem("备份与恢复", "backup", string.Empty, backupPage));
             Items.Add(CreateFlyoutItem("设置", "settings", string.Empty, settingsPage));
 
             FlyoutContent = BuildAndroidDrawerContent();
@@ -140,7 +142,7 @@ public partial class AppShell : Shell
             ("keys", "密钥管理", IconKeys));
 
         AddDrawerSection(stack, "系统与数据", isFirst: false,
-            ("backup", "WebDAV 备份", IconBackup),
+            ("backup", "备份与恢复", IconBackup),
             ("settings", "设置", IconSettings));
 
         return stack;

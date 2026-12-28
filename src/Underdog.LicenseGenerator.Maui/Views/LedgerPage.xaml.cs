@@ -124,6 +124,19 @@ public partial class LedgerPage : ContentPage
             };
             Grid.SetColumn(ListPaneGrid, 0);
             Grid.SetColumn(DetailScrollView, 1);
+
+            // 宽屏：顶部筛选条恢复单行左右排布
+            FilterBarGrid.ColumnDefinitions =
+            [
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+            ];
+            FilterBarGrid.RowDefinitions = [new RowDefinition(GridLength.Auto)];
+            Grid.SetRow(ViewSwitchPanel, 0);
+            Grid.SetColumn(ViewSwitchPanel, 0);
+            Grid.SetRow(ExpiryFilterScroll, 0);
+            Grid.SetColumn(ExpiryFilterScroll, 1);
+            ExpiryFilterScroll.HorizontalOptions = LayoutOptions.End;
         }
         else
         {
@@ -139,6 +152,19 @@ public partial class LedgerPage : ContentPage
                 new ColumnDefinition(GridLength.Star),
             };
             Grid.SetColumn(ListPaneGrid, 0);
+
+            // 窄屏：视图切换在上，到期筛选在下（单行横向滚动）
+            FilterBarGrid.ColumnDefinitions = [new ColumnDefinition(GridLength.Star)];
+            FilterBarGrid.RowDefinitions =
+            [
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto),
+            ];
+            Grid.SetRow(ViewSwitchPanel, 0);
+            Grid.SetColumn(ViewSwitchPanel, 0);
+            Grid.SetRow(ExpiryFilterScroll, 1);
+            Grid.SetColumn(ExpiryFilterScroll, 0);
+            ExpiryFilterScroll.HorizontalOptions = LayoutOptions.Fill;
         }
     }
 }

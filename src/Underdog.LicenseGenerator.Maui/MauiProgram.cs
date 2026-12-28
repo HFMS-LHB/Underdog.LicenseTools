@@ -71,7 +71,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<KeysPage>();
         builder.Services.AddSingleton<ToolsPage>();
         builder.Services.AddSingleton<SettingsPage>();
-        builder.Services.AddTransient<BackupPage>();
+        builder.Services.AddSingleton<BackupPage>();
         builder.Services.AddSingleton<AppShell>();
 
 #if DEBUG

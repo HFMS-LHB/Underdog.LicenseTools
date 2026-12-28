@@ -11,18 +11,13 @@ namespace Underdog.LicenseGenerator.Maui.ViewModels;
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
-    private readonly IWebDavSettingsStore _webDavSettingsStore;
     private readonly AppUpdateCoordinator _updateCoordinator;
     private bool _isSyncingCoordinator;
 
-    public SettingsViewModel(
-        IWebDavSettingsStore webDavSettingsStore,
-        AppUpdateCoordinator updateCoordinator)
+    public SettingsViewModel(AppUpdateCoordinator updateCoordinator)
     {
-        _webDavSettingsStore = webDavSettingsStore;
         _updateCoordinator = updateCoordinator;
         CurrentTheme = ThemeService.Load();
-        WebDavSummaryText = "未配置";
 
         _updateCoordinator.PropertyChanged += OnUpdateCoordinatorPropertyChanged;
         SyncFromCoordinator();
@@ -39,9 +34,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool IsLightTheme => CurrentTheme == ThemeService.Light;
 
     public bool IsDarkTheme => CurrentTheme == ThemeService.Dark;
-
-    [ObservableProperty]
-    public partial string WebDavSummaryText { get; set; }
 
     public string VersionText => "v" + AppInfo.Current.VersionString;
 
@@ -200,26 +192,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         await _updateCoordinator.EnsureSettingsLoadedAsync();
         SyncFromCoordinator();
-
-        try
-        {
-            var settings = await _webDavSettingsStore.LoadAsync();
-            if (!WebDavBackupService.IsConfigured(settings))
-            {
-                WebDavSummaryText = "未配置";
-                return;
-            }
-
-            var autoText = settings.AutoBackupEnabled ? "自动备份" : "手动备份";
-            var lastText = settings.LastBackupUtc is { } time
-                ? $"上次 {time.ToLocalTime():MM-dd HH:mm}"
-                : "尚未备份";
-            WebDavSummaryText = $"{autoText} · {lastText}";
-        }
-        catch (Exception)
-        {
-            WebDavSummaryText = "未配置";
-        }
     }
 
     private async Task PersistAutoCheckAsync(bool enabled)

@@ -9,8 +9,20 @@
     x:DataType="vm:BackupViewModel"
     Title="备份与恢复">
 
-    <Grid RowDefinitions="*,Auto">
-        <ScrollView Grid.Row="0">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!--  Windows 桌面顶栏  -->
+        <VerticalStackLayout
+            Grid.Row="0"
+            IsVisible="{OnPlatform Default=False, WinUI=True}"
+            Spacing="0">
+            <Border Style="{StaticResource PageHeaderBar}">
+                <Label Style="{StaticResource PageTitle}" Text="备份与恢复" VerticalOptions="Center" />
+            </Border>
+            <BoxView HeightRequest="1" />
+        </VerticalStackLayout>
+
+        <ScrollView Grid.Row="1">
             <VerticalStackLayout
                 HorizontalOptions="Fill"
                 MaximumWidthRequest="1360"
@@ -266,7 +278,7 @@
         </ScrollView>
 
         <controls:StatusBanner
-            Grid.Row="1"
+            Grid.Row="2"
             DismissCommand="{Binding ClearStatusCommand}"
             Kind="{Binding StatusKind}"
             Message="{Binding StatusMessage}" />

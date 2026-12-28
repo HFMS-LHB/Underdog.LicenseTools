@@ -44,8 +44,18 @@
                         <On Platform="Android" Value="16,10" />
                     </OnPlatform>
                 </Border.Padding>
-                <VerticalStackLayout Spacing="8">
-                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                <Grid
+                    x:Name="FilterBarGrid"
+                    ColumnDefinitions="*"
+                    ColumnSpacing="12"
+                    RowDefinitions="Auto,Auto"
+                    RowSpacing="8">
+                    <HorizontalStackLayout
+                        x:Name="ViewSwitchPanel"
+                        Grid.Row="0"
+                        Grid.Column="0"
+                        Spacing="8"
+                        VerticalOptions="Center">
                         <Button
                             Command="{Binding SwitchViewCommand}"
                             CommandParameter="timeline"
@@ -78,7 +88,13 @@
                         </Button>
                     </HorizontalStackLayout>
 
-                    <ScrollView HorizontalScrollBarVisibility="Never" Orientation="Horizontal">
+                    <ScrollView
+                        x:Name="ExpiryFilterScroll"
+                        Grid.Row="1"
+                        Grid.Column="0"
+                        HorizontalScrollBarVisibility="Never"
+                        Orientation="Horizontal"
+                        VerticalOptions="Center">
                         <HorizontalStackLayout Spacing="8">
                             <Button
                                 Command="{Binding SetExpiryFilterCommand}"
@@ -142,7 +158,7 @@
                             </Button>
                         </HorizontalStackLayout>
                     </ScrollView>
-                </VerticalStackLayout>
+                </Grid>
             </Border>
             <BoxView HeightRequest="1" />
         </VerticalStackLayout>

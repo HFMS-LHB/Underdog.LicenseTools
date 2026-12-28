@@ -115,33 +115,181 @@
                     </Grid>
                 </Border>
 
-                <!--  关于卡片（直接合并至设置页，不再占用一级菜单）  -->
+                <!--  关于与更新  -->
                 <Border Style="{StaticResource Card}">
-                    <HorizontalStackLayout Spacing="14" VerticalOptions="Center">
-                        <Border
-                            BackgroundColor="{StaticResource BrandNavy}"
-                            HeightRequest="44"
-                            StrokeShape="RoundRectangle 10"
-                            StrokeThickness="0"
-                            WidthRequest="44">
-                            <Label
-                                FontAttributes="Bold"
-                                FontSize="20"
-                                HorizontalOptions="Center"
-                                Text="码"
-                                TextColor="{StaticResource BrandAccentDark}"
-                                VerticalOptions="Center" />
-                        </Border>
-                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                            <Label Style="{StaticResource SectionTitle}" Text="码上授权" />
-                            <Label Style="{StaticResource Hint}" Text="离线授权签发工具" />
-                            <HorizontalStackLayout Spacing="8">
-                                <Label Style="{StaticResource Hint}" Text="{Binding VersionText}" />
-                                <Label Style="{StaticResource Hint}" Text="·" />
-                                <Label Style="{StaticResource Hint}" Text="{Binding BuildText}" />
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <HorizontalStackLayout Spacing="14" VerticalOptions="Center">
+                                <Border
+                                    BackgroundColor="{StaticResource BrandNavy}"
+                                    HeightRequest="44"
+                                    StrokeShape="RoundRectangle 10"
+                                    StrokeThickness="0"
+                                    WidthRequest="44">
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="20"
+                                        HorizontalOptions="Center"
+                                        Text="码"
+                                        TextColor="{StaticResource BrandAccentDark}"
+                                        VerticalOptions="Center" />
+                                </Border>
+                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                    <Label Style="{StaticResource SectionTitle}" Text="码上授权" />
+                                    <HorizontalStackLayout Spacing="8">
+                                        <Label Style="{StaticResource Hint}" Text="{Binding VersionText}" />
+                                        <Label Style="{StaticResource Hint}" Text="·" />
+                                        <Label Style="{StaticResource Hint}" Text="{Binding BuildText}" />
+                                    </HorizontalStackLayout>
+                                </VerticalStackLayout>
                             </HorizontalStackLayout>
+
+                            <Button
+                                Grid.Column="1"
+                                Command="{Binding CheckForUpdateCommand}"
+                                IsEnabled="{Binding CanCheckForUpdate}"
+                                Style="{StaticResource SecondaryButton}"
+                                Text="{Binding CheckUpdateButtonText}"
+                                VerticalOptions="Center" />
+                        </Grid>
+
+                        <!--  更新状态与发布页兜底  -->
+                        <Grid
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="10"
+                            IsVisible="{Binding HasUpdateStatus}">
+                            <Label
+                                IsVisible="{Binding IsUpdateStatusNeutral}"
+                                LineBreakMode="WordWrap"
+                                Style="{StaticResource Hint}"
+                                Text="{Binding UpdateStatusText}"
+                                VerticalOptions="Center" />
+                            <Label
+                                IsVisible="{Binding IsUpdateStatusInfo}"
+                                LineBreakMode="WordWrap"
+                                FontSize="12"
+                                Text="{Binding UpdateStatusText}"
+                                TextColor="{AppThemeBinding Light={StaticResource InfoFgLight}, Dark={StaticResource InfoFgDark}}"
+                                VerticalOptions="Center" />
+                            <Label
+                                IsVisible="{Binding IsUpdateStatusSuccess}"
+                                LineBreakMode="WordWrap"
+                                Style="{StaticResource SuccessText}"
+                                Text="{Binding UpdateStatusText}"
+                                VerticalOptions="Center" />
+                            <Label
+                                IsVisible="{Binding IsUpdateStatusError}"
+                                LineBreakMode="WordWrap"
+                                Style="{StaticResource ErrorText}"
+                                Text="{Binding UpdateStatusText}"
+                                VerticalOptions="Center" />
+
+                            <Button
+                                Grid.Column="1"
+                                Command="{Binding OpenReleasePageCommand}"
+                                IsVisible="{Binding ShowOpenReleasePage}"
+                                Style="{StaticResource GhostButton}"
+                                Text="打开发布页"
+                                VerticalOptions="Center" />
+                        </Grid>
+
+                        <!--  发现新版本操作区  -->
+                        <Border IsVisible="{Binding HasAvailableUpdate}" Style="{StaticResource SubCard}">
+                            <VerticalStackLayout Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label
+                                        FontAttributes="Bold"
+                                        FontSize="13.5"
+                                        Text="{Binding AvailableVersionTitle}"
+                                        VerticalOptions="Center" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{Binding ToggleReleaseNotesCommand}"
+                                        IsVisible="{Binding HasReleaseNotes}"
+                                        Style="{StaticResource GhostButton}"
+                                        Text="{Binding ReleaseNotesToggleText}"
+                                        VerticalOptions="Center" />
+                                </Grid>
+
+                                <Label
+                                    IsVisible="{Binding IsReleaseNotesExpanded}"
+                                    LineBreakMode="WordWrap"
+                                    Style="{StaticResource Hint}"
+                                    Text="{Binding ReleaseNotesText}" />
+
+                                <HorizontalStackLayout Spacing="10">
+                                    <Button
+                                        Command="{Binding DownloadAndInstallUpdateCommand}"
+                                        Text="{Binding PrimaryInstallButtonText}" />
+                                    <Button
+                                        Command="{Binding IgnoreAvailableUpdateCommand}"
+                                        IsVisible="{Binding CanIgnoreAvailableUpdate}"
+                                        Style="{StaticResource GhostButton}"
+                                        Text="忽略此版本"
+                                        VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!--  下载进度区  -->
+                        <Border IsVisible="{Binding IsDownloadingUpdate}" Style="{StaticResource SubCard}">
+                            <VerticalStackLayout Spacing="8">
+                                <ProgressBar Progress="{Binding UpdateDownloadProgress}" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <Label
+                                        Style="{StaticResource Hint}"
+                                        Text="{Binding UpdateDownloadProgressText}"
+                                        VerticalOptions="Center" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{Binding CancelUpdateDownloadCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="取消"
+                                        VerticalOptions="Center" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <BoxView HeightRequest="1" />
+
+                        <!--  自动检查开关  -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Label
+                                FontSize="13.5"
+                                Text="启动时自动检查更新"
+                                VerticalOptions="Center" />
+                            <Switch
+                                Grid.Column="1"
+                                IsToggled="{Binding AutoCheckOnStartup, Mode=TwoWay}"
+                                VerticalOptions="Center" />
+                        </Grid>
+
+                        <!--  可选 GitHub 加速前缀  -->
+                        <VerticalStackLayout Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Style="{StaticResource FieldLabel}" Text="GitHub 加速前缀（可选）" VerticalOptions="Center" />
+                                <Label
+                                    Grid.Column="1"
+                                    IsVisible="{Binding ProxySavedHint, Converter={StaticResource StringNotEmptyConverter}}"
+                                    Style="{StaticResource SuccessText}"
+                                    Text="{Binding ProxySavedHint}"
+                                    VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Entry
+                                    Keyboard="Url"
+                                    Placeholder="留空直连，如 https://gh-proxy.com/"
+                                    ReturnCommand="{Binding SaveProxyPrefixCommand}"
+                                    Text="{Binding UpdateProxyPrefix, Mode=TwoWay}" />
+                                <Button
+                                    Grid.Column="1"
+                                    Command="{Binding SaveProxyPrefixCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Text="保存"
+                                    VerticalOptions="Center" />
+                            </Grid>
                         </VerticalStackLayout>
-                    </HorizontalStackLayout>
+                    </VerticalStackLayout>
                 </Border>
 
             </VerticalStackLayout>

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Handlers;
 using Underdog.LicenseGenerator.Core.Security;
 using Underdog.LicenseGenerator.Core.Storage;
+using Underdog.LicenseGenerator.Core.Updates;
 using Underdog.LicenseGenerator.Maui.Services;
 using Underdog.LicenseGenerator.Maui.ViewModels;
 using Underdog.LicenseGenerator.Maui.Views;
@@ -48,6 +49,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<IWebDavBackupService, WebDavBackupService>();
         builder.Services.AddSingleton<IWebDavSettingsStore, WebDavSettingsStore>();
         builder.Services.AddSingleton<IBackupCoordinator, BackupCoordinator>();
+        builder.Services.AddSingleton<IAppUpdateSettingsStore>(
+            _ => new AppUpdateSettingsStore(Path.Combine(FileSystem.AppDataDirectory, "update-settings.json")));
+        builder.Services.AddSingleton<IAppUpdateService>(
+            _ => new AppUpdateService(Path.Combine(FileSystem.CacheDirectory, "updates")));
+        builder.Services.AddSingleton<IAppUpdateInstaller, PlatformAppUpdateInstaller>();
+        builder.Services.AddSingleton<AppUpdateCoordinator>();
         builder.Services.AddSingleton<LicenseWorkspace>();
         builder.Services.AddSingleton<LicenseViewModel>();
         builder.Services.AddSingleton<LedgerViewModel>();

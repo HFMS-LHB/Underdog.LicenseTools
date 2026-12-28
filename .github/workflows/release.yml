@@ -316,10 +316,17 @@ jobs:
           merge-multiple: true
 
       # 统一产物命名：UnderdogLicenseTools-<version>-<platform>-<arch>.<ext>
-      - name: Rename artifacts
+      # 并生成 update-manifest.json（供应用内检查更新与 SHA-256 校验）和 SHA256SUMS.txt
+      - name: Rename artifacts and generate update manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ needs.test.outputs.version }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPO_SLUG: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
         run: |
           set -euo pipefail
-          ver="${{ needs.test.outputs.version }}"
+          ver="${RELEASE_VERSION}"
           mkdir -p out
 
           apk=$(find dist -name '*-Signed.apk' | head -n1)
@@ -328,11 +335,83 @@ jobs:
           test -f "$msix" && cp "$msix" "out/UnderdogLicenseTools-${ver}-windows-x64.msix"
           [ -f dist/UnderdogLicenseTools.cer ] && cp dist/UnderdogLicenseTools.cer "out/UnderdogLicenseTools-${ver}-windows-x64.cer"
 
+          # 尝试获取与 GitHub Release 一致的自动生成更新说明（失败不阻塞发布）
+          notes=""
+          if command -v gh >/dev/null 2>&1; then
+            notes=$(gh api "repos/${REPO_SLUG}/releases/generate-notes" -f "tag_name=${RELEASE_TAG}" --jq '.body' 2>/dev/null || true)
+          fi
+          export RELEASE_NOTES="${notes}"
+
+          python3 - <<'PY'
+          import datetime
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          out_dir = Path("out")
+          version = os.environ["RELEASE_VERSION"]
+          tag = os.environ["RELEASE_TAG"]
+          repo = os.environ["REPO_SLUG"]
+          server_url = os.environ["SERVER_URL"].rstrip("/")
+          notes = os.environ.get("RELEASE_NOTES", "").strip()
+          prerelease = "-" in version
+
+          def sha256_file(path: Path) -> str:
+              h = hashlib.sha256()
+              with path.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          platform_files = {
+              "windows-x64": out_dir / f"UnderdogLicenseTools-{version}-windows-x64.msix",
+              "android-arm64": out_dir / f"UnderdogLicenseTools-{version}-android-arm64v8.apk",
+          }
+
+          assets = {}
+          for key, file_path in platform_files.items():
+              if file_path.is_file():
+                  assets[key] = {
+                      "fileName": file_path.name,
+                      "downloadUrl": f"{server_url}/{repo}/releases/download/{tag}/{file_path.name}",
+                      "size": file_path.stat().st_size,
+                      "sha256": sha256_file(file_path),
+                  }
+
+          manifest = {
+              "schemaVersion": 1,
+              "version": version,
+              "tag": tag,
+              "publishedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "prerelease": prerelease,
+              "releaseUrl": f"{server_url}/{repo}/releases/tag/{tag}",
+              "notes": notes,
+              "assets": assets,
+          }
+
+          (out_dir / "update-manifest.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+
+          checksum_lines = []
+          for file_path in sorted(out_dir.iterdir()):
+              if file_path.is_file() and file_path.name not in ("update-manifest.json", "SHA256SUMS.txt"):
+                  checksum_lines.append(f"{sha256_file(file_path)}  {file_path.name}")
+          (out_dir / "SHA256SUMS.txt").write_text(
+              "\n".join(checksum_lines) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
           ls -lh out
+          cat out/update-manifest.json
 
       - uses: softprops/action-gh-release@v2
         with:
           files: out/**
+          prerelease: ${{ contains(needs.test.outputs.version, '-') }}
           generate_release_notes: true
 
   # pkg-v*（仅发包）或 v*（Release 完成后）：通过 NuGet Trusted Publishing (OIDC) 自动发布 NuGet 包

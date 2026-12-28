@@ -318,7 +318,7 @@ var token = LicenseSigner.IssueLicense(
   - **授权校验与反解**（全端）：打开或粘贴外部授权码，默认自动匹配本机密钥库公钥验签并可选对照目标机器码，经二次确认后才带入签发页；
   - **本机机器码**（Windows）：独立采集本机硬件、自定义硬件组合与容错规则、生成/解析机器码，并支持一键带入签发页。
 - **设置与 WebDAV v2 加密同步**：
-  - 集成外观主题（跟随系统 / 浅色 / 深色）、版本关于信息与 WebDAV 备份入口（Android 端同时提供「授权校验与反解」入口）；
+  - 集成外观主题（跟随系统 / 浅色 / 深色）、**应用内检查更新与升级**（优先拉取 GitHub Release `update-manifest.json`，旧版本自动回退 GitHub API；支持可选加速前缀与失效直连回退、SHA-256 校验、启动 24 小时节流静默提醒及 Windows MSIX / Android APK 唤起安装）以及 WebDAV 备份入口（Android 端同时提供「授权校验与反解」入口）；
   - WebDAV 采用 **v2 全量工作区备份**（`license-workspace-{windows|android}-{yyyyMMdd-HHmmss}.v2.json`，覆盖密钥 + 产品方案 + 客户档案 + 可选签发台账），支持 **PBKDF2-SHA256 + AES-256-GCM 端到端口令加密**、云端保留份数自动清理与手动删除，以及跨端**无损合并恢复**（向下兼容旧版 v1 `license-keys-*.json`）。
 
 > **安全说明**：本机工作区存储于应用私有目录（Windows 为 `%LOCALAPPDATA%\Underdog\com.underdog.licensetools\Data\license_workspace.db`，Android 已设置 `allowBackup=false`），私钥、WebDAV 密码与备份加密口令均通过平台安全机制透明加密（Windows DPAPI `CurrentUser` / Android Keystore + AES-256-GCM）。云端同步建议开启 WebDAV v2 口令加密并托管于受控可信服务器。
@@ -387,6 +387,7 @@ git push origin v3.1.0
 | `UnderdogLicenseTools-<version>-android-arm64v8.apk` | Android arm64 安装包（优先使用 GitHub Secrets 固定签名密钥，未配置时回退至缓存 debug keystore） |
 | `UnderdogLicenseTools-<version>-windows-x64.msix` | Windows x64 MSIX 安装包（优先使用 GitHub Secrets `WINDOWS_CERT_BASE64` / `WINDOWS_CERT_PASSWORD` 固定自签名证书，未配置时回退至临时自签名） |
 | `UnderdogLicenseTools-<version>-windows-x64.cer` | Windows 自签名证书（配置固定证书后，每台电脑仅首次安装需导入至「本地计算机 → 受信任人」，后续版本可直接覆盖升级） |
+| `update-manifest.json` / `SHA256SUMS.txt` | 应用内更新清单（含版本号、更新说明、双端产物信息与 SHA-256）及全部产物校验和 |
 | `Underdog.LicenseCore` / `Underdog.LicenseClient` / `Underdog.LicenseSigning` | NuGet 包（`net8.0` / `net10.0` / `net11.0`） |
 
 ---

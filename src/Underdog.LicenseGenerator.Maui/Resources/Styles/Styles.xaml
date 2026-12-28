@@ -392,4 +392,8 @@
         <Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
         <Setter Property="ThumbColor" Value="{StaticResource White}" />
     </Style>
+
+    <Style TargetType="ProgressBar">
+        <Setter Property="ProgressColor" Value="{AppThemeBinding Light={StaticResource BrandPrimary}, Dark={StaticResource BrandPrimaryDark}}" />
+    </Style>
 </ResourceDictionary>

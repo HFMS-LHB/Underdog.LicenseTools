@@ -1,18 +1,24 @@
+using Underdog.LicenseGenerator.Maui.Services;
 using Underdog.LicenseGenerator.Maui.Views;
 
 namespace Underdog.LicenseGenerator.Maui;
 
 public partial class AppShell : Shell
 {
+    private readonly AppUpdateCoordinator _updateCoordinator;
+
     public AppShell(
         LicensePage licensePage,
         LedgerPage ledgerPage,
         DirectoryPage directoryPage,
         KeysPage keysPage,
         ToolsPage toolsPage,
-        SettingsPage settingsPage)
+        SettingsPage settingsPage,
+        AppUpdateCoordinator updateCoordinator)
     {
+        _updateCoordinator = updateCoordinator;
         InitializeComponent();
+        Loaded += OnShellLoaded;
 
         if (OperatingSystem.IsWindows())
         {
@@ -54,6 +60,12 @@ public partial class AppShell : Shell
         }
 
         return Current.GoToAsync($"//{route}");
+    }
+
+    private void OnShellLoaded(object? sender, EventArgs e)
+    {
+        Loaded -= OnShellLoaded;
+        _ = _updateCoordinator.TryStartupCheckAsync();
     }
 
     private static FlyoutItem CreateFlyoutItem(string title, string route, string glyph, Page page)
